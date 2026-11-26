@@ -111,18 +111,6 @@
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "RPOS Owner",
-   "share": 1,
-   "write": 1
-  },
-  {
-   "create": 1,
-   "delete": 1,
-   "email": 1,
-   "export": 1,
-   "print": 1,
-   "read": 1,
-   "report": 1,
    "role": "RPOS Manager",
    "share": 1,
    "write": 1
@@ -130,22 +118,7 @@
   {
    "print": 1,
    "read": 1,
-   "role": "RPOS Cashier"
-  },
-  {
-   "print": 1,
-   "read": 1,
-   "role": "RPOS Waiter"
-  },
-  {
-   "print": 1,
-   "read": 1,
-   "role": "RPOS Kitchen"
-  },
-  {
-   "print": 1,
-   "read": 1,
-   "role": "RPOS Inventory"
+   "role": "RPOS User"
   }
  ],
  "show_title_field_in_link": 1,

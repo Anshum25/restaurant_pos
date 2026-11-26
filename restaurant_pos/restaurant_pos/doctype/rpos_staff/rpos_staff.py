@@ -9,5 +9,5 @@ class RPOSStaff(Document):
 		pin = self.pin or ""
 		# Password fields hold "*****" when unchanged; only validate a newly typed PIN.
 		if pin and set(pin) != {"*"}:
-			if not pin.isdigit() or not 4 <= len(pin) <= 6:
-				frappe.throw(_("PIN must be 4 to 6 digits"))
+			if not pin.isdigit() or len(pin) != 4:
+				frappe.throw(_("PIN must be exactly 4 digits"))

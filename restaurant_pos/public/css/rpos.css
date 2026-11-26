@@ -174,3 +174,7 @@
 	.rp-table-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
 }
 @media print { .rpos { display: none !important; } }
+
+/* staff access picker */
+.rp-roles { display: grid; gap: 8px; margin-bottom: 12px; }
+.rp-role.on { outline: 2px solid var(--rp-accent); background: color-mix(in srgb, var(--rp-accent) 10%, transparent); }

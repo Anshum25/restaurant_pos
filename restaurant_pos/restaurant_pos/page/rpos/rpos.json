@@ -12,8 +12,15 @@
  "owner": "Administrator",
  "page_name": "rpos",
  "roles": [
-  {"role": "System Manager"}, {"role": "RPOS Owner"}, {"role": "RPOS Manager"},
-  {"role": "RPOS Cashier"}, {"role": "RPOS Waiter"}, {"role": "RPOS Kitchen"}
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "RPOS Manager"
+  },
+  {
+   "role": "RPOS User"
+  }
  ],
  "script": null,
  "standard": "Yes",

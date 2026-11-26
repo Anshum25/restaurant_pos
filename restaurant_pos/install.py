@@ -3,7 +3,12 @@
 import frappe
 from frappe import _
 
-ROLES = ["RPOS Owner", "RPOS Manager", "RPOS Cashier", "RPOS Waiter", "RPOS Kitchen", "RPOS Inventory"]
+# Only two desk roles. What a person can do on the POS screen comes from their RPOS Staff
+# "POS Role" (Waiter / Cashier / Kitchen / Manager), chosen when they log in with their PIN.
+#   RPOS Manager: back office (menu, staff, outlet settings, reports) + POS
+#   RPOS User:    the shared POS tablet / counter login (POS screen only)
+ROLES = ["RPOS Manager", "RPOS User"]
+OLD_ROLES = ["RPOS Owner", "RPOS Cashier", "RPOS Waiter", "RPOS Kitchen", "RPOS Inventory"]
 
 
 def before_install():

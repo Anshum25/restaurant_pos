@@ -115,3 +115,38 @@ class TestRestaurantPOS(TestCase):
 			api.settle_bill(self.token, bill["name"], [{"mode_of_payment": self.cash, "amount": 1}], "x")
 		api.cancel_draft_bill(self.token, bill["name"])
 		api.cancel_order(self.token, o["name"], api.get_order(o["name"])["version"], "test cleanup")
+
+	def _login_as(self, role, pin):
+		name = frappe.db.get_value("RPOS Staff", {"staff_name": f"Test {role}"}, "name")
+		if not name:
+			name = frappe.get_doc({"doctype": "RPOS Staff", "staff_name": f"Test {role}", "role_type": role, "pin": pin}).insert().name
+		return api.staff_login(name, pin)["token"]
+
+	def test_send_to_kitchen_and_prebill_do_not_create_a_bill(self):
+		o = self._order()  # sends KOT
+		api.preview_bill(self.token, o["name"])  # pre-bill printout
+		self.assertEqual(frappe.db.count("RPOS Bill", {"order": o["name"]}), 0)
+		self.assertEqual(api.get_order(o["name"])["status"], "Open")
+		api.cancel_order(self.token, o["name"], api.get_order(o["name"])["version"], "test cleanup")
+
+	def test_role_based_access(self):
+		waiter = self._login_as("Waiter", "1111")
+		kitchen = self._login_as("Kitchen", "2222")
+		o = api.open_order(waiter, "Takeaway")
+		o = api.save_order(waiter, o["name"], o["version"], [{"menu_item": "RPOS-TEST-LASSI", "qty": 1}], send_kot=1)
+		with self.assertRaises(frappe.PermissionError):
+			api.make_bill(waiter, o["name"])  # waiters cannot take payment
+		with self.assertRaises(frappe.PermissionError):
+			api.open_order(kitchen, "Takeaway")  # kitchen cannot take orders
+		with self.assertRaises(frappe.PermissionError):
+			api.get_kds(waiter)
+		kot = o["new_kots"][0]["name"]
+		with self.assertRaises(frappe.PermissionError):
+			api.set_kot_status(waiter, kot, "Ready")
+		api.set_kot_status(kitchen, kot, "Ready")
+		api.set_kot_status(waiter, kot, "Served")  # floor staff may mark served
+		api.cancel_order(self.token, o["name"], api.get_order(o["name"])["version"], "test cleanup")
+
+	def test_pin_must_be_4_digits(self):
+		with self.assertRaises(frappe.ValidationError):
+			frappe.get_doc({"doctype": "RPOS Staff", "staff_name": "Bad Pin", "role_type": "Waiter", "pin": "123456"}).insert()

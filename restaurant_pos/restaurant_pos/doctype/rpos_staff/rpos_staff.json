@@ -31,13 +31,14 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "POS Role",
-   "options": "Waiter\nCashier\nManager\nKitchen",
-   "reqd": 1
+   "options": "Waiter\nCashier\nKitchen\nManager",
+   "reqd": 1,
+   "description": "Waiter: tables & orders \u00b7 Cashier: + payments & shift \u00b7 Kitchen: kitchen screen only \u00b7 Manager: everything"
   },
   {
    "fieldname": "pin",
    "fieldtype": "Password",
-   "label": "PIN (4-6 digits)",
+   "label": "PIN (4 digits)",
    "reqd": 1
   },
   {
@@ -101,18 +102,6 @@
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "RPOS Owner",
-   "share": 1,
-   "write": 1
-  },
-  {
-   "create": 1,
-   "delete": 1,
-   "email": 1,
-   "export": 1,
-   "print": 1,
-   "read": 1,
-   "report": 1,
    "role": "RPOS Manager",
    "share": 1,
    "write": 1
@@ -120,22 +109,7 @@
   {
    "print": 1,
    "read": 1,
-   "role": "RPOS Cashier"
-  },
-  {
-   "print": 1,
-   "read": 1,
-   "role": "RPOS Waiter"
-  },
-  {
-   "print": 1,
-   "read": 1,
-   "role": "RPOS Kitchen"
-  },
-  {
-   "print": 1,
-   "read": 1,
-   "role": "RPOS Inventory"
+   "role": "RPOS User"
   }
  ],
  "show_title_field_in_link": 1,

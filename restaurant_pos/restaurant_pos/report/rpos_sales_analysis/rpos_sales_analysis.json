@@ -22,13 +22,7 @@
    "role": "System Manager"
   },
   {
-   "role": "RPOS Owner"
-  },
-  {
    "role": "RPOS Manager"
-  },
-  {
-   "role": "RPOS Cashier"
   }
  ]
 }

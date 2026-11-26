@@ -23,7 +23,7 @@ bench restart
 
 The installer:
 
-* creates the roles **RPOS Owner, RPOS Manager, RPOS Cashier, RPOS Waiter, RPOS Kitchen, RPOS Inventory**
+* creates just two desk roles: **RPOS Manager** (back office + POS) and **RPOS User** (the shared POS device login)
 * creates the Kitchen and Bar stations and the default discount reasons
 * if your site already has a Company, it also creates a ready outlet: **Main Restaurant**, 10 tables, the company's
   warehouse, price list, default tax template, Walk-in Customer, and every Mode of Payment that has an account
@@ -44,10 +44,23 @@ The installer:
      (the invoice stays unpaid against the named customer).
      Every mode needs a default account for the company in the standard *Mode of Payment* setup.
    * *Update Stock on Sales Invoice*: tick this only if your menu Items are stock items.
-3. In **RPOS Staff**, add your waiters, cashiers and managers, each with a 4–6 digit PIN.
+3. Add staff from the POS screen itself (**Staff** button, managers only): name, access and a **4-digit PIN**.
 4. In **RPOS Menu Item**, set the category, veg/non-veg, kitchen station, photo, portions (Half/Full) and
    modifier groups (spice level, add-ons).
-5. Give desk users a POS role. A shared tablet can log in once as a "POS" user; staff then switch by PIN.
+5. Each tablet/counter logs in once as a desk user with **RPOS User**. Staff then tap their name and enter their PIN.
+
+### One screen, role-based access
+
+Everything runs on **/app/rpos**. What a person sees depends on the access chosen for them:
+
+| Access | Can do |
+|---|---|
+| Waiter | tables, take orders, send to kitchen, print pre-bill, mark food served |
+| Cashier | everything a waiter does + take payment, split bill, bills, open/close shift |
+| Kitchen | kitchen screen (tickets) and sold-out items only |
+| Manager | everything + staff & PINs, approvals (void, cancel, big discounts), reports |
+
+The server checks the same rules on every action, so hiding a button is not the only protection.
 
 ## 3. Daily use
 
@@ -57,9 +70,9 @@ The installer:
 | Seat guests | tap a green table → choose guest count |
 | Take order | tap items (a popup opens for portions/modifiers) → **Send to Kitchen** |
 | Add more later | open the table again → add → **Send to Kitchen** (new KOT round) |
-| Kitchen | **/app/rpos-kds**: tap *Start cooking → Mark ready → Served*; late tickets glow red |
-| Pre-bill | **Print Bill** |
-| Payment | **Pay** → discount / tip / service toggle → enter amounts per mode → **Complete payment** |
+| Kitchen | kitchen staff log in on the same screen and land on the ticket view: *Start cooking → Mark ready → Served* |
+| Pre-bill | **Print Pre-bill** (only a printout; no bill or invoice is created) |
+| Payment | **Pay** (cashier/manager) → the bill and Sales Invoice are created only here → discount / tip / service toggle → enter amounts per mode → **Complete payment** |
 | Split | *More → Split bill by items*, or "Split equally" on the pay screen |
 | Move / merge tables | *More → Move to another table / Merge* |
 | Void / cancel | tap a sent item, or *More → Cancel order* (needs a reason and a manager PIN) |

@@ -12,8 +12,15 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, now_datetime, nowdate, nowtime
 
-POS_ROLES = {"System Manager", "RPOS Owner", "RPOS Manager", "RPOS Cashier", "RPOS Waiter", "RPOS Kitchen"}
-MANAGER_ROLES = {"System Manager", "RPOS Owner", "RPOS Manager"}
+POS_ROLES = {"System Manager", "RPOS Manager", "RPOS User"}
+MANAGER_ROLES = {"System Manager", "RPOS Manager"}
+
+# What each staff POS Role may do on the POS screen (checked on the server for every call).
+WAITER = ("Waiter", "Cashier", "Manager")  # tables, orders, send to kitchen, print pre-bill
+CASHIER = ("Cashier", "Manager")  # + take payment, bills, shift
+KITCHEN = ("Kitchen", "Manager")  # kitchen screen, sold-out items
+MANAGER = ("Manager",)  # + staff, approvals
+PIN_LENGTH = 4
 ACTIVE_ORDER = ("Open", "On Hold", "Billed")
 SESSION_HOURS = 16
 
@@ -64,12 +71,19 @@ def _publish(outlet, event, **data):
 	frappe.publish_realtime("rpos_update", {"outlet": outlet, "event": event, **data}, after_commit=True)
 
 
-def _staff(token):
+def _staff(token, allowed=WAITER):
+	"""Logged-in staff for this PIN session, checked against the POS Roles allowed for the action."""
 	_require_pos_role()
 	name = frappe.cache.get_value(f"rpos_staff:{token}") if token else None
 	if not name or not frappe.db.get_value("RPOS Staff", name, "enabled"):
 		frappe.throw(_("Session expired. Please log in with your PIN again."), RPOSRelogin)
-	return frappe.get_cached_doc("RPOS Staff", name)
+	staff = frappe.get_cached_doc("RPOS Staff", name)
+	if allowed and staff.role_type not in allowed:
+		frappe.throw(
+			_("{0} access cannot do this. Ask a {1}.").format(_(staff.role_type), " / ".join(_(r) for r in allowed)),
+			frappe.PermissionError,
+		)
+	return staff
 
 
 def _check_pin(staff_name, pin):
@@ -214,6 +228,7 @@ def get_boot():
 		"modifier_groups": groups,
 		"floors": floors,
 		"staff": staff,
+		"pin_length": PIN_LENGTH,
 		"discount_reasons": frappe.get_all("RPOS Discount Reason", pluck="name"),
 		"stations": frappe.get_all("RPOS Kitchen Station", fields=["name", "station_type", "color"]),
 		"shift": _open_shift(o.name),
@@ -235,6 +250,41 @@ def staff_login(staff, pin):
 def staff_logout(token):
 	if token:
 		frappe.cache.delete_value(f"rpos_staff:{token}")
+
+
+# --------------------------------------------------------------------------- staff (managers, from the POS screen)
+@frappe.whitelist()
+def list_staff(token):
+	_staff(token, MANAGER)
+	return frappe.get_all(
+		"RPOS Staff", fields=["name", "staff_name", "role_type", "enabled"], order_by="enabled desc, staff_name asc"
+	)
+
+
+@frappe.whitelist()
+def save_staff(token, staff_name, role_type, pin=None, name=None, enabled=1):
+	me = _staff(token, MANAGER)
+	if role_type not in ("Waiter", "Cashier", "Kitchen", "Manager"):
+		frappe.throw(_("Invalid role"))
+	if not (staff_name or "").strip():
+		frappe.throw(_("Enter a name"))
+	pin = (str(pin).strip() if pin else "") or None
+	if pin and (not pin.isdigit() or len(pin) != PIN_LENGTH):
+		frappe.throw(_("PIN must be exactly {0} digits").format(PIN_LENGTH))
+	doc = frappe.get_doc("RPOS Staff", name) if name else frappe.new_doc("RPOS Staff")
+	if not name and not pin:
+		frappe.throw(_("Set a {0}-digit PIN for the new staff member").format(PIN_LENGTH))
+	if doc.name == me.name and (role_type != "Manager" or not cint(enabled)):
+		frappe.throw(_("You cannot remove your own manager access"))
+	doc.staff_name = staff_name.strip()
+	doc.role_type = role_type
+	doc.enabled = cint(enabled)
+	if pin:
+		doc.pin = pin
+	doc.save(ignore_permissions=True)
+	frappe.clear_document_cache("RPOS Staff", doc.name)
+	_log("Staff Change", _outlet().name, me.name, details=f"{doc.staff_name}: {role_type}, enabled={doc.enabled}, pin_changed={bool(pin)}")
+	return doc.name
 
 
 # --------------------------------------------------------------------------- tables
@@ -694,8 +744,8 @@ def get_kot(kot):
 
 
 @frappe.whitelist()
-def get_kds(outlet=None, station=None):
-	_require_pos_role()
+def get_kds(token, outlet=None, station=None):
+	_staff(token, KITCHEN)
 	o = _outlet(outlet)
 	filters = {"outlet": o.name, "status": ["in", ["New", "Preparing", "Ready"]]}
 	if station:
@@ -722,10 +772,11 @@ def get_kds(outlet=None, station=None):
 
 
 @frappe.whitelist()
-def set_kot_status(kot, status):
-	_require_pos_role()
+def set_kot_status(token, kot, status):
 	if status not in ("New", "Preparing", "Ready", "Served"):
 		frappe.throw(_("Invalid status"))
+	# kitchen moves tickets along; floor staff may only mark food as served
+	_staff(token, KITCHEN if status != "Served" else KITCHEN + WAITER)
 	k = frappe.get_doc("RPOS KOT", kot, for_update=True)
 	if k.status == "Cancelled":
 		frappe.throw(_("This KOT was cancelled"))
@@ -855,8 +906,9 @@ def _apply_totals(bill, si):
 @frappe.whitelist()
 def make_bill(token, order, rows=None, bill=None, discount_type=None, discount_value=0, discount_reason=None,
 			  manager_pin=None, tip_amount=0, customer=None, apply_service_charge=1):
-	"""Create or refresh a draft bill (pre-bill). `rows` = [{row, qty}] for split-by-item; default = everything unbilled."""
-	staff = _staff(token)
+	"""Create or refresh the draft bill that is being paid. Only called from the Pay screen.
+	`rows` = [{row, qty}] for split-by-item; default = everything unbilled."""
+	staff = _staff(token, CASHIER)
 	o = _outlet()
 	doc = _get_order_locked(order)
 	if doc.status not in ACTIVE_ORDER:
@@ -944,11 +996,38 @@ def make_bill(token, order, rows=None, bill=None, discount_type=None, discount_v
 	if discount_value and discount_changed:
 		_log("Discount", o.name, staff.name, approver, order=doc.name, bill=b.name, amount=b.discount_amount,
 			 reason=discount_reason, details=f"{discount_type} {discount_value}")
-	doc.status = "Billed"
-	doc.version = cint(doc.version) + 1
-	doc.save(ignore_permissions=True)
-	_publish(o.name, "order", order=doc.name, by=staff.name)
+	# The order stays "Open": it only becomes Paid when payment is completed (settle_bill).
 	return get_bill(b.name)
+
+
+@frappe.whitelist()
+def preview_bill(token, order):
+	"""Totals for printing a PRE-BILL. Nothing is saved: no bill record, no invoice, order status unchanged."""
+	_staff(token, WAITER)
+	o = _outlet()
+	doc = frappe.get_doc("RPOS Order", order)
+	billed = _billed_qty(doc.name)
+	b = frappe.new_doc("RPOS Bill")
+	b.update({"order": doc.name, "outlet": o.name, "company": o.company, "customer": doc.customer or o.customer,
+			  "order_type": doc.order_type, "waiter": doc.waiter, "apply_service_charge": 1,
+			  "posting_date": nowdate(), "posting_time": nowtime(),
+			  "table_name": frappe.db.get_value("RPOS Table", doc.table, "table_name") if doc.table else doc.order_type})
+	for r in doc.items:
+		qty = flt(r.qty) - billed.get(r.name, 0)
+		if r.voided or qty <= 0:
+			continue
+		b.append("items", {"order_item": r.name, "item_code": r.item_code, "qty": qty, "rate": r.rate,
+						   "amount": flt(qty * flt(r.rate), 2),
+						   "item_name": r.item_name + (f" ({r.variant})" if r.variant else ""), "description": r.item_name})
+	if not b.items:
+		frappe.throw(_("Nothing to bill on this order"))
+	_apply_totals(b, build_invoice(b, o))
+	d = b.as_dict()
+	d["name"] = doc.name
+	d["status"] = "Preview"
+	d["waiter_name"] = frappe.db.get_value("RPOS Staff", doc.waiter, "staff_name") if doc.waiter else None
+	d["customer_name"] = frappe.db.get_value("Customer", b.customer, "customer_name")
+	return d
 
 
 @frappe.whitelist()
@@ -963,7 +1042,7 @@ def get_bill(bill):
 
 @frappe.whitelist()
 def cancel_draft_bill(token, bill):
-	staff = _staff(token)
+	staff = _staff(token, CASHIER)
 	b = frappe.get_doc("RPOS Bill", bill, for_update=True)
 	if b.status != "Draft":
 		frappe.throw(_("Only draft bills can be removed"))
@@ -981,7 +1060,7 @@ def cancel_draft_bill(token, bill):
 @frappe.whitelist()
 def settle_bill(token, bill, payments, idempotency_key=None):
 	"""Take payment and post the standard Sales Invoice (+ Payment Entries). Safe to retry."""
-	staff = _staff(token)
+	staff = _staff(token, CASHIER)
 	b = frappe.get_doc("RPOS Bill", bill, for_update=True)
 	if b.status == "Paid":
 		return {"bill": get_bill(b.name), "order": _order_dict(frappe.get_doc("RPOS Order", b.order)), "repeat": True}
@@ -1088,7 +1167,7 @@ def _make_payment_entry(si, p, bill):
 
 @frappe.whitelist()
 def bill_printed(token, bill, reprint=0, manager_pin=None):
-	staff = _staff(token)
+	staff = _staff(token, CASHIER)
 	b = frappe.get_doc("RPOS Bill", bill)
 	approver = None
 	if cint(reprint) and b.status == "Paid":
@@ -1162,7 +1241,7 @@ def _leaf(doctype, preferred=None):
 # --------------------------------------------------------------------------- shifts
 @frappe.whitelist()
 def open_shift(token, opening_cash=0):
-	staff = _staff(token)
+	staff = _staff(token, CASHIER)
 	o = _outlet()
 	if _open_shift(o.name):
 		frappe.throw(_("A shift is already open"))
@@ -1215,7 +1294,7 @@ def shift_summary(shift=None):
 
 @frappe.whitelist()
 def close_shift(token, counts, notes=None):
-	staff = _staff(token)
+	staff = _staff(token, CASHIER)
 	o = _outlet()
 	shift = _open_shift(o.name)
 	if not shift:
@@ -1337,9 +1416,7 @@ def import_menu_items(item_group=None):
 
 @frappe.whitelist()
 def toggle_item_availability(token, menu_item, available):
-	staff = _staff(token)
-	if staff.role_type not in ("Manager", "Kitchen") and not MANAGER_ROLES.intersection(frappe.get_roles()):
-		frappe.throw(_("Only a manager or kitchen staff can change availability"))
+	_staff(token, KITCHEN)
 	frappe.db.set_value("RPOS Menu Item", menu_item, "available", cint(available))
 	frappe.clear_document_cache("RPOS Menu Item", menu_item)
 	_publish(_outlet().name, "menu")

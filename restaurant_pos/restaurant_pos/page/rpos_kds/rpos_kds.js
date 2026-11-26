@@ -20,9 +20,11 @@ class RPOSKDS {
 		this.$root = $(`<div class="rpos"></div>`).appendTo($(wrapper).empty());
 		this.$root.html(`<div class="rpos-top"><div class="rpos-brand">👨‍🍳 ${__("Kitchen Display")}</div>
 			<div class="rp-tabs rp-st" style="padding:0"></div>
-			<button class="rp-btn" data-a="pos">${__("POS")}</button></div>
+			<button class="rp-btn" data-a="home">🏠 ${__("POS Home")}</button>
+			<button class="rp-btn" data-a="pos">${__("Take Order")}</button></div>
 			<div class="rpos-body rpos-scroll" style="display:block"><div class="rp-kds"></div></div>`);
 		this.$root.on("click", "[data-a=pos]", () => frappe.set_route("rpos"));
+		this.$root.on("click", "[data-a=home]", () => frappe.set_route("Workspaces", "Restaurant POS"));
 		this.$root.on("click", "[data-st]", (e) => {
 			this.station = e.currentTarget.dataset.st;
 			try {

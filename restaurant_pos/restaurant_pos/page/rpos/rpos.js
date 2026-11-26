@@ -150,6 +150,7 @@ class RPOS {
 		const staff = this.boot.staff;
 		this.$root.html(`
 			<div class="rpos-top"><div class="rpos-brand">🍽️ ${esc(this.boot.outlet.outlet_name)}</div>
+				<button class="rp-btn" data-a="home">🏠 ${__("POS Home")}</button>
 				<button class="rp-btn" data-a="open_kds">${__("Kitchen Screen")}</button>
 				<button class="rp-btn" data-a="exit">${__("Desk")}</button></div>
 			<div class="rpos-body rpos-scroll"><div class="rp-center">
@@ -194,6 +195,9 @@ class RPOS {
 	}
 	a_exit() {
 		frappe.set_route("");
+	}
+	a_home() {
+		frappe.set_route("Workspaces", "Restaurant POS");
 	}
 	a_open_kds() {
 		frappe.set_route("rpos-kds");
@@ -291,6 +295,7 @@ class RPOS {
 			<button class="rp-btn" data-a="shift">${shift}</button>
 			${this.is_manager() ? `<button class="rp-btn" data-a="availability">${__("Menu")}</button>` : ""}
 			<button class="rp-btn" data-a="bills">${__("Bills")}</button>
+			<button class="rp-btn" data-a="home">🏠 ${__("POS Home")}</button>
 			<button class="rp-btn" data-a="open_kds">${__("Kitchen")}</button>
 			<button class="rp-btn" data-a="logout">${__("Switch user")}</button>
 		</div>`;

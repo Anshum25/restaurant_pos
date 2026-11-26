@@ -1,0 +1,335 @@
+{
+ "charts": [],
+ "content": "[{\"id\": \"h1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Restaurant POS</b></span>\", \"col\": 12}}, {\"id\": \"s0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Open POS\", \"col\": 3}}, {\"id\": \"s1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Kitchen Display\", \"col\": 3}}, {\"id\": \"s2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Day End\", \"col\": 3}}, {\"id\": \"s3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Sales Analysis\", \"col\": 3}}, {\"id\": \"s4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Menu Items\", \"col\": 3}}, {\"id\": \"s5\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Tables\", \"col\": 3}}, {\"id\": \"s6\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Staff & PINs\", \"col\": 3}}, {\"id\": \"s7\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Outlet Settings\", \"col\": 3}}, {\"id\": \"sp\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"c0\", \"type\": \"card\", \"data\": {\"card_name\": \"Setup\", \"col\": 4}}, {\"id\": \"c1\", \"type\": \"card\", \"data\": {\"card_name\": \"Menu\", \"col\": 4}}, {\"id\": \"c2\", \"type\": \"card\", \"data\": {\"card_name\": \"Operations\", \"col\": 4}}, {\"id\": \"c3\", \"type\": \"card\", \"data\": {\"card_name\": \"Reports\", \"col\": 4}}]",
+ "creation": "2026-11-26 10:00:00.000000",
+ "custom_blocks": [],
+ "docstatus": 0,
+ "doctype": "Workspace",
+ "for_user": "",
+ "hide_custom": 0,
+ "icon": "restaurant",
+ "idx": 0,
+ "is_hidden": 0,
+ "label": "Restaurant POS",
+ "links": [
+  {
+   "type": "Card Break",
+   "label": "Setup",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 7,
+   "onboard": 0
+  },
+  {
+   "type": "Link",
+   "label": "Outlet",
+   "link_type": "DocType",
+   "link_to": "RPOS Outlet",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0,
+   "dependencies": ""
+  },
+  {
+   "type": "Link",
+   "label": "Floor",
+   "link_type": "DocType",
+   "link_to": "RPOS Floor",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0,
+   "dependencies": ""
+  },
+  {
+   "type": "Link",
+   "label": "Table",
+   "link_type": "DocType",
+   "link_to": "RPOS Table",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0,
+   "dependencies": ""
+  },
+  {
+   "type": "Link",
+   "label": "Kitchen Station",
+   "link_type": "DocType",
+   "link_to": "RPOS Kitchen Station",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0,
+   "dependencies": ""
+  },
+  {
+   "type": "Link",
+   "label": "Staff",
+   "link_type": "DocType",
+   "link_to": "RPOS Staff",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0,
+   "dependencies": ""
+  },
+  {
+   "type": "Link",
+   "label": "Settings",
+   "link_type": "DocType",
+   "link_to": "RPOS Settings",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0,
+   "dependencies": ""
+  },
+  {
+   "type": "Link",
+   "label": "Discount Reason",
+   "link_type": "DocType",
+   "link_to": "RPOS Discount Reason",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0,
+   "dependencies": ""
+  },
+  {
+   "type": "Card Break",
+   "label": "Menu",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 3,
+   "onboard": 0
+  },
+  {
+   "type": "Link",
+   "label": "Menu Category",
+   "link_type": "DocType",
+   "link_to": "RPOS Menu Category",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0,
+   "dependencies": ""
+  },
+  {
+   "type": "Link",
+   "label": "Menu Item",
+   "link_type": "DocType",
+   "link_to": "RPOS Menu Item",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0,
+   "dependencies": ""
+  },
+  {
+   "type": "Link",
+   "label": "Modifier Group",
+   "link_type": "DocType",
+   "link_to": "RPOS Modifier Group",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0,
+   "dependencies": ""
+  },
+  {
+   "type": "Card Break",
+   "label": "Operations",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 5,
+   "onboard": 0
+  },
+  {
+   "type": "Link",
+   "label": "Order",
+   "link_type": "DocType",
+   "link_to": "RPOS Order",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0,
+   "dependencies": ""
+  },
+  {
+   "type": "Link",
+   "label": "KOT",
+   "link_type": "DocType",
+   "link_to": "RPOS KOT",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0,
+   "dependencies": ""
+  },
+  {
+   "type": "Link",
+   "label": "Bill",
+   "link_type": "DocType",
+   "link_to": "RPOS Bill",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0,
+   "dependencies": ""
+  },
+  {
+   "type": "Link",
+   "label": "Shift",
+   "link_type": "DocType",
+   "link_to": "RPOS Shift",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0,
+   "dependencies": ""
+  },
+  {
+   "type": "Link",
+   "label": "Audit Log",
+   "link_type": "DocType",
+   "link_to": "RPOS Audit Log",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0,
+   "dependencies": ""
+  },
+  {
+   "type": "Card Break",
+   "label": "Reports",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 2,
+   "onboard": 0
+  },
+  {
+   "type": "Link",
+   "label": "Day End",
+   "link_type": "Report",
+   "link_to": "RPOS Day End",
+   "hidden": 0,
+   "is_query_report": 1,
+   "link_count": 0,
+   "onboard": 0,
+   "dependencies": ""
+  },
+  {
+   "type": "Link",
+   "label": "Sales Analysis",
+   "link_type": "Report",
+   "link_to": "RPOS Sales Analysis",
+   "hidden": 0,
+   "is_query_report": 1,
+   "link_count": 0,
+   "onboard": 0,
+   "dependencies": ""
+  }
+ ],
+ "modified": "2026-11-26 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Restaurant POS",
+ "name": "Restaurant POS",
+ "number_cards": [],
+ "owner": "Administrator",
+ "parent_page": "",
+ "public": 1,
+ "quick_lists": [],
+ "roles": [
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "RPOS Owner"
+  },
+  {
+   "role": "RPOS Manager"
+  },
+  {
+   "role": "RPOS Cashier"
+  },
+  {
+   "role": "RPOS Waiter"
+  },
+  {
+   "role": "RPOS Kitchen"
+  },
+  {
+   "role": "RPOS Inventory"
+  }
+ ],
+ "sequence_id": 50.0,
+ "shortcuts": [
+  {
+   "label": "Open POS",
+   "type": "Page",
+   "link_to": "rpos",
+   "color": "Orange",
+   "doc_view": "",
+   "stats_filter": "[]"
+  },
+  {
+   "label": "Kitchen Display",
+   "type": "Page",
+   "link_to": "rpos-kds",
+   "color": "Blue",
+   "doc_view": "",
+   "stats_filter": "[]"
+  },
+  {
+   "label": "Day End",
+   "type": "Report",
+   "link_to": "RPOS Day End",
+   "color": "Green",
+   "doc_view": "",
+   "stats_filter": "[]"
+  },
+  {
+   "label": "Sales Analysis",
+   "type": "Report",
+   "link_to": "RPOS Sales Analysis",
+   "color": "Green",
+   "doc_view": "",
+   "stats_filter": "[]"
+  },
+  {
+   "label": "Menu Items",
+   "type": "DocType",
+   "link_to": "RPOS Menu Item",
+   "color": "Grey",
+   "doc_view": "",
+   "stats_filter": "[]"
+  },
+  {
+   "label": "Tables",
+   "type": "DocType",
+   "link_to": "RPOS Table",
+   "color": "Grey",
+   "doc_view": "",
+   "stats_filter": "[]"
+  },
+  {
+   "label": "Staff & PINs",
+   "type": "DocType",
+   "link_to": "RPOS Staff",
+   "color": "Grey",
+   "doc_view": "",
+   "stats_filter": "[]"
+  },
+  {
+   "label": "Outlet Settings",
+   "type": "DocType",
+   "link_to": "RPOS Outlet",
+   "color": "Grey",
+   "doc_view": "",
+   "stats_filter": "[]"
+  }
+ ],
+ "title": "Restaurant POS"
+}

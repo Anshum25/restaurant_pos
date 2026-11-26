@@ -1,0 +1,160 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "hash",
+ "creation": "2026-11-26 10:00:00.000000",
+ "custom": 0,
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "menu_item",
+  "item_code",
+  "item_name",
+  "variant",
+  "modifiers",
+  "modifier_amount",
+  "qty",
+  "rate",
+  "amount",
+  "notes",
+  "course",
+  "seat_no",
+  "station",
+  "category",
+  "kot",
+  "kot_status",
+  "voided",
+  "void_qty",
+  "void_reason"
+ ],
+ "fields": [
+  {
+   "fieldname": "menu_item",
+   "fieldtype": "Link",
+   "label": "Menu Item",
+   "options": "RPOS Menu Item",
+   "reqd": 1
+  },
+  {
+   "fieldname": "item_code",
+   "fieldtype": "Link",
+   "label": "Item",
+   "options": "Item",
+   "read_only": 1
+  },
+  {
+   "fieldname": "item_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Item Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "variant",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Portion"
+  },
+  {
+   "fieldname": "modifiers",
+   "fieldtype": "Small Text",
+   "label": "Modifiers"
+  },
+  {
+   "fieldname": "modifier_amount",
+   "fieldtype": "Currency",
+   "label": "Modifier Amount"
+  },
+  {
+   "default": "1",
+   "fieldname": "qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Qty"
+  },
+  {
+   "fieldname": "rate",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Rate"
+  },
+  {
+   "fieldname": "amount",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Amount",
+   "read_only": 1
+  },
+  {
+   "fieldname": "notes",
+   "fieldtype": "Data",
+   "label": "Notes"
+  },
+  {
+   "fieldname": "course",
+   "fieldtype": "Data",
+   "label": "Course"
+  },
+  {
+   "fieldname": "seat_no",
+   "fieldtype": "Int",
+   "label": "Seat No"
+  },
+  {
+   "fieldname": "station",
+   "fieldtype": "Link",
+   "label": "Station",
+   "options": "RPOS Kitchen Station"
+  },
+  {
+   "fieldname": "category",
+   "fieldtype": "Link",
+   "label": "Category",
+   "options": "RPOS Menu Category"
+  },
+  {
+   "fieldname": "kot",
+   "fieldtype": "Link",
+   "label": "KOT",
+   "options": "RPOS KOT",
+   "read_only": 1
+  },
+  {
+   "default": "Pending",
+   "fieldname": "kot_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "KOT Status",
+   "options": "Pending\nSent\nPreparing\nReady\nServed"
+  },
+  {
+   "fieldname": "voided",
+   "fieldtype": "Check",
+   "label": "Voided"
+  },
+  {
+   "fieldname": "void_qty",
+   "fieldtype": "Float",
+   "label": "Voided Qty"
+  },
+  {
+   "fieldname": "void_reason",
+   "fieldtype": "Data",
+   "label": "Void Reason"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "issingle": 0,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-11-26 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Restaurant POS",
+ "name": "RPOS Order Item",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

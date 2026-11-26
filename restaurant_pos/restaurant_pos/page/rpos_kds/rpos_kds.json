@@ -1,0 +1,23 @@
+{
+ "content": null,
+ "creation": "2026-11-26 10:00:00.000000",
+ "docstatus": 0,
+ "doctype": "Page",
+ "icon": "",
+ "idx": 0,
+ "modified": "2026-11-26 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Restaurant POS",
+ "name": "rpos-kds",
+ "owner": "Administrator",
+ "page_name": "rpos-kds",
+ "roles": [
+  {"role": "System Manager"}, {"role": "RPOS Owner"}, {"role": "RPOS Manager"},
+  {"role": "RPOS Cashier"}, {"role": "RPOS Waiter"}, {"role": "RPOS Kitchen"}
+ ],
+ "script": null,
+ "standard": "Yes",
+ "style": null,
+ "system_page": 0,
+ "title": "Kitchen Display"
+}

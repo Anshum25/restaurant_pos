@@ -1,0 +1,1346 @@
+"""Restaurant POS server API.
+
+All POS screens call these whitelisted methods. Standard ERPNext documents (Sales Invoice,
+Payment Entry, Customer) are only *created* through their public document API; no standard
+logic is changed. Each request runs in one DB transaction, so a failure rolls everything back.
+"""
+
+import json
+from collections import defaultdict
+
+import frappe
+from frappe import _
+from frappe.utils import cint, flt, now_datetime, nowdate, nowtime
+
+POS_ROLES = {"System Manager", "RPOS Owner", "RPOS Manager", "RPOS Cashier", "RPOS Waiter", "RPOS Kitchen"}
+MANAGER_ROLES = {"System Manager", "RPOS Owner", "RPOS Manager"}
+ACTIVE_ORDER = ("Open", "On Hold", "Billed")
+SESSION_HOURS = 16
+
+
+class RPOSRelogin(frappe.ValidationError):
+	"""Client shows the PIN login screen."""
+
+
+class RPOSStale(frappe.ValidationError):
+	"""Client reloads the order (edited on another device)."""
+
+
+# --------------------------------------------------------------------------- helpers
+def _json(val, default=None):
+	if val is None or val == "":
+		return default
+	if isinstance(val, str):
+		return json.loads(val)
+	return val
+
+
+def has_app_permission():
+	return bool(POS_ROLES.intersection(frappe.get_roles()))
+
+
+def _require_pos_role():
+	if not has_app_permission():
+		frappe.throw(_("You need a Restaurant POS role to use this screen."), frappe.PermissionError)
+
+
+def _require_desk_manager():
+	if not MANAGER_ROLES.intersection(frappe.get_roles()):
+		frappe.throw(_("Only a Restaurant Manager can do this."), frappe.PermissionError)
+
+
+def _settings():
+	return frappe.get_cached_doc("RPOS Settings")
+
+
+def _outlet(name=None):
+	name = name or _settings().default_outlet or frappe.db.get_value("RPOS Outlet", {"disabled": 0}, "name")
+	if not name:
+		frappe.throw(_("No Restaurant Outlet is set up yet. Open Restaurant POS to run Setup."))
+	return frappe.get_cached_doc("RPOS Outlet", name)
+
+
+def _publish(outlet, event, **data):
+	frappe.publish_realtime("rpos_update", {"outlet": outlet, "event": event, **data}, after_commit=True)
+
+
+def _staff(token):
+	_require_pos_role()
+	name = frappe.cache.get_value(f"rpos_staff:{token}") if token else None
+	if not name or not frappe.db.get_value("RPOS Staff", name, "enabled"):
+		frappe.throw(_("Session expired. Please log in with your PIN again."), RPOSRelogin)
+	return frappe.get_cached_doc("RPOS Staff", name)
+
+
+def _check_pin(staff_name, pin):
+	from frappe.utils.password import get_decrypted_password
+
+	real = get_decrypted_password("RPOS Staff", staff_name, "pin", raise_exception=False)
+	return bool(real) and bool(pin) and str(real) == str(pin)
+
+
+def _verify_manager(pin, staff=None):
+	"""Return the approving manager. A logged-in manager approves without re-entering a PIN."""
+	pin = (str(pin).strip() if pin is not None else "") or None
+	if not pin and staff and staff.role_type == "Manager":
+		return staff.name
+	for name in frappe.get_all("RPOS Staff", filters={"enabled": 1, "role_type": "Manager"}, pluck="name"):
+		if _check_pin(name, pin):
+			return name
+	frappe.throw(_("Manager PIN is not valid."), title=_("Approval needed"))
+
+
+def _log(log_type, outlet, staff=None, approved_by=None, order=None, bill=None, amount=0, reason=None, details=None):
+	frappe.get_doc(
+		{
+			"doctype": "RPOS Audit Log",
+			"log_type": log_type,
+			"outlet": outlet,
+			"order": order,
+			"bill": bill,
+			"staff": staff,
+			"approved_by": approved_by,
+			"amount": amount,
+			"reason": reason,
+			"details": details,
+		}
+	).insert(ignore_permissions=True)
+
+
+def _open_shift(outlet):
+	return frappe.db.get_value("RPOS Shift", {"outlet": outlet, "status": "Open"}, "name")
+
+
+# --------------------------------------------------------------------------- boot & login
+@frappe.whitelist()
+def get_boot():
+	_require_pos_role()
+	is_manager = bool(MANAGER_ROLES.intersection(frappe.get_roles()))
+	settings = _settings()
+	outlet_name = settings.default_outlet or frappe.db.get_value("RPOS Outlet", {"disabled": 0}, "name")
+	if not outlet_name:
+		return {
+			"needs_setup": True,
+			"is_manager": is_manager,
+			"companies": frappe.get_all("Company", pluck="name"),
+			"item_groups": frappe.get_all("Item Group", filters={"is_group": 0}, pluck="name", limit=500),
+		}
+	o = _outlet(outlet_name)
+	currency = frappe.get_cached_value("Company", o.company, "default_currency")
+
+	categories = frappe.get_all(
+		"RPOS Menu Category",
+		fields=["name", "category_name", "color", "sort_order"],
+		order_by="sort_order asc, category_name asc",
+	)
+	items = frappe.get_all(
+		"RPOS Menu Item",
+		filters={"disabled": 0},
+		fields=["name", "item", "item_name", "category", "food_type", "available", "rate", "image", "station", "course"],
+		order_by="item_name asc",
+		limit=5000,
+	)
+	codes = [i.item for i in items]
+	prices = {}
+	if codes:
+		for p in frappe.get_all(
+			"Item Price",
+			filters={"price_list": o.price_list, "item_code": ["in", codes]},
+			fields=["item_code", "price_list_rate"],
+		):
+			prices[p.item_code] = p.price_list_rate
+	variants = defaultdict(list)
+	for v in frappe.get_all(
+		"RPOS Menu Item Variant", fields=["parent", "variant_name", "rate"], order_by="idx asc", limit=20000
+	):
+		variants[v.parent].append({"name": v.variant_name, "rate": v.rate})
+	item_groups = defaultdict(list)
+	for m in frappe.get_all(
+		"RPOS Menu Item Modifier", fields=["parent", "modifier_group"], order_by="idx asc", limit=20000
+	):
+		item_groups[m.parent].append(m.modifier_group)
+	groups = {}
+	for g in frappe.get_all("RPOS Modifier Group", fields=["name", "min_select", "max_select"]):
+		groups[g.name] = {"name": g.name, "min": g.min_select, "max": g.max_select, "options": []}
+	for m in frappe.get_all("RPOS Modifier", fields=["name", "parent", "modifier_name", "price"], order_by="idx asc", limit=20000):
+		if m.parent in groups:
+			groups[m.parent]["options"].append({"id": m.name, "name": m.modifier_name, "price": m.price})
+	for i in items:
+		i.price = flt(i.rate) or flt(prices.get(i.item))
+		i.variants = variants.get(i.name, [])
+		i.modifier_groups = item_groups.get(i.name, [])
+
+	floors = frappe.get_all(
+		"RPOS Floor", filters={"outlet": o.name}, fields=["name", "floor_name"], order_by="sort_order asc, floor_name asc"
+	)
+	staff = [
+		s
+		for s in frappe.get_all(
+			"RPOS Staff", filters={"enabled": 1}, fields=["name", "staff_name", "role_type", "outlet"], order_by="staff_name"
+		)
+		if not s.outlet or s.outlet == o.name
+	]
+	return {
+		"needs_setup": False,
+		"is_manager": is_manager,
+		"outlet": {
+			"name": o.name,
+			"outlet_name": o.outlet_name,
+			"company": o.company,
+			"currency": currency,
+			"address": o.address,
+			"phone": o.phone,
+			"gstin": o.gstin,
+			"print_width": o.print_width or "80mm",
+			"bill_footer": o.bill_footer,
+			"auto_print_kot": o.auto_print_kot,
+			"service_charge_percent": o.service_charge_percent,
+			"packaging_charge": o.packaging_charge,
+			"has_tip_account": bool(o.tip_account),
+			"customer": o.customer,
+			"payment_modes": [
+				{"mode": p.mode_of_payment, "is_cash": p.is_cash, "is_credit": p.is_credit} for p in o.payment_modes
+			],
+		},
+		"settings": {
+			"require_shift": settings.require_shift,
+			"void_needs_manager_pin": settings.void_needs_manager_pin,
+			"max_discount_without_pin": settings.max_discount_without_pin,
+			"reprint_needs_manager_pin": settings.reprint_needs_manager_pin,
+			"kot_delay_minutes": settings.kot_delay_minutes or 15,
+		},
+		"categories": categories,
+		"items": items,
+		"modifier_groups": groups,
+		"floors": floors,
+		"staff": staff,
+		"discount_reasons": frappe.get_all("RPOS Discount Reason", pluck="name"),
+		"stations": frappe.get_all("RPOS Kitchen Station", fields=["name", "station_type", "color"]),
+		"shift": _open_shift(o.name),
+	}
+
+
+@frappe.whitelist()
+def staff_login(staff, pin):
+	_require_pos_role()
+	if not frappe.db.get_value("RPOS Staff", staff, "enabled") or not _check_pin(staff, pin):
+		frappe.throw(_("Wrong PIN"))
+	doc = frappe.get_cached_doc("RPOS Staff", staff)
+	token = frappe.generate_hash(length=32)
+	frappe.cache.set_value(f"rpos_staff:{token}", doc.name, expires_in_sec=SESSION_HOURS * 3600)
+	return {"token": token, "staff": doc.name, "staff_name": doc.staff_name, "role_type": doc.role_type}
+
+
+@frappe.whitelist()
+def staff_logout(token):
+	if token:
+		frappe.cache.delete_value(f"rpos_staff:{token}")
+
+
+# --------------------------------------------------------------------------- tables
+@frappe.whitelist()
+def get_tables(outlet=None):
+	_require_pos_role()
+	o = _outlet(outlet)
+	tables = frappe.get_all(
+		"RPOS Table",
+		filters={"outlet": o.name, "disabled": 0},
+		fields=["name", "table_name", "floor", "capacity", "status", "current_order"],
+		order_by="sort_order asc, table_name asc",
+	)
+	orders = [t.current_order for t in tables if t.current_order]
+	info = {}
+	if orders:
+		for r in frappe.get_all(
+			"RPOS Order",
+			filters={"name": ["in", orders]},
+			fields=["name", "net_total", "creation", "guests", "status", "waiter"],
+		):
+			info[r.name] = r
+	staff_names = dict(frappe.get_all("RPOS Staff", fields=["name", "staff_name"], as_list=True))
+	for t in tables:
+		r = info.get(t.current_order)
+		if r:
+			t.order_total = r.net_total
+			t.order_since = r.creation
+			t.guests = r.guests
+			t.order_status = r.status
+			t.waiter_name = staff_names.get(r.waiter)
+	return tables
+
+
+@frappe.whitelist()
+def get_active_orders(outlet=None):
+	_require_pos_role()
+	o = _outlet(outlet)
+	rows = frappe.get_all(
+		"RPOS Order",
+		filters={"outlet": o.name, "status": ["in", ACTIVE_ORDER]},
+		fields=["name", "order_type", "table", "status", "net_total", "creation", "customer", "waiter"],
+		order_by="creation desc",
+		limit=200,
+	)
+	tnames = dict(frappe.get_all("RPOS Table", filters={"outlet": o.name}, fields=["name", "table_name"], as_list=True))
+	for r in rows:
+		r.table_name = tnames.get(r.table)
+	return rows
+
+
+@frappe.whitelist()
+def set_table_status(token, table, status):
+	staff = _staff(token)
+	if status not in ("Available", "Reserved", "Cleaning"):
+		frappe.throw(_("Invalid status"))
+	t = frappe.get_doc("RPOS Table", table, for_update=True)
+	if t.current_order and frappe.db.get_value("RPOS Order", t.current_order, "status") in ACTIVE_ORDER:
+		frappe.throw(_("Table has a running order. Settle or transfer it first."))
+	t.status = status
+	t.current_order = None
+	t.save(ignore_permissions=True)
+	_publish(t.outlet, "tables", by=staff.name)
+	return True
+
+
+# --------------------------------------------------------------------------- orders
+def _order_dict(order):
+	d = order.as_dict(no_default_fields=False)
+	d["table_name"] = frappe.db.get_value("RPOS Table", order.table, "table_name") if order.table else None
+	d["waiter_name"] = frappe.db.get_value("RPOS Staff", order.waiter, "staff_name") if order.waiter else None
+	d["billed_qty"] = _billed_qty(order.name)
+	d["bills"] = frappe.get_all(
+		"RPOS Bill",
+		filters={"order": order.name, "status": ["!=", "Cancelled"]},
+		fields=["name", "status", "payable_amount", "sales_invoice"],
+		order_by="creation asc",
+	)
+	return d
+
+
+def _billed_qty(order_name):
+	"""Qty of each order row already placed on a (non-cancelled) bill."""
+	out = defaultdict(float)
+	bills = frappe.get_all("RPOS Bill", filters={"order": order_name, "status": ["!=", "Cancelled"]}, pluck="name")
+	if bills:
+		for r in frappe.get_all(
+			"RPOS Bill Item", filters={"parent": ["in", bills], "parenttype": "RPOS Bill"}, fields=["order_item", "qty"]
+		):
+			out[r.order_item] += flt(r.qty)
+	return out
+
+
+def _get_order_locked(name, version=None):
+	order = frappe.get_doc("RPOS Order", name, for_update=True)
+	if version is not None and cint(version) != cint(order.version):
+		frappe.throw(
+			_("This order was just changed on another device. It has been reloaded, please try again."),
+			RPOSStale,
+		)
+	return order
+
+
+def _recalc(order):
+	total = 0
+	for r in order.items:
+		eff = flt(r.qty) if not r.voided else 0
+		r.amount = flt(eff * flt(r.rate), 2)
+		total += r.amount
+	order.net_total = total
+	order.version = cint(order.version) + 1
+
+
+def _price_line(line, items_cache):
+	"""Server-side pricing; never trust prices sent by the browser."""
+	mi = items_cache.get(line["menu_item"])
+	if not mi:
+		mi = frappe.get_cached_doc("RPOS Menu Item", line["menu_item"])
+		items_cache[line["menu_item"]] = mi
+	if mi.disabled or not mi.available:
+		frappe.throw(_("{0} is not available right now").format(mi.item_name))
+	o = _outlet()
+	base = flt(mi.rate) or flt(
+		frappe.db.get_value("Item Price", {"item_code": mi.item, "price_list": o.price_list}, "price_list_rate")
+	)
+	variant = line.get("variant")
+	if variant:
+		match = [v for v in mi.variants if v.variant_name == variant]
+		if not match:
+			frappe.throw(_("Portion {0} not found for {1}").format(variant, mi.item_name))
+		base = flt(match[0].rate)
+	allowed_groups = {g.modifier_group for g in mi.modifier_groups}
+	mod_names, mod_amount = [], 0
+	for mid in line.get("modifiers") or []:
+		m = frappe.db.get_value("RPOS Modifier", mid, ["modifier_name", "price", "parent"], as_dict=True)
+		if not m or m.parent not in allowed_groups:
+			frappe.throw(_("Invalid modifier for {0}").format(mi.item_name))
+		mod_names.append(m.modifier_name)
+		mod_amount += flt(m.price)
+	station = mi.station or frappe.get_cached_value("RPOS Menu Category", mi.category, "default_station")
+	qty = flt(line.get("qty") or 1)
+	if qty <= 0:
+		frappe.throw(_("Quantity must be more than zero"))
+	return {
+		"menu_item": mi.name,
+		"item_code": mi.item,
+		"item_name": mi.item_name,
+		"variant": variant,
+		"modifiers": ", ".join(mod_names),
+		"modifier_ids": json.dumps(line.get("modifiers") or []),
+		"modifier_amount": mod_amount,
+		"qty": qty,
+		"rate": base + mod_amount,
+		"notes": (line.get("notes") or "")[:140],
+		"course": mi.course,
+		"seat_no": cint(line.get("seat_no")),
+		"station": station,
+		"category": mi.category,
+		"kot_status": "Pending",
+	}
+
+
+@frappe.whitelist()
+def open_order(token, order_type="Dine-in", table=None, guests=1, customer=None):
+	staff = _staff(token)
+	o = _outlet()
+	if order_type not in ("Dine-in", "Takeaway", "Delivery"):
+		frappe.throw(_("Invalid order type"))
+	t = None
+	if order_type == "Dine-in":
+		if not table:
+			frappe.throw(_("Please choose a table"))
+		t = frappe.get_doc("RPOS Table", table, for_update=True)
+		if t.current_order and frappe.db.get_value("RPOS Order", t.current_order, "status") in ACTIVE_ORDER:
+			return _order_dict(frappe.get_doc("RPOS Order", t.current_order))
+	order = frappe.get_doc(
+		{
+			"doctype": "RPOS Order",
+			"outlet": o.name,
+			"company": o.company,
+			"order_type": order_type,
+			"table": t.name if t else None,
+			"guests": cint(guests) or 1,
+			"waiter": staff.name,
+			"customer": customer or o.customer,
+			"status": "Open",
+			"posting_date": nowdate(),
+			"version": 1,
+		}
+	).insert(ignore_permissions=True)
+	if t:
+		t.status = "Occupied"
+		t.current_order = order.name
+		t.save(ignore_permissions=True)
+	_publish(o.name, "tables", by=staff.name)
+	return _order_dict(order)
+
+
+@frappe.whitelist()
+def get_order(order):
+	_require_pos_role()
+	return _order_dict(frappe.get_doc("RPOS Order", order))
+
+
+@frappe.whitelist()
+def save_order(token, order, version, lines=None, send_kot=0, guests=None, customer=None, delivery_address=None):
+	"""Replace the not-yet-sent (Pending) lines with `lines`, optionally send them to the kitchen."""
+	staff = _staff(token)
+	doc = _get_order_locked(order, version)
+	if doc.status not in ("Open", "On Hold", "Billed"):
+		frappe.throw(_("Order {0} is {1} and cannot be changed").format(doc.name, doc.status))
+	lines = _json(lines, [])
+	cache = {}
+	keep = [r for r in doc.items if r.kot_status != "Pending"]
+	doc.set("items", [])
+	for r in keep:
+		doc.append("items", r)
+	for line in lines:
+		priced = _price_line(line, cache)
+		priced.pop("modifier_ids", None)
+		doc.append("items", priced)
+	if guests is not None:
+		doc.guests = cint(guests) or 1
+	if customer:
+		doc.customer = customer
+	if delivery_address is not None:
+		doc.delivery_address = delivery_address
+	if doc.status == "On Hold":
+		doc.status = "Open"
+	if lines and doc.status == "Billed":
+		doc.status = "Open"  # new items after pre-bill: bill needs to be refreshed
+	_recalc(doc)
+	doc.save(ignore_permissions=True)
+	kots = []
+	if cint(send_kot):
+		kots = _make_kots(doc, staff)
+		if kots:
+			_recalc(doc)
+			doc.save(ignore_permissions=True)
+	_publish(doc.outlet, "order", order=doc.name, by=staff.name)
+	if kots:
+		_publish(doc.outlet, "kot", kots=kots)
+	res = _order_dict(doc)
+	res["new_kots"] = [get_kot(k) for k in kots]
+	return res
+
+
+def _make_kots(order, staff):
+	pending = [r for r in order.items if r.kot_status == "Pending" and not r.voided]
+	if not pending:
+		return []
+	order.kot_round = cint(order.kot_round) + 1
+	table_name = frappe.db.get_value("RPOS Table", order.table, "table_name") if order.table else order.order_type
+	by_station = defaultdict(list)
+	for r in pending:
+		by_station[r.station or ""].append(r)
+	names = []
+	for station, rows in by_station.items():
+		kot = frappe.get_doc(
+			{
+				"doctype": "RPOS KOT",
+				"order": order.name,
+				"outlet": order.outlet,
+				"order_type": order.order_type,
+				"table_name": table_name,
+				"station": station or None,
+				"round_no": order.kot_round,
+				"waiter_name": staff.staff_name,
+				"status": "New",
+				"items": [
+					{
+						"order_item": r.name,
+						"item_name": r.item_name,
+						"variant": r.variant,
+						"modifiers": r.modifiers,
+						"qty": r.qty,
+						"notes": r.notes,
+						"course": r.course,
+					}
+					for r in rows
+				],
+			}
+		).insert(ignore_permissions=True)
+		for r in rows:
+			r.kot_status = "Sent"
+			r.kot = kot.name
+		names.append(kot.name)
+	return names
+
+
+@frappe.whitelist()
+def hold_order(token, order, version):
+	staff = _staff(token)
+	doc = _get_order_locked(order, version)
+	if doc.status != "Open":
+		frappe.throw(_("Only open orders can be put on hold"))
+	doc.status = "On Hold"
+	doc.version = cint(doc.version) + 1
+	doc.save(ignore_permissions=True)
+	_publish(doc.outlet, "order", order=doc.name, by=staff.name)
+	return _order_dict(doc)
+
+
+@frappe.whitelist()
+def void_item(token, order, version, row, qty, reason, manager_pin=None):
+	staff = _staff(token)
+	if not (reason or "").strip():
+		frappe.throw(_("A reason is required"))
+	doc = _get_order_locked(order, version)
+	r = next((x for x in doc.items if x.name == row), None)
+	if not r or r.voided:
+		frappe.throw(_("Item not found"))
+	qty = flt(qty)
+	billed = _billed_qty(doc.name).get(r.name, 0)
+	if qty <= 0 or qty > flt(r.qty) - billed:
+		frappe.throw(_("You can void at most {0} (some may already be billed)").format(flt(r.qty) - billed))
+	approver = None
+	if r.kot_status != "Pending" and cint(_settings().void_needs_manager_pin):
+		approver = _verify_manager(manager_pin, staff)
+	r.qty = flt(r.qty) - qty
+	r.void_qty = flt(r.void_qty) + qty
+	r.void_reason = reason
+	if r.qty <= 0:
+		r.voided = 1
+		r.qty = 0
+	if r.kot:
+		kot = frappe.get_doc("RPOS KOT", r.kot)
+		for ki in kot.items:
+			if ki.order_item == r.name:
+				ki.qty = r.qty
+				ki.voided = 1 if r.voided else 0
+		if all(ki.voided for ki in kot.items):
+			kot.status = "Cancelled"
+		kot.save(ignore_permissions=True)
+		_publish(doc.outlet, "kot", kots=[kot.name])
+	_recalc(doc)
+	doc.save(ignore_permissions=True)
+	_log(
+		"Item Void", doc.outlet, staff.name, approver, order=doc.name, amount=qty * flt(r.rate), reason=reason,
+		details=f"{qty} x {r.item_name} {r.variant or ''}",
+	)
+	_publish(doc.outlet, "order", order=doc.name, by=staff.name)
+	return _order_dict(doc)
+
+
+@frappe.whitelist()
+def cancel_order(token, order, version, reason, manager_pin=None):
+	staff = _staff(token)
+	if not (reason or "").strip():
+		frappe.throw(_("A reason is required"))
+	doc = _get_order_locked(order, version)
+	if doc.status not in ACTIVE_ORDER:
+		frappe.throw(_("Order cannot be cancelled"))
+	if frappe.db.exists("RPOS Bill", {"order": doc.name, "status": "Paid"}):
+		frappe.throw(_("A bill of this order is already paid. Cancel the Sales Invoice from the desk instead."))
+	approver = None
+	if any(r.kot_status != "Pending" and not r.voided for r in doc.items):
+		approver = _verify_manager(manager_pin, staff)
+	for b in frappe.get_all("RPOS Bill", filters={"order": doc.name, "status": "Draft"}, pluck="name"):
+		frappe.db.set_value("RPOS Bill", b, "status", "Cancelled")
+	for k in frappe.get_all("RPOS KOT", filters={"order": doc.name, "status": ["!=", "Served"]}, pluck="name"):
+		frappe.db.set_value("RPOS KOT", k, "status", "Cancelled")
+	doc.status = "Cancelled"
+	doc.cancel_reason = reason
+	doc.version = cint(doc.version) + 1
+	doc.save(ignore_permissions=True)
+	_free_tables(doc, cleaning=False)
+	_log("Order Cancel", doc.outlet, staff.name, approver, order=doc.name, amount=doc.net_total, reason=reason)
+	_publish(doc.outlet, "tables", by=staff.name)
+	_publish(doc.outlet, "kot")
+	return True
+
+
+def _free_tables(order, cleaning=None):
+	o = _outlet(order.outlet)
+	if cleaning is None:
+		cleaning = cint(o.table_cleaning_after_payment)
+	for t in frappe.get_all("RPOS Table", filters={"current_order": order.name}, pluck="name"):
+		frappe.db.set_value("RPOS Table", t, {"status": "Cleaning" if cleaning else "Available", "current_order": None})
+
+
+@frappe.whitelist()
+def transfer_table(token, order, version, to_table):
+	staff = _staff(token)
+	doc = _get_order_locked(order, version)
+	t = frappe.get_doc("RPOS Table", to_table, for_update=True)
+	if t.outlet != doc.outlet:
+		frappe.throw(_("Table belongs to another outlet"))
+	if t.current_order and frappe.db.get_value("RPOS Order", t.current_order, "status") in ACTIVE_ORDER:
+		frappe.throw(_("Table {0} is occupied. Use Merge instead.").format(t.table_name))
+	old = doc.table
+	for name in frappe.get_all("RPOS Table", filters={"current_order": doc.name}, pluck="name"):
+		frappe.db.set_value("RPOS Table", name, {"status": "Available", "current_order": None})
+	t.status = "Occupied"
+	t.current_order = doc.name
+	t.save(ignore_permissions=True)
+	doc.table = t.name
+	doc.order_type = "Dine-in"
+	doc.version = cint(doc.version) + 1
+	doc.save(ignore_permissions=True)
+	_log("Table Transfer", doc.outlet, staff.name, order=doc.name, details=f"{old} -> {t.name}")
+	_publish(doc.outlet, "tables", by=staff.name)
+	return _order_dict(doc)
+
+
+@frappe.whitelist()
+def merge_orders(token, target_order, source_order):
+	"""Move every item of `source_order` into `target_order`; the source table joins the target order."""
+	staff = _staff(token)
+	if target_order == source_order:
+		frappe.throw(_("Choose a different order"))
+	target = _get_order_locked(target_order)
+	source = _get_order_locked(source_order)
+	for d in (target, source):
+		if d.status not in ACTIVE_ORDER:
+			frappe.throw(_("Order {0} is not active").format(d.name))
+		if frappe.db.exists("RPOS Bill", {"order": d.name, "status": ["!=", "Cancelled"]}):
+			frappe.throw(_("Order {0} already has a bill. Cancel the draft bill first.").format(d.name))
+	for r in source.items:
+		new = frappe.copy_doc(r)
+		target.append("items", new)
+	target.guests = cint(target.guests) + cint(source.guests)
+	tables = [x for x in (target.merged_tables or "").split(",") if x]
+	if source.table:
+		tables.append(source.table)
+	target.merged_tables = ",".join(tables)
+	_recalc(target)
+	target.save(ignore_permissions=True)
+	# re-point KOT rows to the new order rows
+	mapping = {}
+	for old, new in zip(source.items, target.items[-len(source.items):] if source.items else []):
+		mapping[old.name] = new.name
+	for k in frappe.get_all("RPOS KOT", filters={"order": source.name}, pluck="name"):
+		kot = frappe.get_doc("RPOS KOT", k)
+		kot.order = target.name
+		for ki in kot.items:
+			ki.order_item = mapping.get(ki.order_item, ki.order_item)
+		kot.save(ignore_permissions=True)
+	for t in frappe.get_all("RPOS Table", filters={"current_order": source.name}, pluck="name"):
+		frappe.db.set_value("RPOS Table", t, {"current_order": target.name, "status": "Occupied"})
+	source.set("items", [])
+	source.status = "Cancelled"
+	source.cancel_reason = _("Merged into {0}").format(target.name)
+	source.net_total = 0
+	source.version = cint(source.version) + 1
+	source.save(ignore_permissions=True)
+	_log("Table Merge", target.outlet, staff.name, order=target.name, details=f"{source.name} -> {target.name}")
+	_publish(target.outlet, "tables", by=staff.name)
+	return _order_dict(target)
+
+
+# --------------------------------------------------------------------------- KOT / KDS
+@frappe.whitelist()
+def get_kot(kot):
+	_require_pos_role()
+	return frappe.get_doc("RPOS KOT", kot).as_dict()
+
+
+@frappe.whitelist()
+def get_kds(outlet=None, station=None):
+	_require_pos_role()
+	o = _outlet(outlet)
+	filters = {"outlet": o.name, "status": ["in", ["New", "Preparing", "Ready"]]}
+	if station:
+		filters["station"] = station
+	kots = frappe.get_all(
+		"RPOS KOT",
+		filters=filters,
+		fields=["name", "order", "order_type", "table_name", "station", "round_no", "waiter_name", "status", "creation"],
+		order_by="creation asc",
+		limit=200,
+	)
+	if kots:
+		rows = defaultdict(list)
+		for r in frappe.get_all(
+			"RPOS KOT Item",
+			filters={"parent": ["in", [k.name for k in kots]], "parenttype": "RPOS KOT"},
+			fields=["parent", "item_name", "variant", "modifiers", "qty", "notes", "voided"],
+			order_by="idx asc",
+		):
+			rows[r.parent].append(r)
+		for k in kots:
+			k["items"] = rows.get(k.name, [])
+	return {"kots": kots, "server_time": now_datetime(), "delay": _settings().kot_delay_minutes or 15}
+
+
+@frappe.whitelist()
+def set_kot_status(kot, status):
+	_require_pos_role()
+	if status not in ("New", "Preparing", "Ready", "Served"):
+		frappe.throw(_("Invalid status"))
+	k = frappe.get_doc("RPOS KOT", kot, for_update=True)
+	if k.status == "Cancelled":
+		frappe.throw(_("This KOT was cancelled"))
+	k.status = status
+	if status == "Ready":
+		k.ready_time = now_datetime()
+	k.save(ignore_permissions=True)
+	order = frappe.get_doc("RPOS Order", k.order, for_update=True)
+	ids = {i.order_item for i in k.items}
+	for r in order.items:
+		if r.name in ids and r.kot_status != "Pending":
+			r.kot_status = "Sent" if status == "New" else status
+	order.version = cint(order.version) + 1
+	order.save(ignore_permissions=True)
+	_publish(k.outlet, "kot", kots=[k.name], status=status, table=k.table_name, order=k.order)
+	return True
+
+
+@frappe.whitelist()
+def kot_printed(token, kot, reprint=0):
+	staff = _staff(token)
+	k = frappe.get_doc("RPOS KOT", kot)
+	frappe.db.set_value("RPOS KOT", kot, "printed_count", cint(k.printed_count) + 1)
+	if cint(reprint):
+		_log("KOT Reprint", k.outlet, staff.name, order=k.order, details=kot)
+	return True
+
+
+# --------------------------------------------------------------------------- billing
+def build_invoice(bill, o):
+	"""Build an (unsaved) standard Sales Invoice for a bill. ERPNext computes all taxes/totals."""
+	si = frappe.new_doc("Sales Invoice")
+	si.company = o.company
+	si.customer = bill.customer
+	si.posting_date = nowdate()
+	si.selling_price_list = o.price_list
+	si.ignore_pricing_rule = 1
+	si.update_stock = cint(o.update_stock)
+	if si.update_stock:
+		si.set_warehouse = o.warehouse
+	if o.cost_center:
+		si.cost_center = o.cost_center
+	si.remarks = _("Restaurant Bill {0} / Order {1}").format(bill.name or _("(draft)"), bill.order)
+	for it in bill.items:
+		row = {
+			"item_code": it.item_code,
+			"qty": it.qty,
+			"rate": it.rate,
+			"price_list_rate": it.rate,
+			"discount_percentage": 0,
+			"warehouse": o.warehouse,
+			"description": it.description or it.item_name,
+		}
+		if o.cost_center:
+			row["cost_center"] = o.cost_center
+		if o.income_account:
+			row["income_account"] = o.income_account
+		si.append("items", row)
+	if o.taxes_and_charges:
+		from erpnext.controllers.accounts_controller import get_taxes_and_charges
+
+		si.taxes_and_charges = o.taxes_and_charges
+		for t in get_taxes_and_charges("Sales Taxes and Charges Template", o.taxes_and_charges) or []:
+			si.append("taxes", t)
+	if flt(o.service_charge_percent) and bill.order_type == "Dine-in" and cint(bill.apply_service_charge):
+		si.append(
+			"taxes",
+			{
+				"charge_type": "On Net Total",
+				"account_head": o.service_charge_account,
+				"rate": o.service_charge_percent,
+				"description": _("Service Charge"),
+				"cost_center": o.cost_center,
+			},
+		)
+	if flt(o.packaging_charge) and bill.order_type in ("Takeaway", "Delivery"):
+		si.append(
+			"taxes",
+			{
+				"charge_type": "Actual",
+				"account_head": o.packaging_account,
+				"tax_amount": o.packaging_charge,
+				"description": _("Packaging Charge"),
+				"cost_center": o.cost_center,
+			},
+		)
+	if flt(bill.tip_amount):
+		if not o.tip_account:
+			frappe.throw(_("Set a Tips Account on the outlet to accept tips."))
+		si.append(
+			"taxes",
+			{
+				"charge_type": "Actual",
+				"account_head": o.tip_account,
+				"tax_amount": bill.tip_amount,
+				"description": _("Tip"),
+				"cost_center": o.cost_center,
+			},
+		)
+	if bill.discount_type and flt(bill.discount_value):
+		si.apply_discount_on = "Net Total"
+		if bill.discount_type == "Percent":
+			si.additional_discount_percentage = flt(bill.discount_value)
+		else:
+			si.discount_amount = flt(bill.discount_value)
+	si.set_missing_values()
+	si.calculate_taxes_and_totals()
+	return si
+
+
+def _apply_totals(bill, si):
+	bill.net_total = si.total
+	bill.discount_amount = si.discount_amount
+	bill.tax_amount = si.total_taxes_and_charges
+	bill.grand_total = si.grand_total
+	bill.rounding_adjustment = si.rounding_adjustment
+	bill.payable_amount = si.rounded_total or si.grand_total
+	bill.set("taxes", [])
+	for t in si.taxes:
+		if flt(t.tax_amount_after_discount_amount or t.tax_amount):
+			bill.append(
+				"taxes",
+				{"description": t.description, "rate": t.rate, "tax_amount": t.tax_amount_after_discount_amount or t.tax_amount},
+			)
+
+
+@frappe.whitelist()
+def make_bill(token, order, rows=None, bill=None, discount_type=None, discount_value=0, discount_reason=None,
+			  manager_pin=None, tip_amount=0, customer=None, apply_service_charge=1):
+	"""Create or refresh a draft bill (pre-bill). `rows` = [{row, qty}] for split-by-item; default = everything unbilled."""
+	staff = _staff(token)
+	o = _outlet()
+	doc = _get_order_locked(order)
+	if doc.status not in ACTIVE_ORDER:
+		frappe.throw(_("Order {0} is {1}").format(doc.name, doc.status))
+	if any(r.kot_status == "Pending" and not r.voided for r in doc.items):
+		frappe.throw(_("Some items are not sent to the kitchen yet. Send KOT or remove them first."))
+
+	b = frappe.get_doc("RPOS Bill", bill, for_update=True) if bill else frappe.new_doc("RPOS Bill")
+	if bill and (b.order != doc.name or b.status != "Draft"):
+		frappe.throw(_("Bill cannot be changed"))
+
+	billed = _billed_qty(doc.name)
+	if bill:
+		for it in b.items:
+			billed[it.order_item] -= flt(it.qty)
+	wanted = {x["row"]: flt(x["qty"]) for x in _json(rows, [])} if rows else None
+	b.set("items", [])
+	for r in doc.items:
+		if r.voided:
+			continue
+		free = flt(r.qty) - billed.get(r.name, 0)
+		qty = free if wanted is None else min(free, wanted.get(r.name, 0))
+		if qty <= 0:
+			continue
+		desc = " ".join(x for x in (r.item_name, f"({r.variant})" if r.variant else "", f"[{r.modifiers}]" if r.modifiers else "") if x)
+		b.append(
+			"items",
+			{
+				"order_item": r.name,
+				"menu_item": r.menu_item,
+				"item_code": r.item_code,
+				"item_name": r.item_name + (f" ({r.variant})" if r.variant else ""),
+				"category": r.category,
+				"description": desc,
+				"qty": qty,
+				"rate": r.rate,
+				"amount": flt(qty * flt(r.rate), 2),
+			},
+		)
+	if not b.items:
+		frappe.throw(_("Nothing left to bill on this order"))
+
+	# discount permission
+	discount_value = flt(discount_value)
+	approver = None
+	if discount_type and discount_value:
+		if not discount_reason:
+			frappe.throw(_("Please choose a discount reason"))
+		gross = sum(flt(i.amount) for i in b.items)
+		pct = discount_value if discount_type == "Percent" else (discount_value / gross * 100 if gross else 100)
+		if pct > 100:
+			frappe.throw(_("Discount cannot be more than the bill"))
+		same_as_before = bool(bill) and b.discount_type == discount_type and flt(b.discount_value) == discount_value
+		if same_as_before:
+			approver = b.discount_approved_by
+		elif pct > flt(_settings().max_discount_without_pin):
+			approver = _verify_manager(manager_pin, staff)
+	else:
+		discount_type, discount_value, discount_reason = None, 0, None
+	discount_changed = not (bool(bill) and b.discount_type == discount_type and flt(b.discount_value) == discount_value)
+
+	b.update(
+		{
+			"order": doc.name,
+			"outlet": o.name,
+			"company": o.company,
+			"customer": customer or doc.customer or o.customer,
+			"order_type": doc.order_type,
+			"table_name": frappe.db.get_value("RPOS Table", doc.table, "table_name") if doc.table else doc.order_type,
+			"waiter": doc.waiter,
+			"status": "Draft",
+			"posting_date": nowdate(),
+			"posting_time": nowtime(),
+			"discount_type": discount_type,
+			"discount_value": discount_value,
+			"discount_reason": discount_reason,
+			"discount_approved_by": approver,
+			"tip_amount": flt(tip_amount),
+			"apply_service_charge": cint(apply_service_charge),
+		}
+	)
+	si = build_invoice(b, o)
+	_apply_totals(b, si)
+	b.save(ignore_permissions=True)
+	if discount_value and discount_changed:
+		_log("Discount", o.name, staff.name, approver, order=doc.name, bill=b.name, amount=b.discount_amount,
+			 reason=discount_reason, details=f"{discount_type} {discount_value}")
+	doc.status = "Billed"
+	doc.version = cint(doc.version) + 1
+	doc.save(ignore_permissions=True)
+	_publish(o.name, "order", order=doc.name, by=staff.name)
+	return get_bill(b.name)
+
+
+@frappe.whitelist()
+def get_bill(bill):
+	_require_pos_role()
+	b = frappe.get_doc("RPOS Bill", bill)
+	d = b.as_dict()
+	d["waiter_name"] = frappe.db.get_value("RPOS Staff", b.waiter, "staff_name") if b.waiter else None
+	d["customer_name"] = frappe.db.get_value("Customer", b.customer, "customer_name")
+	return d
+
+
+@frappe.whitelist()
+def cancel_draft_bill(token, bill):
+	staff = _staff(token)
+	b = frappe.get_doc("RPOS Bill", bill, for_update=True)
+	if b.status != "Draft":
+		frappe.throw(_("Only draft bills can be removed"))
+	b.status = "Cancelled"
+	b.save(ignore_permissions=True)
+	order = frappe.get_doc("RPOS Order", b.order)
+	if order.status == "Billed" and not frappe.db.exists("RPOS Bill", {"order": order.name, "status": "Draft"}):
+		order.status = "Open"
+		order.version = cint(order.version) + 1
+		order.save(ignore_permissions=True)
+	_publish(b.outlet, "order", order=b.order, by=staff.name)
+	return _order_dict(order)
+
+
+@frappe.whitelist()
+def settle_bill(token, bill, payments, idempotency_key=None):
+	"""Take payment and post the standard Sales Invoice (+ Payment Entries). Safe to retry."""
+	staff = _staff(token)
+	b = frappe.get_doc("RPOS Bill", bill, for_update=True)
+	if b.status == "Paid":
+		return {"bill": get_bill(b.name), "order": _order_dict(frappe.get_doc("RPOS Order", b.order)), "repeat": True}
+	if b.status != "Draft":
+		frappe.throw(_("Bill {0} is {1}").format(b.name, b.status))
+	o = _outlet(b.outlet)
+	shift = _open_shift(o.name)
+	if cint(_settings().require_shift) and not shift:
+		frappe.throw(_("Please open a shift before taking payments."))
+
+	modes = {p.mode_of_payment: p for p in o.payment_modes}
+	pays = []
+	for p in _json(payments, []):
+		amt = flt(p.get("amount"))
+		if amt <= 0:
+			continue
+		cfg = modes.get(p.get("mode_of_payment"))
+		if not cfg:
+			frappe.throw(_("Mode of Payment {0} is not enabled for this outlet").format(p.get("mode_of_payment")))
+		pays.append({"mode_of_payment": cfg.mode_of_payment, "amount": amt, "reference": p.get("reference"),
+					 "is_cash": cfg.is_cash, "is_credit": cfg.is_credit})
+	if not pays:
+		frappe.throw(_("Enter a payment"))
+
+	si = build_invoice(b, o)
+	_apply_totals(b, si)
+	payable = flt(b.payable_amount, 2)
+	total = sum(p["amount"] for p in pays)
+	if flt(total, 2) < payable:
+		frappe.throw(_("Payment is short by {0}").format(frappe.format_value(payable - total, {"fieldtype": "Currency"})))
+	change = flt(total - payable, 2)
+	if change > 0:
+		cash = [p for p in pays if p["is_cash"]]
+		if not cash or sum(p["amount"] for p in cash) < change:
+			frappe.throw(_("Only cash payments can be more than the bill amount."))
+		left = change
+		for p in reversed(cash):
+			cut = min(left, p["amount"])
+			p["amount"] -= cut
+			left -= cut
+	if any(p["is_credit"] for p in pays) and b.customer == o.customer:
+		frappe.throw(_("Choose a named customer for credit / house-account bills."))
+
+	si.remarks = _("Restaurant Bill {0} / Order {1}").format(b.name, b.order)
+	si.insert(ignore_permissions=True)
+	si.submit()
+
+	b.set("payments", [])
+	for p in pays:
+		if p["amount"] <= 0:
+			continue
+		pe_name = None if p["is_credit"] else _make_payment_entry(si, p, b)
+		b.append("payments", {"mode_of_payment": p["mode_of_payment"], "amount": p["amount"],
+							  "reference": p["reference"], "is_credit": p["is_credit"], "payment_entry": pe_name})
+	b.sales_invoice = si.name
+	b.status = "Paid"
+	b.paid_amount = sum(flt(p.amount) for p in b.payments)
+	b.change_amount = change
+	b.shift = shift
+	b.settled_by = staff.name
+	b.idempotency_key = idempotency_key
+	b.posting_date = si.posting_date
+	b.posting_time = nowtime()
+	b.save(ignore_permissions=True)
+
+	order = frappe.get_doc("RPOS Order", b.order, for_update=True)
+	billed = _billed_qty(order.name)
+	fully_billed = all(flt(r.qty) <= billed.get(r.name, 0) for r in order.items if not r.voided)
+	all_paid = not frappe.db.exists("RPOS Bill", {"order": order.name, "status": "Draft"})
+	if fully_billed and all_paid:
+		order.status = "Paid"
+		_free_tables(order)
+	order.version = cint(order.version) + 1
+	order.save(ignore_permissions=True)
+	_publish(o.name, "tables", by=staff.name)
+	return {"bill": get_bill(b.name), "order": _order_dict(order), "change": change}
+
+
+def _make_payment_entry(si, p, bill):
+	from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
+	from erpnext.accounts.doctype.sales_invoice.sales_invoice import get_bank_cash_account
+
+	account = get_bank_cash_account(p["mode_of_payment"], si.company).get("account")
+	try:
+		pe = get_payment_entry("Sales Invoice", si.name, party_amount=p["amount"], ignore_permissions=True)
+	except TypeError:
+		pe = get_payment_entry("Sales Invoice", si.name, party_amount=p["amount"])
+	pe.mode_of_payment = p["mode_of_payment"]
+	pe.paid_to = account
+	pe.paid_to_account_currency = frappe.get_cached_value("Account", account, "account_currency")
+	pe.paid_amount = p["amount"]
+	pe.received_amount = p["amount"]
+	pe.base_paid_amount = p["amount"] * flt(pe.source_exchange_rate or 1)
+	pe.base_received_amount = p["amount"] * flt(pe.target_exchange_rate or 1)
+	pe.reference_no = (p.get("reference") or bill.name)[:140]
+	pe.reference_date = si.posting_date
+	pe.remarks = _("Restaurant Bill {0} - {1}").format(bill.name, p["mode_of_payment"])
+	for ref in pe.references:
+		ref.allocated_amount = p["amount"]
+	pe.insert(ignore_permissions=True)
+	pe.submit()
+	return pe.name
+
+
+@frappe.whitelist()
+def bill_printed(token, bill, reprint=0, manager_pin=None):
+	staff = _staff(token)
+	b = frappe.get_doc("RPOS Bill", bill)
+	approver = None
+	if cint(reprint) and b.status == "Paid":
+		if cint(_settings().reprint_needs_manager_pin):
+			approver = _verify_manager(manager_pin, staff)
+		_log("Bill Reprint", b.outlet, staff.name, approver, order=b.order, bill=b.name, amount=b.payable_amount)
+	frappe.db.set_value("RPOS Bill", bill, "print_count", cint(b.print_count) + 1)
+	return True
+
+
+def on_sales_invoice_cancel(doc, method=None):
+	for name in frappe.get_all("RPOS Bill", filters={"sales_invoice": doc.name, "status": "Paid"}, pluck="name"):
+		frappe.db.set_value("RPOS Bill", name, "status", "Cancelled")
+		outlet = frappe.db.get_value("RPOS Bill", name, "outlet")
+		_log("Bill Cancel", outlet, details=_("Sales Invoice {0} cancelled from desk by {1}").format(doc.name, frappe.session.user), bill=name)
+
+
+@frappe.whitelist()
+def recent_bills(outlet=None, limit=30):
+	_require_pos_role()
+	o = _outlet(outlet)
+	return frappe.get_all(
+		"RPOS Bill",
+		filters={"outlet": o.name, "status": "Paid"},
+		fields=["name", "table_name", "order_type", "payable_amount", "posting_date", "posting_time", "sales_invoice", "customer"],
+		order_by="creation desc",
+		limit=cint(limit),
+	)
+
+
+# --------------------------------------------------------------------------- customers
+@frappe.whitelist()
+def search_customers(txt=""):
+	_require_pos_role()
+	txt = f"%{txt}%"
+	return frappe.get_all(
+		"Customer",
+		or_filters={"customer_name": ["like", txt], "mobile_no": ["like", txt], "name": ["like", txt]},
+		filters={"disabled": 0},
+		fields=["name", "customer_name", "mobile_no"],
+		limit=20,
+	)
+
+
+@frappe.whitelist()
+def create_customer(customer_name, mobile_no=None):
+	_require_pos_role()
+	if mobile_no:
+		existing = frappe.db.get_value("Customer", {"mobile_no": mobile_no}, "name")
+		if existing:
+			return existing
+	c = frappe.get_doc(
+		{
+			"doctype": "Customer",
+			"customer_name": customer_name,
+			"customer_type": "Individual",
+			"customer_group": _leaf("Customer Group", frappe.db.get_single_value("Selling Settings", "customer_group")),
+			"territory": _leaf("Territory", frappe.db.get_single_value("Selling Settings", "territory")),
+			"mobile_no": mobile_no,
+		}
+	).insert(ignore_permissions=True)
+	return c.name
+
+
+def _leaf(doctype, preferred=None):
+	if preferred and not frappe.db.get_value(doctype, preferred, "is_group"):
+		return preferred
+	return frappe.db.get_value(doctype, {"is_group": 0}, "name") or preferred
+
+
+# --------------------------------------------------------------------------- shifts
+@frappe.whitelist()
+def open_shift(token, opening_cash=0):
+	staff = _staff(token)
+	o = _outlet()
+	if _open_shift(o.name):
+		frappe.throw(_("A shift is already open"))
+	s = frappe.get_doc(
+		{
+			"doctype": "RPOS Shift",
+			"outlet": o.name,
+			"company": o.company,
+			"opened_by": staff.name,
+			"status": "Open",
+			"opening_time": now_datetime(),
+			"opening_cash": flt(opening_cash),
+		}
+	).insert(ignore_permissions=True)
+	return s.name
+
+
+@frappe.whitelist()
+def shift_summary(shift=None):
+	_require_pos_role()
+	o = _outlet()
+	shift = shift or _open_shift(o.name)
+	if not shift:
+		return None
+	s = frappe.get_doc("RPOS Shift", shift)
+	bills = frappe.get_all("RPOS Bill", filters={"shift": shift, "status": "Paid"}, fields=["name", "payable_amount"])
+	expected = defaultdict(float)
+	cash_modes = {p.mode_of_payment for p in o.payment_modes if p.is_cash}
+	for m in cash_modes:
+		expected[m] += 0
+	if bills:
+		for p in frappe.get_all(
+			"RPOS Bill Payment",
+			filters={"parent": ["in", [b.name for b in bills]], "parenttype": "RPOS Bill"},
+			fields=["mode_of_payment", "amount"],
+		):
+			expected[p.mode_of_payment] += flt(p.amount)
+	first_cash = sorted(cash_modes)[0] if cash_modes else None
+	if first_cash:
+		expected[first_cash] += flt(s.opening_cash)
+	return {
+		"name": s.name,
+		"opening_time": s.opening_time,
+		"opening_cash": s.opening_cash,
+		"bill_count": len(bills),
+		"total_sales": sum(flt(b.payable_amount) for b in bills),
+		"expected": [{"mode_of_payment": k, "expected_amount": v} for k, v in expected.items()],
+	}
+
+
+@frappe.whitelist()
+def close_shift(token, counts, notes=None):
+	staff = _staff(token)
+	o = _outlet()
+	shift = _open_shift(o.name)
+	if not shift:
+		frappe.throw(_("No open shift"))
+	summary = shift_summary(shift)
+	counts = _json(counts, {})
+	s = frappe.get_doc("RPOS Shift", shift, for_update=True)
+	s.set("payments", [])
+	total_diff = 0
+	for e in summary["expected"]:
+		counted = flt(counts.get(e["mode_of_payment"], e["expected_amount"]))
+		diff = counted - flt(e["expected_amount"])
+		total_diff += diff
+		s.append("payments", {"mode_of_payment": e["mode_of_payment"], "expected_amount": e["expected_amount"],
+							  "counted_amount": counted, "difference": diff})
+	s.update({"status": "Closed", "closing_time": now_datetime(), "closed_by": staff.name,
+			  "total_sales": summary["total_sales"], "bill_count": summary["bill_count"],
+			  "total_difference": total_diff, "closing_notes": notes})
+	s.save(ignore_permissions=True)
+	return s.as_dict()
+
+
+# --------------------------------------------------------------------------- setup
+@frappe.whitelist()
+def quick_setup(company, outlet_name, tables=10, import_items=1, item_group=None, manager_name=None, manager_pin=None):
+	_require_desk_manager()
+	return do_quick_setup(company, outlet_name, cint(tables), cint(import_items), item_group, manager_name, manager_pin)
+
+
+def do_quick_setup(company, outlet_name, tables=10, import_items=1, item_group=None, manager_name=None, manager_pin=None):
+	from restaurant_pos.install import ensure_roles
+
+	ensure_roles()
+	warehouse = frappe.db.get_value("Warehouse", {"company": company, "is_group": 0, "warehouse_name": ["like", "%Store%"]}, "name") \
+		or frappe.db.get_value("Warehouse", {"company": company, "is_group": 0}, "name")
+	price_list = frappe.db.get_single_value("Selling Settings", "selling_price_list") or frappe.db.get_value(
+		"Price List", {"selling": 1, "enabled": 1}, "name"
+	)
+	if not warehouse or not price_list:
+		frappe.throw(_("Company {0} needs at least one Warehouse and a selling Price List.").format(company))
+	customer = frappe.db.get_value("Customer", {"customer_name": _("Walk-in Customer")}, "name") or create_customer(
+		_("Walk-in Customer")
+	)
+	tax = frappe.db.get_value("Sales Taxes and Charges Template", {"company": company, "is_default": 1, "disabled": 0}, "name")
+	cost_center = frappe.get_cached_value("Company", company, "cost_center")
+
+	outlet = frappe.get_doc(
+		{
+			"doctype": "RPOS Outlet",
+			"outlet_name": outlet_name,
+			"company": company,
+			"warehouse": warehouse,
+			"price_list": price_list,
+			"customer": customer,
+			"cost_center": cost_center,
+			"taxes_and_charges": tax,
+			"payment_modes": _default_modes(company),
+		}
+	).insert(ignore_permissions=True)
+	floor = frappe.get_doc({"doctype": "RPOS Floor", "floor_name": _("Main Hall"), "outlet": outlet.name}).insert(
+		ignore_permissions=True
+	)
+	for i in range(1, (tables or 0) + 1):
+		frappe.get_doc(
+			{"doctype": "RPOS Table", "table_name": f"T{i}", "outlet": outlet.name, "floor": floor.name, "capacity": 4, "sort_order": i}
+		).insert(ignore_permissions=True)
+	settings = frappe.get_single("RPOS Settings")
+	if not settings.default_outlet:
+		settings.default_outlet = outlet.name
+		settings.save(ignore_permissions=True)
+	if manager_pin:
+		frappe.get_doc(
+			{"doctype": "RPOS Staff", "staff_name": manager_name or _("Manager"), "role_type": "Manager", "pin": str(manager_pin)}
+		).insert(ignore_permissions=True)
+	elif not frappe.db.count("RPOS Staff"):
+		frappe.get_doc({"doctype": "RPOS Staff", "staff_name": _("Manager"), "role_type": "Manager", "pin": "1234"}).insert(
+			ignore_permissions=True
+		)
+	imported = import_menu(item_group) if import_items else 0
+	return {"outlet": outlet.name, "imported": imported}
+
+
+def _default_modes(company):
+	modes = []
+	for mop in frappe.get_all("Mode of Payment", filters={"enabled": 1}, fields=["name", "type"]):
+		if frappe.db.get_value("Mode of Payment Account", {"parent": mop.name, "company": company}, "default_account"):
+			modes.append({"mode_of_payment": mop.name, "is_cash": 1 if mop.type == "Cash" else 0})
+	if not modes and frappe.db.exists("Mode of Payment", "Cash"):
+		modes.append({"mode_of_payment": "Cash", "is_cash": 1})
+	return modes
+
+
+def import_menu(item_group=None):
+	"""Create Menu Categories (from Item Groups) and Menu Items for every sellable Item."""
+	filters = {"disabled": 0, "is_sales_item": 1, "has_variants": 0}
+	if item_group:
+		filters["item_group"] = item_group
+	count = 0
+	for it in frappe.get_all("Item", filters=filters, fields=["name", "item_name", "item_group", "image"], limit=2000):
+		if frappe.db.exists("RPOS Menu Item", it.name):
+			continue
+		if not frappe.db.exists("RPOS Menu Category", it.item_group):
+			frappe.get_doc({"doctype": "RPOS Menu Category", "category_name": it.item_group, "default_station": "Kitchen"}).insert(
+				ignore_permissions=True
+			)
+		frappe.get_doc(
+			{"doctype": "RPOS Menu Item", "item": it.name, "item_name": it.item_name, "category": it.item_group,
+			 "image": it.image, "available": 1, "food_type": "None"}
+		).insert(ignore_permissions=True)
+		count += 1
+	return count
+
+
+@frappe.whitelist()
+def import_menu_items(item_group=None):
+	_require_desk_manager()
+	return import_menu(item_group)
+
+
+@frappe.whitelist()
+def toggle_item_availability(token, menu_item, available):
+	staff = _staff(token)
+	if staff.role_type not in ("Manager", "Kitchen") and not MANAGER_ROLES.intersection(frappe.get_roles()):
+		frappe.throw(_("Only a manager or kitchen staff can change availability"))
+	frappe.db.set_value("RPOS Menu Item", menu_item, "available", cint(available))
+	frappe.clear_document_cache("RPOS Menu Item", menu_item)
+	_publish(_outlet().name, "menu")
+	return True

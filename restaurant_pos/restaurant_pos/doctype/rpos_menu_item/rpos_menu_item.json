@@ -1,0 +1,200 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "field:item",
+ "creation": "2026-11-26 10:00:00.000000",
+ "custom": 0,
+ "doctype": "DocType",
+ "editable_grid": 0,
+ "engine": "InnoDB",
+ "field_order": [
+  "item",
+  "item_name",
+  "category",
+  "food_type",
+  "cb1",
+  "available",
+  "disabled",
+  "rate",
+  "station",
+  "course",
+  "prep_time",
+  "image",
+  "sb_var",
+  "variants",
+  "modifier_groups"
+ ],
+ "fields": [
+  {
+   "fieldname": "item",
+   "fieldtype": "Link",
+   "label": "Item",
+   "options": "Item",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fetch_from": "item.item_name",
+   "fetch_if_empty": 1,
+   "fieldname": "item_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Display Name",
+   "reqd": 1
+  },
+  {
+   "fieldname": "category",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Menu Category",
+   "options": "RPOS Menu Category",
+   "reqd": 1
+  },
+  {
+   "default": "Veg",
+   "fieldname": "food_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Food Type",
+   "options": "Veg\nNon-Veg\nEgg\nNone"
+  },
+  {
+   "fieldname": "cb1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "fieldname": "available",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Available Now"
+  },
+  {
+   "fieldname": "disabled",
+   "fieldtype": "Check",
+   "label": "Disabled"
+  },
+  {
+   "fieldname": "rate",
+   "fieldtype": "Currency",
+   "label": "Rate (blank = use Price List)"
+  },
+  {
+   "fieldname": "station",
+   "fieldtype": "Link",
+   "label": "Kitchen Station",
+   "options": "RPOS Kitchen Station"
+  },
+  {
+   "fieldname": "course",
+   "fieldtype": "Select",
+   "label": "Course",
+   "options": "\nStarter\nMain\nDessert\nBeverage\nOther"
+  },
+  {
+   "fieldname": "prep_time",
+   "fieldtype": "Int",
+   "label": "Preparation Time (Minutes)"
+  },
+  {
+   "fetch_from": "item.image",
+   "fetch_if_empty": 1,
+   "fieldname": "image",
+   "fieldtype": "Attach Image",
+   "label": "Image"
+  },
+  {
+   "fieldname": "sb_var",
+   "fieldtype": "Section Break",
+   "label": "Portions & Modifiers"
+  },
+  {
+   "fieldname": "variants",
+   "fieldtype": "Table",
+   "label": "Portions / Sizes",
+   "options": "RPOS Menu Item Variant"
+  },
+  {
+   "fieldname": "modifier_groups",
+   "fieldtype": "Table",
+   "label": "Modifier Groups",
+   "options": "RPOS Menu Item Modifier"
+  }
+ ],
+ "image_field": "image",
+ "index_web_pages_for_search": 0,
+ "issingle": 0,
+ "istable": 0,
+ "links": [],
+ "modified": "2026-11-26 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Restaurant POS",
+ "name": "RPOS Menu Item",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RPOS Owner",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RPOS Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "role": "RPOS Cashier"
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "role": "RPOS Waiter"
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "role": "RPOS Kitchen"
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "role": "RPOS Inventory"
+  }
+ ],
+ "search_fields": "item_name,category",
+ "show_title_field_in_link": 1,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "item_name"
+}

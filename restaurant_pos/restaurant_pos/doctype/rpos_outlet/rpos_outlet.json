@@ -1,0 +1,288 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "field:outlet_name",
+ "creation": "2026-11-26 10:00:00.000000",
+ "custom": 0,
+ "doctype": "DocType",
+ "editable_grid": 0,
+ "engine": "InnoDB",
+ "field_order": [
+  "outlet_name",
+  "company",
+  "branch",
+  "cb1",
+  "disabled",
+  "gstin",
+  "address",
+  "phone",
+  "sb_acc",
+  "warehouse",
+  "price_list",
+  "customer",
+  "update_stock",
+  "cb2",
+  "cost_center",
+  "income_account",
+  "taxes_and_charges",
+  "sb_ch",
+  "service_charge_percent",
+  "service_charge_account",
+  "packaging_charge",
+  "packaging_account",
+  "cb3",
+  "tip_account",
+  "table_cleaning_after_payment",
+  "auto_print_kot",
+  "print_width",
+  "bill_footer",
+  "sb_pay",
+  "payment_modes"
+ ],
+ "fields": [
+  {
+   "fieldname": "outlet_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Outlet Name",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Company",
+   "options": "Company",
+   "reqd": 1
+  },
+  {
+   "fieldname": "branch",
+   "fieldtype": "Link",
+   "label": "Branch",
+   "options": "Branch"
+  },
+  {
+   "fieldname": "cb1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "disabled",
+   "fieldtype": "Check",
+   "label": "Disabled"
+  },
+  {
+   "fieldname": "gstin",
+   "fieldtype": "Data",
+   "label": "GSTIN"
+  },
+  {
+   "fieldname": "address",
+   "fieldtype": "Small Text",
+   "label": "Address (printed on bill)"
+  },
+  {
+   "fieldname": "phone",
+   "fieldtype": "Data",
+   "label": "Phone"
+  },
+  {
+   "fieldname": "sb_acc",
+   "fieldtype": "Section Break",
+   "label": "Accounting & Stock"
+  },
+  {
+   "fieldname": "warehouse",
+   "fieldtype": "Link",
+   "label": "Warehouse",
+   "options": "Warehouse",
+   "reqd": 1
+  },
+  {
+   "fieldname": "price_list",
+   "fieldtype": "Link",
+   "label": "Selling Price List",
+   "options": "Price List",
+   "reqd": 1
+  },
+  {
+   "fieldname": "customer",
+   "fieldtype": "Link",
+   "label": "Walk-in Customer",
+   "options": "Customer",
+   "reqd": 1
+  },
+  {
+   "fieldname": "update_stock",
+   "fieldtype": "Check",
+   "label": "Update Stock on Sales Invoice"
+  },
+  {
+   "fieldname": "cb2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "cost_center",
+   "fieldtype": "Link",
+   "label": "Cost Center",
+   "options": "Cost Center"
+  },
+  {
+   "fieldname": "income_account",
+   "fieldtype": "Link",
+   "label": "Income Account (optional override)",
+   "options": "Account"
+  },
+  {
+   "fieldname": "taxes_and_charges",
+   "fieldtype": "Link",
+   "label": "Sales Taxes Template (GST)",
+   "options": "Sales Taxes and Charges Template"
+  },
+  {
+   "fieldname": "sb_ch",
+   "fieldtype": "Section Break",
+   "label": "Charges"
+  },
+  {
+   "fieldname": "service_charge_percent",
+   "fieldtype": "Percent",
+   "label": "Service Charge % (Dine-in)"
+  },
+  {
+   "fieldname": "service_charge_account",
+   "fieldtype": "Link",
+   "label": "Service Charge Account",
+   "options": "Account"
+  },
+  {
+   "fieldname": "packaging_charge",
+   "fieldtype": "Currency",
+   "label": "Packaging Charge (Takeaway/Delivery)"
+  },
+  {
+   "fieldname": "packaging_account",
+   "fieldtype": "Link",
+   "label": "Packaging Charge Account",
+   "options": "Account"
+  },
+  {
+   "fieldname": "cb3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "tip_account",
+   "fieldtype": "Link",
+   "label": "Tips Account",
+   "options": "Account"
+  },
+  {
+   "default": "1",
+   "fieldname": "table_cleaning_after_payment",
+   "fieldtype": "Check",
+   "label": "Mark Table 'Cleaning' After Payment"
+  },
+  {
+   "default": "1",
+   "fieldname": "auto_print_kot",
+   "fieldtype": "Check",
+   "label": "Auto Print KOT on Send"
+  },
+  {
+   "default": "80mm",
+   "fieldname": "print_width",
+   "fieldtype": "Select",
+   "label": "Receipt Paper",
+   "options": "80mm\n58mm"
+  },
+  {
+   "default": "Thank you! Visit again.",
+   "fieldname": "bill_footer",
+   "fieldtype": "Small Text",
+   "label": "Bill Footer Text"
+  },
+  {
+   "fieldname": "sb_pay",
+   "fieldtype": "Section Break",
+   "label": "Payment Modes"
+  },
+  {
+   "fieldname": "payment_modes",
+   "fieldtype": "Table",
+   "label": "Payment Modes",
+   "options": "RPOS Outlet Payment Mode"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "issingle": 0,
+ "istable": 0,
+ "links": [],
+ "modified": "2026-11-26 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Restaurant POS",
+ "name": "RPOS Outlet",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RPOS Owner",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RPOS Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "role": "RPOS Cashier"
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "role": "RPOS Waiter"
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "role": "RPOS Kitchen"
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "role": "RPOS Inventory"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "outlet_name"
+}

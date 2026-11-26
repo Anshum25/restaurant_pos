@@ -1,0 +1,130 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-11-26 10:00:00.000000",
+ "custom": 0,
+ "doctype": "DocType",
+ "editable_grid": 0,
+ "engine": "InnoDB",
+ "field_order": [
+  "default_outlet",
+  "require_shift",
+  "kot_delay_minutes",
+  "cb1",
+  "void_needs_manager_pin",
+  "max_discount_without_pin",
+  "reprint_needs_manager_pin"
+ ],
+ "fields": [
+  {
+   "fieldname": "default_outlet",
+   "fieldtype": "Link",
+   "label": "Default Outlet",
+   "options": "RPOS Outlet"
+  },
+  {
+   "default": "1",
+   "fieldname": "require_shift",
+   "fieldtype": "Check",
+   "label": "Require Open Shift Before Billing"
+  },
+  {
+   "default": "15",
+   "fieldname": "kot_delay_minutes",
+   "fieldtype": "Int",
+   "label": "KDS Delay Alert After (Minutes)"
+  },
+  {
+   "fieldname": "cb1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "fieldname": "void_needs_manager_pin",
+   "fieldtype": "Check",
+   "label": "Manager PIN for Voids"
+  },
+  {
+   "default": "0",
+   "fieldname": "max_discount_without_pin",
+   "fieldtype": "Percent",
+   "label": "Max Discount % Without Manager PIN"
+  },
+  {
+   "default": "0",
+   "fieldname": "reprint_needs_manager_pin",
+   "fieldtype": "Check",
+   "label": "Manager PIN for Bill Reprint"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "issingle": 1,
+ "istable": 0,
+ "links": [],
+ "modified": "2026-11-26 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Restaurant POS",
+ "name": "RPOS Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RPOS Owner",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RPOS Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "role": "RPOS Cashier"
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "role": "RPOS Waiter"
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "role": "RPOS Kitchen"
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "role": "RPOS Inventory"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

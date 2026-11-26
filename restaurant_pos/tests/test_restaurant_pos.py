@@ -1,0 +1,117 @@
+"""End-to-end tests: order -> KOT -> bill (discount / split) -> Sales Invoice + Payment Entry.
+
+Run:  bench --site <test-site> set-config allow_tests true
+      bench --site <test-site> run-tests --app restaurant_pos
+Uses ERPNext's standard test records (_Test Company etc.).
+"""
+
+import frappe
+from frappe.utils import flt
+
+try:
+	from frappe.tests import IntegrationTestCase as TestCase
+except ImportError:  # older frappe
+	from frappe.tests.utils import FrappeTestCase as TestCase
+
+from restaurant_pos import api
+
+COMPANY = "_Test Company"
+
+
+def _ensure_item(code, rate):
+	if not frappe.db.exists("Item", code):
+		frappe.get_doc(
+			{"doctype": "Item", "item_code": code, "item_name": code, "item_group": "_Test Item Group",
+			 "stock_uom": "Nos", "is_stock_item": 0, "is_sales_item": 1}
+		).insert()
+	if not frappe.db.exists("Item Price", {"item_code": code, "price_list": "Standard Selling"}):
+		frappe.get_doc({"doctype": "Item Price", "item_code": code, "price_list": "Standard Selling", "price_list_rate": rate}).insert()
+
+
+class TestRestaurantPOS(TestCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		frappe.set_user("Administrator")
+		from restaurant_pos.install import ensure_roles
+
+		ensure_roles()
+		_ensure_item("RPOS-TEST-PANEER", 250)
+		_ensure_item("RPOS-TEST-LASSI", 80)
+		if not frappe.db.exists("RPOS Outlet", "RPOS Test Outlet"):
+			api.do_quick_setup(COMPANY, "RPOS Test Outlet", tables=2, import_items=0, manager_name="Test Mgr", manager_pin="9999")
+		cls.outlet = frappe.get_doc("RPOS Outlet", "RPOS Test Outlet")
+		cls.outlet.taxes_and_charges = None
+		cls.outlet.service_charge_percent = 0
+		cls.outlet.save()
+		frappe.db.set_single_value("RPOS Settings", "default_outlet", cls.outlet.name)
+		frappe.db.set_single_value("RPOS Settings", "require_shift", 0)
+		frappe.db.set_single_value("RPOS Settings", "max_discount_without_pin", 10)
+		frappe.clear_document_cache("RPOS Settings", "RPOS Settings")
+		if not frappe.db.exists("RPOS Menu Category", "RPOS Test Cat"):
+			frappe.get_doc({"doctype": "RPOS Menu Category", "category_name": "RPOS Test Cat", "default_station": "Kitchen"}).insert()
+		for code in ("RPOS-TEST-PANEER", "RPOS-TEST-LASSI"):
+			if not frappe.db.exists("RPOS Menu Item", code):
+				frappe.get_doc({"doctype": "RPOS Menu Item", "item": code, "item_name": code, "category": "RPOS Test Cat"}).insert()
+		mgr = frappe.db.get_value("RPOS Staff", {"staff_name": "Test Mgr"}, "name")
+		cls.token = api.staff_login(mgr, "9999")["token"]
+		cls.cash = next(p.mode_of_payment for p in cls.outlet.payment_modes if p.is_cash) if any(
+			p.is_cash for p in cls.outlet.payment_modes
+		) else cls.outlet.payment_modes[0].mode_of_payment
+
+	def _order(self):
+		table = frappe.get_all("RPOS Table", filters={"outlet": self.outlet.name, "status": "Available"}, pluck="name")[0]
+		o = api.open_order(self.token, "Dine-in", table, 2)
+		o = api.save_order(
+			self.token, o["name"], o["version"],
+			[{"menu_item": "RPOS-TEST-PANEER", "qty": 2}, {"menu_item": "RPOS-TEST-LASSI", "qty": 1}], send_kot=1,
+		)
+		return o
+
+	def test_server_side_pricing_and_kot(self):
+		o = self._order()
+		self.assertEqual(flt(o["net_total"]), 580)
+		self.assertTrue(all(r["kot_status"] == "Sent" for r in o["items"]))
+		self.assertEqual(len(o["new_kots"]), 1)  # both items go to the default Kitchen station
+		api.cancel_order(self.token, o["name"], api.get_order(o["name"])["version"], "test cleanup")
+
+	def test_stale_version_is_rejected(self):
+		o = self._order()
+		with self.assertRaises(api.RPOSStale):
+			api.save_order(self.token, o["name"], o["version"] - 1, [])
+		api.cancel_order(self.token, o["name"], api.get_order(o["name"])["version"], "test cleanup")
+
+	def test_full_bill_with_discount_creates_invoice_once(self):
+		o = self._order()
+		bill = api.make_bill(self.token, o["name"], discount_type="Percent", discount_value=10, discount_reason="Complaint")
+		self.assertEqual(flt(bill["discount_amount"]), 58)
+		res = api.settle_bill(self.token, bill["name"], [{"mode_of_payment": self.cash, "amount": bill["payable_amount"]}], "k1")
+		si = frappe.get_doc("Sales Invoice", res["bill"]["sales_invoice"])
+		self.assertEqual(si.docstatus, 1)
+		self.assertEqual(flt(si.outstanding_amount), 0)
+		self.assertEqual(res["order"]["status"], "Paid")
+		# retry (e.g. network glitch) must not create a second invoice
+		again = api.settle_bill(self.token, bill["name"], [{"mode_of_payment": self.cash, "amount": bill["payable_amount"]}], "k1")
+		self.assertTrue(again.get("repeat"))
+		self.assertEqual(frappe.db.count("Sales Invoice", {"remarks": ["like", f"%{bill['name']}%"], "docstatus": 1}), 1)
+
+	def test_split_by_item(self):
+		o = self._order()
+		lassi = next(r for r in o["items"] if r["menu_item"] == "RPOS-TEST-LASSI")
+		b1 = api.make_bill(self.token, o["name"], rows=[{"row": lassi["name"], "qty": 1}])
+		self.assertEqual(flt(b1["net_total"]), 80)
+		r1 = api.settle_bill(self.token, b1["name"], [{"mode_of_payment": self.cash, "amount": 100}], "s1")
+		self.assertEqual(flt(r1["change"]), flt(100 - b1["payable_amount"]))
+		self.assertNotEqual(r1["order"]["status"], "Paid")
+		b2 = api.make_bill(self.token, o["name"])
+		self.assertEqual(flt(b2["net_total"]), 500)
+		r2 = api.settle_bill(self.token, b2["name"], [{"mode_of_payment": self.cash, "amount": b2["payable_amount"]}], "s2")
+		self.assertEqual(r2["order"]["status"], "Paid")
+
+	def test_short_payment_fails(self):
+		o = self._order()
+		bill = api.make_bill(self.token, o["name"])
+		with self.assertRaises(frappe.ValidationError):
+			api.settle_bill(self.token, bill["name"], [{"mode_of_payment": self.cash, "amount": 1}], "x")
+		api.cancel_draft_bill(self.token, bill["name"])
+		api.cancel_order(self.token, o["name"], api.get_order(o["name"])["version"], "test cleanup")

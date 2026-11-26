@@ -3,12 +3,23 @@
 import frappe
 from frappe import _
 
-# Only two desk roles. What a person can do on the POS screen comes from their RPOS Staff
-# "POS Role" (Waiter / Cashier / Kitchen / Manager), chosen when they log in with their PIN.
-#   RPOS Manager: back office (menu, staff, outlet settings, reports) + POS
-#   RPOS User:    the shared POS tablet / counter login (POS screen only)
-ROLES = ["RPOS Manager", "RPOS User"]
-OLD_ROLES = ["RPOS Owner", "RPOS Cashier", "RPOS Waiter", "RPOS Kitchen", "RPOS Inventory"]
+# Every staff member is a normal ERPNext User who logs in at /login and lands on the POS.
+#   RPOS User:    base role every POS user has (POS page + read access)
+#   RPOS Manager: back office (menu, staff/users, tables, reports) + everything on the POS
+#   RPOS Cashier: orders + payments, bills, shift
+#   RPOS Waiter:  tables, orders, send to kitchen, pre-bill
+#   RPOS Kitchen: kitchen screen + sold-out items only
+ROLES = ["RPOS Manager", "RPOS User", "RPOS Cashier", "RPOS Waiter", "RPOS Kitchen"]
+OLD_ROLES = ["RPOS Owner", "RPOS Inventory"]
+
+# One demo user per POS role (created by the create_pos_users patch).
+# A random password is generated and printed once in the `bench migrate` output.
+DEMO_USERS = [
+	("manager@rpos.local", "POS Manager", "Manager"),
+	("cashier@rpos.local", "POS Cashier", "Cashier"),
+	("waiter@rpos.local", "POS Waiter", "Waiter"),
+	("kitchen@rpos.local", "POS Kitchen", "Kitchen"),
+]
 
 
 def before_install():
@@ -24,6 +35,10 @@ def after_install():
 		frappe.db.rollback(save_point="rpos_auto_setup")
 		# A brand-new site may not have a company yet; the POS shows a Setup screen instead.
 		frappe.log_error(title="Restaurant POS: automatic setup skipped")
+	try:
+		create_demo_users()
+	except Exception:
+		frappe.log_error(title="Restaurant POS: demo users skipped")
 	frappe.db.commit()
 
 
@@ -66,6 +81,26 @@ def auto_setup():
 		import_items=0,
 		manager_pin=None,
 	)
+
+
+def create_demo_users():
+	"""One ERPNext user per POS role, linked to an RPOS Staff record (reuses an unlinked staff of that role)."""
+	from restaurant_pos.api import create_pos_user
+
+	create_roles()
+	for email, full_name, role_type in DEMO_USERS:
+		if frappe.db.exists("RPOS Staff", {"user": email}):
+			continue
+		password = None
+		if not frappe.db.exists("User", email):
+			password = frappe.generate_hash(length=12)
+			print(f"Restaurant POS demo user: {email} / {password}")
+		create_pos_user(email, full_name, role_type, password)
+		staff = frappe.db.get_value("RPOS Staff", {"role_type": role_type, "user": ["is", "not set"]}, "name")
+		doc = frappe.get_doc("RPOS Staff", staff) if staff else frappe.new_doc("RPOS Staff")
+		doc.update({"staff_name": doc.staff_name or full_name, "role_type": role_type, "user": email, "enabled": 1})
+		doc.flags.ignore_mandatory = True
+		doc.save(ignore_permissions=True)
 
 
 def before_uninstall():

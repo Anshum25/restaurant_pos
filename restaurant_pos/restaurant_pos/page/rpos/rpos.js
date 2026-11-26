@@ -20,11 +20,7 @@ class RPOS {
 		this.floor = null;
 		this.cat = null;
 		this.search = "";
-		try {
-			this.session = JSON.parse(localStorage.getItem("rpos_session") || "null");
-		} catch (e) {
-			this.session = null;
-		}
+		this.session = null; // set from the ERPNext login in load_boot()
 		this.bind_events();
 		this.bind_realtime();
 		this.load_boot();
@@ -40,7 +36,6 @@ class RPOS {
 				callback: (r) => resolve(r.message),
 				error: (r) => {
 					const type = r && r.exc_type;
-					if (type === "RPOSRelogin") this.logout(true);
 					if (type === "RPOSStale" && this.order) this.load_order(this.order.name);
 					reject(r);
 				},
@@ -123,8 +118,9 @@ class RPOS {
 	async load_boot(silent) {
 		this.boot = await this.call("get_boot", {}, !silent);
 		if (this.boot.needs_setup) return this.render_setup();
+		this.session = Object.assign({ token: "user" }, this.boot.me);
 		if (silent && this.screen === "order") return this.render_order();
-		if (!this.session) return this.render_login();
+		if (silent && this.screen) return;
 		this.home();
 	}
 
@@ -143,8 +139,6 @@ class RPOS {
 			<div class="rp-field"><label>${__("Company")}</label><select id="rs-company">${b.companies.map((c) => `<option>${esc(c)}</option>`).join("")}</select></div>
 			<div class="rp-field"><label>${__("Restaurant / Outlet name")}</label><input id="rs-name" value="${esc(__("Main Restaurant"))}"></div>
 			<div class="rp-field"><label>${__("Number of tables")}</label><input id="rs-tables" type="number" value="10" min="0"></div>
-			<div class="rp-field"><label>${__("Manager name")}</label><input id="rs-mname" value="${esc(__("Manager"))}"></div>
-			<div class="rp-field"><label>${__("Manager PIN (4 digits)")}</label><input id="rs-pin" type="password" inputmode="numeric" maxlength="4" value=""></div>
 			<div class="rp-field"><label><input type="checkbox" id="rs-import" checked style="width:auto;min-height:0"> ${__("Import my existing sellable Items as the menu")}</label></div>
 			<div class="rp-field"><label>${__("Only from Item Group (optional)")}</label><select id="rs-group"><option value="">${__("All item groups")}</option>${b.item_groups.map((g) => `<option>${esc(g)}</option>`).join("")}</select></div>
 			<button class="rp-btn primary big block" data-a="do_setup">${__("Finish setup")}</button>
@@ -152,66 +146,21 @@ class RPOS {
 		</div></div>`);
 	}
 	async a_do_setup() {
-		const pin = $("#rs-pin").val();
-		if (!/^\d{4}$/.test(pin)) return frappe.msgprint(__("Please enter a 4 digit manager PIN"));
 		await this.call("quick_setup", {
 			company: $("#rs-company").val(),
 			outlet_name: $("#rs-name").val() || __("Main Restaurant"),
 			tables: $("#rs-tables").val(),
 			import_items: $("#rs-import").is(":checked") ? 1 : 0,
 			item_group: $("#rs-group").val(),
-			manager_name: $("#rs-mname").val(),
-			manager_pin: pin,
 		});
 		this.toast(__("Setup complete"));
 		this.load_boot();
 	}
 
-	render_login() {
-		this.screen = "login";
-		const staff = this.boot.staff;
-		this.$root.html(`
-			<div class="rpos-top"><div class="rpos-brand">🍽️ ${esc(this.boot.outlet.outlet_name)}</div>
-				${this.boot.is_manager ? `<button class="rp-btn" data-a="exit">${__("Back office")}</button>` : ""}</div>
-			<div class="rpos-body rpos-scroll"><div class="rp-center">
-				<h2>${__("Who is using the POS?")}</h2><p>${__("Tap your name and enter your PIN")}</p>
-				${
-					staff.length
-						? `<div class="rp-staff-grid">${staff
-								.map(
-									(s, i) => `<button class="rp-staff" data-a="pick_staff" data-s="${esc(s.name)}">
-							<div class="rp-avatar" style="background:${RP_COLORS[i % RP_COLORS.length]}">${esc((s.staff_name || "?")[0].toUpperCase())}</div>
-							${esc(s.staff_name)}<small>${__(s.role_type)}</small></button>`
-								)
-								.join("")}</div>`
-						: `<p>${__("No staff found. Add staff in RPOS Staff (with a PIN).")}</p>
-						   <button class="rp-btn primary" data-a="new_staff">${__("Add Staff")}</button>`
-				}
-			</div></div>`);
-	}
-	a_new_staff() {
-		frappe.set_route("Form", "RPOS Staff", "new");
-	}
-	async a_pick_staff(d) {
-		const s = this.boot.staff.find((x) => x.name === d.s);
-		const pin = await this.pinpad(__("Hi {0}, enter your PIN", [s.staff_name]));
-		if (pin == null) return;
-		const res = await this.call("staff_login", { staff: s.name, pin });
-		this.session = res;
-		localStorage.setItem("rpos_session", JSON.stringify(res));
-		this.home();
-	}
 	a_logout() {
-		this.logout();
-	}
-	logout(expired) {
-		if (this.session && !expired) this.call("staff_logout", { token: this.tok() }, false).catch(() => {});
-		this.session = null;
-		localStorage.removeItem("rpos_session");
-		this.order = null;
-		this.cart = [];
-		this.dirty = false;
-		if (this.boot && !this.boot.needs_setup) this.render_login();
+		frappe.confirm(__("Log out of the POS?"), () => {
+			frappe.call({ method: "logout", callback: () => (window.location.href = "/login") });
+		});
 	}
 	a_exit() {
 		frappe.set_route("Workspaces", "Restaurant POS");
@@ -312,9 +261,26 @@ class RPOS {
 	// manager approval: managers approve themselves; others enter a manager PIN
 	async manager_pin(why) {
 		if (this.is_manager()) return "";
-		const pin = await this.pinpad(__("Manager approval: {0}", [why]));
-		if (pin == null) throw new Error("cancelled");
-		return pin;
+		const pwd = await new Promise((resolve) => {
+			const m = this.modal({
+				title: __("Manager approval: {0}", [why]),
+				body: `<p>${__("A manager enters their login password to approve.")}</p>
+					<input class="rp-mp" type="password" autocomplete="off" placeholder="${__("Manager password")}">`,
+				footer: `<button class="rp-btn primary" data-ok>${__("Approve")}</button>`,
+				on_close: () => resolve(null),
+			});
+			m.$.find(".rp-mp").trigger("focus");
+			const ok = () => {
+				const v = m.$.find(".rp-mp").val();
+				if (!v) return;
+				m.close(true);
+				resolve(v);
+			};
+			m.$.on("click", "[data-ok]", ok);
+			m.$.on("keydown", ".rp-mp", (e) => e.key === "Enter" && ok());
+		});
+		if (pwd == null) throw new Error("cancelled");
+		return pwd;
 	}
 
 	topbar(extra = "") {
@@ -420,15 +386,15 @@ class RPOS {
 	async a_staff() {
 		const rows = await this.call("list_staff", { token: this.tok() });
 		const m = this.modal({
-			title: __("Staff & PINs"),
+			title: __("Staff users"),
 			wide: true,
 			body: `${rows
 				.map(
-					(r) => `<button class="rp-list-row" data-s="${esc(r.name)}"><span class="grow"><b>${esc(r.staff_name)}</b></span>
+					(r) => `<button class="rp-list-row" data-s="${esc(r.name)}"><span class="grow"><b>${esc(r.staff_name)}</b><br><small>${esc(r.user || __("no login user"))}</small></span>
 					<span class="rp-chip">${__(r.role_type)}</span>${r.enabled ? "" : `<span class="rp-chip bad">${__("Disabled")}</span>`}</button>`
 				)
 				.join("")}`,
-			footer: `<button class="rp-btn primary" data-new>+ ${__("Add staff")}</button>`,
+			footer: `<button class="rp-btn primary" data-new>+ ${__("Add user")}</button>`,
 		});
 		m.$.on("click", "[data-new]", () => {
 			m.close(true);
@@ -444,36 +410,39 @@ class RPOS {
 			["Waiter", __("Tables, orders, send to kitchen, print pre-bill")],
 			["Cashier", __("Everything a waiter does + payments, bills, shift")],
 			["Kitchen", __("Kitchen screen and sold-out items only")],
-			["Manager", __("Everything + staff, approvals, reports")],
+			["Manager", __("Everything + users, tables, approvals, reports")],
 		];
 		let role = s.role_type;
 		const m = this.modal({
-			title: s.name ? __("Edit {0}", [s.staff_name]) : __("New staff"),
-			body: `<div class="rp-field"><label>${__("Name")}</label><input class="rp-sn" value="${esc(s.staff_name || "")}"></div>
-				<div class="rp-label">${__("Access")}</div>
+			title: s.name ? __("Edit {0}", [s.staff_name]) : __("New user"),
+			body: `<div class="rp-field"><label>${__("Full name")}</label><input class="rp-sn" value="${esc(s.staff_name || "")}"></div>
+				<div class="rp-field"><label>${__("Login email")}</label><input class="rp-su" type="email" autocomplete="off"
+					value="${esc(s.user || "")}" ${s.user ? "disabled" : ""} placeholder="name@restaurant.com"></div>
+				<div class="rp-field"><label>${s.user ? __("New password (leave blank to keep)") : __("Password (min 6 characters)")}</label>
+					<input class="rp-sp" type="password" autocomplete="new-password"></div>
+				<div class="rp-label">${__("Role")}</div>
 				<div class="rp-roles">${roles.map(([r, d]) => `<button class="rp-list-row rp-role" data-r="${r}"><span class="grow"><b>${__(r)}</b><br><small>${d}</small></span></button>`).join("")}</div>
-				<div class="rp-field"><label>${s.name ? __("New 4-digit PIN (leave blank to keep)") : __("4-digit PIN")}</label>
-					<input class="rp-sp" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></div>
-				${s.name ? `<label><input type="checkbox" class="rp-se" ${s.enabled ? "checked" : ""} style="width:auto;min-height:0"> ${__("Active")}</label>` : ""}`,
+				${s.name ? `<label><input type="checkbox" class="rp-se" ${s.enabled ? "checked" : ""} style="width:auto;min-height:0"> ${__("Active (can log in)")}</label>` : ""}`,
 			footer: `<button class="rp-btn primary big" data-ok>${__("Save")}</button>`,
 		});
 		const mark = () => m.$.find("[data-r]").each((i, el) => el.classList.toggle("on", el.dataset.r === role));
 		mark();
 		m.$.on("click", "[data-r]", (e) => ((role = e.currentTarget.dataset.r), mark()));
 		m.$.on("click", "[data-ok]", async () => {
-			const pin = m.$.find(".rp-sp").val().trim();
-			if (pin && !/^\d{4}$/.test(pin)) return this.toast(__("PIN must be exactly 4 digits"));
+			const password = m.$.find(".rp-sp").val();
+			if (!s.user && password.length < 6) return this.toast(__("Password must be at least 6 characters"));
+			if (password && password.length < 6) return this.toast(__("Password must be at least 6 characters"));
 			await this.call("save_staff", {
 				token: this.tok(),
 				name: s.name || null,
 				staff_name: m.$.find(".rp-sn").val(),
+				email: m.$.find(".rp-su").val(),
+				password,
 				role_type: role,
-				pin,
 				enabled: s.name ? (m.$.find(".rp-se").is(":checked") ? 1 : 0) : 1,
 			});
 			m.close(true);
-			this.toast(__("Saved"));
-			this.boot = await this.call("get_boot", {}, false);
+			this.toast(__("Saved. They can now log in at {0}", [window.location.origin + "/login"]));
 			this.a_staff();
 		});
 	}
@@ -488,7 +457,9 @@ class RPOS {
 		this.$root.html(`${this.topbar(`
 			<button class="rp-btn primary" data-a="new_takeaway" data-t="Takeaway">🥡 ${__("Takeaway")}</button>
 			<button class="rp-btn primary" data-a="new_takeaway" data-t="Delivery">🛵 ${__("Delivery")}</button>
-			<button class="rp-btn" data-a="active_orders">${__("Open orders")}</button>`)}
+			<button class="rp-btn" data-a="active_orders">${__("Open orders")}</button>
+			<button class="rp-btn" data-a="merge_tables">🔗 ${__("Merge tables")}</button>
+			${this.can("staff") ? `<button class="rp-btn" data-a="add_table">➕ ${__("Add table")}</button>` : ""}`)}
 			<div class="rpos-body" style="flex-direction:column"><div class="rp-tabs rp-floor-tabs"></div>
 			<div class="rp-legend">
 				<span><i style="background:var(--rp-green)"></i>${__("Free")}</span><span><i style="background:var(--rp-red)"></i>${__("Occupied")}</span>
@@ -520,8 +491,51 @@ class RPOS {
 							<span class="amt">${t.current_order ? this.fmt(t.order_total) : ""}</span></button>`;
 						})
 						.join("")
-				: `<div class="rp-empty">${__("No tables. Add tables in RPOS Table.")}</div>`
+				: `<div class="rp-empty">${this.can("staff") ? __("No tables yet. Tap “Add table”.") : __("No tables yet. Ask a manager to add tables.")}</div>`
 		);
+	}
+	a_add_table() {
+		const floors = this.boot.floors || [];
+		const m = this.modal({
+			title: __("Add table"),
+			body: `<div class="rp-field"><label>${__("Table name / number")}</label><input class="rp-tn" placeholder="T11"></div>
+				<div class="rp-field"><label>${__("Seats")}</label><input class="rp-tc" type="number" min="1" value="4" inputmode="numeric"></div>
+				<div class="rp-field"><label>${__("Floor / area")}</label><select class="rp-tf">
+					${floors.map((f) => `<option value="${esc(f.name)}" ${this.floor === f.name ? "selected" : ""}>${esc(f.floor_name)}</option>`).join("")}
+					<option value="__new">+ ${__("New floor / area")}</option></select></div>
+				<div class="rp-field rp-tnf" style="display:${floors.length ? "none" : "block"}"><label>${__("New floor name")}</label><input class="rp-tfn" placeholder="${__("Terrace")}"></div>`,
+			footer: `<button class="rp-btn primary big" data-ok>${__("Add table")}</button>`,
+		});
+		if (!floors.length) m.$.find(".rp-tf").val("__new");
+		m.$.find(".rp-tn").trigger("focus");
+		m.$.on("change", ".rp-tf", (e) => m.$.find(".rp-tnf").toggle(e.target.value === "__new"));
+		m.$.on("click", "[data-ok]", async () => {
+			const floor = m.$.find(".rp-tf").val();
+			const name = m.$.find(".rp-tn").val().trim();
+			if (!name) return this.toast(__("Enter a table name"));
+			this.boot.floors = await this.call("add_table", {
+				token: this.tok(),
+				table_name: name,
+				capacity: m.$.find(".rp-tc").val(),
+				floor: floor === "__new" ? null : floor,
+				new_floor: floor === "__new" ? m.$.find(".rp-tfn").val() : null,
+			});
+			m.close(true);
+			this.toast(__("Table {0} added", [name]));
+			this.load_tables();
+		});
+	}
+	async a_merge_tables() {
+		const busy = (t) => !!t.current_order;
+		const target = await this.pick_table(__("Merge: choose the table that KEEPS the order"), busy);
+		if (!target) return;
+		const source = await this.pick_table(__("Which table joins {0}?", [target.table_name]), (t) => busy(t) && t.current_order !== target.current_order);
+		if (!source) return;
+		frappe.confirm(__("Move all items of {0} into {1}? Both tables will share one bill.", [source.table_name, target.table_name]), async () => {
+			await this.call("merge_orders", { token: this.tok(), target_order: target.current_order, source_order: source.current_order });
+			this.toast(__("Merged {0} into {1}", [source.table_name, target.table_name]));
+			this.load_tables();
+		});
 	}
 	a_floor(d) {
 		this.floor = d.f || null;

@@ -33,13 +33,14 @@
    "label": "POS Role",
    "options": "Waiter\nCashier\nKitchen\nManager",
    "reqd": 1,
-   "description": "Waiter: tables & orders \u00b7 Cashier: + payments & shift \u00b7 Kitchen: kitchen screen only \u00b7 Manager: everything"
+   "description": "Synced from the user's ERPNext role (RPOS Waiter / Cashier / Kitchen / Manager)"
   },
   {
    "fieldname": "pin",
    "fieldtype": "Password",
-   "label": "PIN (4 digits)",
-   "reqd": 1
+   "label": "Legacy PIN (not used for login)",
+   "reqd": 0,
+   "hidden": 1
   },
   {
    "fieldname": "cb1",
@@ -54,8 +55,9 @@
   {
    "fieldname": "user",
    "fieldtype": "Link",
-   "label": "User (optional)",
-   "options": "User"
+   "label": "ERPNext User (login)",
+   "options": "User",
+   "unique": 1
   },
   {
    "fieldname": "employee",
@@ -75,7 +77,7 @@
  "issingle": 0,
  "istable": 0,
  "links": [],
- "modified": "2026-11-26 10:00:00.000000",
+ "modified": "2026-11-26 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Staff",

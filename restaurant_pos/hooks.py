@@ -17,6 +17,9 @@ add_to_apps_screen = [
 	}
 ]
 
+# POS users land directly on /app/rpos after logging in at /login
+on_session_creation = "restaurant_pos.api.on_session_creation"
+
 before_install = "restaurant_pos.install.before_install"
 after_install = "restaurant_pos.install.after_install"
 after_migrate = "restaurant_pos.install.after_migrate"

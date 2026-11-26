@@ -39,7 +39,7 @@ class TestRestaurantPOS(TestCase):
 		_ensure_item("RPOS-TEST-PANEER", 250)
 		_ensure_item("RPOS-TEST-LASSI", 80)
 		if not frappe.db.exists("RPOS Outlet", "RPOS Test Outlet"):
-			api.do_quick_setup(COMPANY, "RPOS Test Outlet", tables=2, import_items=0, manager_name="Test Mgr", manager_pin="9999")
+			api.do_quick_setup(COMPANY, "RPOS Test Outlet", tables=2, import_items=0)
 		cls.outlet = frappe.get_doc("RPOS Outlet", "RPOS Test Outlet")
 		cls.outlet.taxes_and_charges = None
 		cls.outlet.service_charge_percent = 0
@@ -53,8 +53,7 @@ class TestRestaurantPOS(TestCase):
 		for code in ("RPOS-TEST-PANEER", "RPOS-TEST-LASSI"):
 			if not frappe.db.exists("RPOS Menu Item", code):
 				frappe.get_doc({"doctype": "RPOS Menu Item", "item": code, "item_name": code, "category": "RPOS Test Cat"}).insert()
-		mgr = frappe.db.get_value("RPOS Staff", {"staff_name": "Test Mgr"}, "name")
-		cls.token = api.staff_login(mgr, "9999")["token"]
+		cls.token = None  # staff = the logged-in ERPNext user (Administrator = Manager)
 		cls.cash = next(p.mode_of_payment for p in cls.outlet.payment_modes if p.is_cash) if any(
 			p.is_cash for p in cls.outlet.payment_modes
 		) else cls.outlet.payment_modes[0].mode_of_payment
@@ -116,11 +115,10 @@ class TestRestaurantPOS(TestCase):
 		api.cancel_draft_bill(self.token, bill["name"])
 		api.cancel_order(self.token, o["name"], api.get_order(o["name"])["version"], "test cleanup")
 
-	def _login_as(self, role, pin):
-		name = frappe.db.get_value("RPOS Staff", {"staff_name": f"Test {role}"}, "name")
-		if not name:
-			name = frappe.get_doc({"doctype": "RPOS Staff", "staff_name": f"Test {role}", "role_type": role, "pin": pin}).insert().name
-		return api.staff_login(name, pin)["token"]
+	def _login_as(self, role):
+		email = f"rpos-test-{role.lower()}@example.com"
+		api.create_pos_user(email, f"Test {role}", role, frappe.generate_hash(length=12))
+		frappe.set_user(email)
 
 	def test_send_to_kitchen_and_prebill_do_not_create_a_bill(self):
 		o = self._order()  # sends KOT
@@ -130,22 +128,44 @@ class TestRestaurantPOS(TestCase):
 		api.cancel_order(self.token, o["name"], api.get_order(o["name"])["version"], "test cleanup")
 
 	def test_role_based_access(self):
-		waiter = self._login_as("Waiter", "1111")
-		kitchen = self._login_as("Kitchen", "2222")
-		o = api.open_order(waiter, "Takeaway")
-		o = api.save_order(waiter, o["name"], o["version"], [{"menu_item": "RPOS-TEST-LASSI", "qty": 1}], send_kot=1)
-		with self.assertRaises(frappe.PermissionError):
-			api.make_bill(waiter, o["name"])  # waiters cannot take payment
-		with self.assertRaises(frappe.PermissionError):
-			api.open_order(kitchen, "Takeaway")  # kitchen cannot take orders
-		with self.assertRaises(frappe.PermissionError):
-			api.get_kds(waiter)
-		kot = o["new_kots"][0]["name"]
-		with self.assertRaises(frappe.PermissionError):
-			api.set_kot_status(waiter, kot, "Ready")
-		api.set_kot_status(kitchen, kot, "Ready")
-		api.set_kot_status(waiter, kot, "Served")  # floor staff may mark served
+		try:
+			self._login_as("Kitchen")
+			self.assertEqual(api.get_boot()["me"]["role_type"], "Kitchen")
+			self._login_as("Waiter")
+			o = api.open_order(None, "Takeaway")
+			o = api.save_order(None, o["name"], o["version"], [{"menu_item": "RPOS-TEST-LASSI", "qty": 1}], send_kot=1)
+			kot = o["new_kots"][0]["name"]
+			with self.assertRaises(frappe.PermissionError):
+				api.make_bill(None, o["name"])  # waiters cannot take payment
+			with self.assertRaises(frappe.PermissionError):
+				api.get_kds(None)
+			with self.assertRaises(frappe.PermissionError):
+				api.set_kot_status(None, kot, "Ready")
+			with self.assertRaises(frappe.PermissionError):
+				api.add_table(None, "TX")  # only managers add tables
+			self._login_as("Kitchen")
+			with self.assertRaises(frappe.PermissionError):
+				api.open_order(None, "Takeaway")  # kitchen cannot take orders
+			api.set_kot_status(None, kot, "Ready")
+			self._login_as("Waiter")
+			api.set_kot_status(None, kot, "Served")  # floor staff may mark served
+		finally:
+			frappe.set_user("Administrator")
 		api.cancel_order(self.token, o["name"], api.get_order(o["name"])["version"], "test cleanup")
+
+	def test_manager_creates_user_and_table(self):
+		name = api.save_staff(None, "New Cashier", "Cashier", "rpos-new-cashier@example.com", frappe.generate_hash(length=12))
+		user = frappe.db.get_value("RPOS Staff", name, "user")
+		roles = frappe.get_roles(user)
+		self.assertIn("RPOS Cashier", roles)
+		self.assertIn("RPOS User", roles)
+		api.save_staff(None, "New Cashier", "Kitchen", name=name)
+		roles = frappe.get_roles(user)
+		self.assertIn("RPOS Kitchen", roles)
+		self.assertNotIn("RPOS Cashier", roles)
+		tname = "T-" + frappe.generate_hash(length=5)
+		api.add_table(None, tname, 6)
+		self.assertTrue(frappe.db.exists("RPOS Table", {"table_name": tname, "outlet": self.outlet.name}))
 
 	def test_pin_must_be_4_digits(self):
 		with self.assertRaises(frappe.ValidationError):

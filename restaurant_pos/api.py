@@ -12,7 +12,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, now_datetime, nowdate, nowtime
 
-POS_ROLES = {"System Manager", "RPOS Manager", "RPOS User"}
+POS_ROLES = {"System Manager", "RPOS Manager", "RPOS User", "RPOS Cashier", "RPOS Waiter", "RPOS Kitchen"}
 MANAGER_ROLES = {"System Manager", "RPOS Manager"}
 
 # What each staff POS Role may do on the POS screen (checked on the server for every call).
@@ -71,19 +71,67 @@ def _publish(outlet, event, **data):
 	frappe.publish_realtime("rpos_update", {"outlet": outlet, "event": event, **data}, after_commit=True)
 
 
-def _staff(token, allowed=WAITER):
-	"""Logged-in staff for this PIN session, checked against the POS Roles allowed for the action."""
+# ERPNext role -> POS Role. Every POS user also gets the base "RPOS User" role (page + read access).
+ROLE_TYPE_ROLES = {"Manager": "RPOS Manager", "Cashier": "RPOS Cashier", "Waiter": "RPOS Waiter", "Kitchen": "RPOS Kitchen"}
+
+
+def _role_type_for(user, roles=None):
+	roles = set(roles if roles is not None else frappe.get_roles(user))
+	if user == "Administrator" or roles & MANAGER_ROLES:
+		return "Manager"
+	for rt in ("Cashier", "Waiter", "Kitchen"):
+		if ROLE_TYPE_ROLES[rt] in roles:
+			return rt
+	return None
+
+
+def _me():
+	"""RPOS Staff record of the logged-in ERPNext user (created / synced from the user's roles)."""
 	_require_pos_role()
-	name = frappe.cache.get_value(f"rpos_staff:{token}") if token else None
-	if not name or not frappe.db.get_value("RPOS Staff", name, "enabled"):
-		frappe.throw(_("Session expired. Please log in with your PIN again."), RPOSRelogin)
-	staff = frappe.get_cached_doc("RPOS Staff", name)
+	user = frappe.session.user
+	role_type = _role_type_for(user)
+	if not role_type:
+		frappe.throw(
+			_("Your user has no Restaurant POS role (Manager / Cashier / Waiter / Kitchen). Ask a manager."),
+			frappe.PermissionError,
+		)
+	name = frappe.db.get_value("RPOS Staff", {"user": user}, "name")
+	if not name:
+		doc = frappe.get_doc(
+			{"doctype": "RPOS Staff", "staff_name": frappe.utils.get_fullname(user), "role_type": role_type, "user": user, "enabled": 1}
+		)
+		doc.flags.ignore_mandatory = True
+		doc.insert(ignore_permissions=True)
+		name = doc.name
+	elif frappe.db.get_value("RPOS Staff", name, "role_type") != role_type:
+		frappe.db.set_value("RPOS Staff", name, "role_type", role_type)
+		frappe.clear_document_cache("RPOS Staff", name)
+	if not frappe.db.get_value("RPOS Staff", name, "enabled"):
+		frappe.throw(_("Your POS access is disabled. Ask a manager."), frappe.PermissionError)
+	return frappe.get_cached_doc("RPOS Staff", name)
+
+
+def _staff(token=None, allowed=WAITER):
+	"""Logged-in staff (from the ERPNext login), checked against the POS Roles allowed for the action.
+	`token` is accepted for backwards compatibility and ignored."""
+	staff = _me()
 	if allowed and staff.role_type not in allowed:
 		frappe.throw(
 			_("{0} access cannot do this. Ask a {1}.").format(_(staff.role_type), " / ".join(_(r) for r in allowed)),
 			frappe.PermissionError,
 		)
 	return staff
+
+
+def on_session_creation(login_manager=None):
+	"""POS-only users (no System Manager) land on the POS screen right after logging in at /login."""
+	user = frappe.session.user
+	if user in ("Administrator", "Guest"):
+		return
+	roles = set(frappe.get_roles(user))
+	if roles & POS_ROLES and "System Manager" not in roles:
+		if frappe.db.get_value("User", user, "default_app") != "restaurant_pos":
+			frappe.db.set_value("User", user, "default_app", "restaurant_pos", update_modified=False)
 
 
 def _check_pin(staff_name, pin):
@@ -98,10 +146,19 @@ def _verify_manager(pin, staff=None):
 	pin = (str(pin).strip() if pin is not None else "") or None
 	if not pin and staff and staff.role_type == "Manager":
 		return staff.name
-	for name in frappe.get_all("RPOS Staff", filters={"enabled": 1, "role_type": "Manager"}, pluck="name"):
-		if _check_pin(name, pin):
-			return name
-	frappe.throw(_("Manager PIN is not valid."), title=_("Approval needed"))
+	from frappe.utils.password import check_password
+
+	if pin:
+		for m in frappe.get_all("RPOS Staff", filters={"enabled": 1, "role_type": "Manager"}, fields=["name", "user", "pin"]):
+			if m.user:
+				try:
+					check_password(m.user, pin, delete_tracker_cache=False)
+					return m.name
+				except Exception:
+					pass
+			if m.pin and _check_pin(m.name, pin):  # legacy 4-digit PIN
+				return m.name
+	frappe.throw(_("Manager password is not valid."), title=_("Approval needed"))
 
 
 def _log(log_type, outlet, staff=None, approved_by=None, order=None, bill=None, amount=0, reason=None, details=None):
@@ -187,13 +244,7 @@ def get_boot():
 	floors = frappe.get_all(
 		"RPOS Floor", filters={"outlet": o.name}, fields=["name", "floor_name"], order_by="sort_order asc, floor_name asc"
 	)
-	staff = [
-		s
-		for s in frappe.get_all(
-			"RPOS Staff", filters={"enabled": 1}, fields=["name", "staff_name", "role_type", "outlet"], order_by="staff_name"
-		)
-		if not s.outlet or s.outlet == o.name
-	]
+	me = _me()
 	return {
 		"needs_setup": False,
 		"is_manager": is_manager,
@@ -227,7 +278,7 @@ def get_boot():
 		"items": items,
 		"modifier_groups": groups,
 		"floors": floors,
-		"staff": staff,
+		"me": {"staff": me.name, "staff_name": me.staff_name, "role_type": me.role_type, "user": frappe.session.user},
 		"pin_length": PIN_LENGTH,
 		"discount_reasons": frappe.get_all("RPOS Discount Reason", pluck="name"),
 		"stations": frappe.get_all("RPOS Kitchen Station", fields=["name", "station_type", "color"]),
@@ -235,56 +286,94 @@ def get_boot():
 	}
 
 
-@frappe.whitelist()
-def staff_login(staff, pin):
-	_require_pos_role()
-	if not frappe.db.get_value("RPOS Staff", staff, "enabled") or not _check_pin(staff, pin):
-		frappe.throw(_("Wrong PIN"))
-	doc = frappe.get_cached_doc("RPOS Staff", staff)
-	token = frappe.generate_hash(length=32)
-	frappe.cache.set_value(f"rpos_staff:{token}", doc.name, expires_in_sec=SESSION_HOURS * 3600)
-	return {"token": token, "staff": doc.name, "staff_name": doc.staff_name, "role_type": doc.role_type}
+# --------------------------------------------------------------------------- staff = ERPNext users (managers, from the POS screen)
+def _set_pos_role(user_doc, role_type):
+	pos_roles = set(ROLE_TYPE_ROLES.values()) | {"RPOS User"}
+	keep = [r for r in user_doc.roles if r.role not in pos_roles]
+	user_doc.set("roles", [])
+	for r in keep:
+		user_doc.append("roles", {"role": r.role})
+	for role in ("RPOS User", ROLE_TYPE_ROLES[role_type]):
+		user_doc.append("roles", {"role": role})
 
 
 @frappe.whitelist()
-def staff_logout(token):
-	if token:
-		frappe.cache.delete_value(f"rpos_staff:{token}")
-
-
-# --------------------------------------------------------------------------- staff (managers, from the POS screen)
-@frappe.whitelist()
-def list_staff(token):
+def list_staff(token=None):
 	_staff(token, MANAGER)
 	return frappe.get_all(
-		"RPOS Staff", fields=["name", "staff_name", "role_type", "enabled"], order_by="enabled desc, staff_name asc"
+		"RPOS Staff", fields=["name", "staff_name", "role_type", "enabled", "user"], order_by="enabled desc, staff_name asc"
 	)
 
 
 @frappe.whitelist()
-def save_staff(token, staff_name, role_type, pin=None, name=None, enabled=1):
+def save_staff(token=None, staff_name=None, role_type=None, email=None, password=None, name=None, enabled=1, **kwargs):
+	"""Create / update an ERPNext User with the chosen POS role, linked to an RPOS Staff record."""
 	me = _staff(token, MANAGER)
-	if role_type not in ("Waiter", "Cashier", "Kitchen", "Manager"):
+	if role_type not in ROLE_TYPE_ROLES:
 		frappe.throw(_("Invalid role"))
-	if not (staff_name or "").strip():
+	staff_name = (staff_name or "").strip()
+	if not staff_name:
 		frappe.throw(_("Enter a name"))
-	pin = (str(pin).strip() if pin else "") or None
-	if pin and (not pin.isdigit() or len(pin) != PIN_LENGTH):
-		frappe.throw(_("PIN must be exactly {0} digits").format(PIN_LENGTH))
+	enabled = cint(enabled)
+	password = (password or "").strip() or None
 	doc = frappe.get_doc("RPOS Staff", name) if name else frappe.new_doc("RPOS Staff")
-	if not name and not pin:
-		frappe.throw(_("Set a {0}-digit PIN for the new staff member").format(PIN_LENGTH))
-	if doc.name == me.name and (role_type != "Manager" or not cint(enabled)):
+	if doc.name == me.name and (role_type != "Manager" or not enabled):
 		frappe.throw(_("You cannot remove your own manager access"))
-	doc.staff_name = staff_name.strip()
+	user = doc.user or (email or "").strip().lower()
+	if not user:
+		frappe.throw(_("Enter the login email for this user"))
+	if not doc.user and not frappe.utils.validate_email_address(user):
+		frappe.throw(_("Enter a valid email address as login ID"))
+	if password and len(password) < 6:
+		frappe.throw(_("Password must be at least 6 characters"))
+	user = create_pos_user(user, staff_name, role_type, password, enabled, by_system_manager="System Manager" in frappe.get_roles())
+	if not doc.user and frappe.db.exists("RPOS Staff", {"user": user, "name": ["!=", doc.name or ""]}):
+		frappe.throw(_("User {0} is already linked to another staff member").format(user))
+	doc.staff_name = staff_name
 	doc.role_type = role_type
-	doc.enabled = cint(enabled)
-	if pin:
-		doc.pin = pin
+	doc.user = user
+	doc.enabled = enabled
+	doc.flags.ignore_mandatory = True
 	doc.save(ignore_permissions=True)
 	frappe.clear_document_cache("RPOS Staff", doc.name)
-	_log("Staff Change", _outlet().name, me.name, details=f"{doc.staff_name}: {role_type}, enabled={doc.enabled}, pin_changed={bool(pin)}")
+	_log("Staff Change", _outlet().name, me.name,
+		 details=f"{doc.staff_name} ({user}): {role_type}, enabled={enabled}, password_changed={bool(password)}")
 	return doc.name
+
+
+def create_pos_user(email, full_name, role_type, password=None, enabled=1, by_system_manager=True):
+	"""Create or update an ERPNext User that can log in at /login and lands on the POS."""
+	from frappe.utils.password import update_password
+
+	is_new = not frappe.db.exists("User", email)
+	if is_new:
+		if not password:
+			frappe.throw(_("Set a password for the new user"))
+		u = frappe.new_doc("User")
+		u.email = email
+		u.send_welcome_email = 0
+	else:
+		u = frappe.get_doc("User", email)
+		if email == "Administrator" or ("System Manager" in frappe.get_roles(email) and not by_system_manager):
+			frappe.throw(_("Only a System Manager can change this user"), frappe.PermissionError)
+	parts = full_name.strip().split(" ", 1)
+	u.first_name = parts[0]
+	u.last_name = parts[1] if len(parts) > 1 else ""
+	u.user_type = "System User"
+	u.enabled = cint(enabled)
+	if u.meta.has_field("default_app"):
+		u.default_app = "restaurant_pos"
+	_set_pos_role(u, role_type)
+	u.flags.ignore_permissions = True
+	u.flags.no_welcome_mail = True
+	u.flags.ignore_password_policy = True
+	if is_new:
+		u.insert(ignore_permissions=True)
+	else:
+		u.save(ignore_permissions=True)
+	if password:
+		update_password(u.name, password)
+	return u.name
 
 
 # --------------------------------------------------------------------------- tables
@@ -349,6 +438,35 @@ def set_table_status(token, table, status):
 	t.save(ignore_permissions=True)
 	_publish(t.outlet, "tables", by=staff.name)
 	return True
+
+
+@frappe.whitelist()
+def add_table(token=None, table_name=None, capacity=4, floor=None, new_floor=None):
+	"""Managers / admins add a table from the POS screen."""
+	staff = _staff(token, MANAGER)
+	o = _outlet()
+	table_name = (table_name or "").strip()
+	if not table_name:
+		frappe.throw(_("Enter a table name"))
+	if frappe.db.exists("RPOS Table", {"outlet": o.name, "table_name": table_name, "disabled": 0}):
+		frappe.throw(_("Table {0} already exists").format(table_name))
+	new_floor = (new_floor or "").strip()
+	if new_floor:
+		floor = frappe.db.get_value("RPOS Floor", {"outlet": o.name, "floor_name": new_floor}, "name") or frappe.get_doc(
+			{"doctype": "RPOS Floor", "floor_name": new_floor, "outlet": o.name}
+		).insert(ignore_permissions=True).name
+	elif floor and frappe.db.get_value("RPOS Floor", floor, "outlet") != o.name:
+		frappe.throw(_("Invalid floor"))
+	sort = cint(frappe.db.sql("select max(sort_order) from `tabRPOS Table` where outlet=%s", o.name)[0][0]) + 1
+	frappe.get_doc(
+		{"doctype": "RPOS Table", "table_name": table_name, "outlet": o.name, "floor": floor or None,
+		 "capacity": cint(capacity) or 4, "sort_order": sort}
+	).insert(ignore_permissions=True)
+	_log("Staff Change", o.name, staff.name, details=f"Added table {table_name}")
+	_publish(o.name, "tables", by=staff.name)
+	return frappe.get_all(
+		"RPOS Floor", filters={"outlet": o.name}, fields=["name", "floor_name"], order_by="sort_order asc, floor_name asc"
+	)
 
 
 # --------------------------------------------------------------------------- orders
@@ -1365,14 +1483,6 @@ def do_quick_setup(company, outlet_name, tables=10, import_items=1, item_group=N
 	if not settings.default_outlet:
 		settings.default_outlet = outlet.name
 		settings.save(ignore_permissions=True)
-	if manager_pin:
-		frappe.get_doc(
-			{"doctype": "RPOS Staff", "staff_name": manager_name or _("Manager"), "role_type": "Manager", "pin": str(manager_pin)}
-		).insert(ignore_permissions=True)
-	elif not frappe.db.count("RPOS Staff"):
-		frappe.get_doc({"doctype": "RPOS Staff", "staff_name": _("Manager"), "role_type": "Manager", "pin": "1234"}).insert(
-			ignore_permissions=True
-		)
 	imported = import_menu(item_group) if import_items else 0
 	return {"outlet": outlet.name, "imported": imported}
 

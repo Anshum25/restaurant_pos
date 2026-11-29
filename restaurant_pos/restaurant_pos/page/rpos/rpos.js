@@ -99,6 +99,10 @@ const RP_NAV = [
 	]],
 ];
 
+// every screen in the sidebar, flattened (used by quick search): [screen, label, icon, permission]
+const RP_SCREENS = () => RP_NAV.flatMap(([, items]) => items).map(([sc, l, ic, p]) => [sc, l, ic, p]);
+window.RP_SCREENS = RP_SCREENS;
+
 class RPOS {
 	constructor(wrapper) {
 		this.wrapper = wrapper;
@@ -198,6 +202,12 @@ class RPOS {
 			const fn = this["a_" + el.dataset.a];
 			if (fn) fn.call(this, el.dataset, el, e);
 		});
+		$(document).off("keydown.rpqs").on("keydown.rpqs", (e) => {
+			if ((e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "K") && this.boot && !this.boot.needs_setup) {
+				e.preventDefault();
+				this.a_quick_search();
+			}
+		});
 		this.$root.on("input", ".rp-search-in", (e) => {
 			this.search = e.target.value;
 			this.render_items();
@@ -294,15 +304,24 @@ class RPOS {
 		this.editing = false;
 		const t = this.boot.today || {};
 		this.$root.toggleClass("rp-collapsed", !!this.collapsed);
+		const page_icon = { dashboard: "grid", floor: "layout", order: "bag", kitchen: "monitor", bills: "receipt", menu: "book", requests: "clipboard",
+			purchasing: "truck", reports: "chart", masters: "layers", users: "users", settings: "sliders" }[screen] || "grid";
 		this.$root.html(`<nav class="rp-side"></nav><div class="rp-main">
-			<header class="rp-head"><button class="rp-btn ghost icon rp-burger" data-a="collapse" title="${__("Menu")}">${icon("list")}</button>
-				<div class="titles"><h1>${esc(title)}</h1><div class="sub">${sub || ""}</div></div>
-				<div class="acts">${acts}</div>
-				<span class="rp-today"><b class="rp-clock">${moment().format("dddd D MMMM · HH:mm")}</b><small>${esc(t.hijri || "")}</small></span>
-				${t.prayer ? `<span class="rp-today rp-prayer">${icon("moon")}<span><b>${esc(__(t.prayer))} ${esc(t.prayer_at)}</b><small>${__("Next prayer")} · ${__("in {0} min", [Math.max(0, t.prayer_in)])}</small></span></span>` : ""}
-</header>
+			<header class="rp-head">
+				<div class="rp-head-l"><button class="rp-btn ghost icon rp-burger" data-a="collapse" title="${__("Menu")}">${icon("list")}</button>
+					<span class="rp-pageic">${icon(page_icon)}</span>
+					<div class="titles"><h1>${esc(title)}</h1><div class="sub">${sub || ""}</div></div></div>
+				<button class="rp-qsearch" data-a="quick_search">${icon("search")}<span>${__("Search tables, orders, dishes...")}</span><kbd>Ctrl K</kbd></button>
+				<div class="rp-head-r">
+					<div class="acts">${acts}</div>
+					<div class="rp-hstat"></div>
+					<span class="rp-today"><b class="rp-clock">${moment().format("ddd D MMM · HH:mm")}</b><small>${esc(t.hijri || "")}</small></span>
+					${t.prayer ? `<span class="rp-today rp-prayer">${icon("moon")}<span><b>${esc(__(t.prayer))} ${esc(t.prayer_at)}</b><small>${__("in {0} min", [Math.max(0, t.prayer_in)])}</small></span></span>` : ""}
+				</div>
+			</header>
 			<div class="rp-prayerbar"></div><section class="rp-content"></section></div>`);
 		this.render_side();
+		this.render_head_status();
 		this.render_prayer_bar && this.render_prayer_bar();
 		if (!this._prayer_timer && this.render_prayer_bar) this._prayer_timer = setInterval(() => this.render_prayer_bar(), 30000);
 		return this.$root.find(".rp-content");
@@ -342,9 +361,21 @@ class RPOS {
 			this.load_badges();
 		}
 	}
+	// live status pills in the top bar: shift, late kitchen tickets, waiting guests (each opens its screen)
+	render_head_status() {
+		const $h = this.$root.find(".rp-hstat");
+		if (!$h.length) return;
+		const b = this.badges || {};
+		const pills = [];
+		if (this.can("pay")) pills.push(`<button class="rp-hpill ${this.boot.shift ? "ok" : "warn"}" data-a="shift" title="${__("Shift")}">${icon("lock")}<span>${this.boot.shift ? __("Shift open") : __("No shift")}</span></button>`);
+		if (this.can("kitchen") && b.kitchen) pills.push(`<button class="rp-hpill ${b.late ? "bad" : ""}" data-a="nav" data-s="kitchen" title="${__("Kitchen tickets")}">${icon("monitor")}<span>${b.late ? __("{0} late", [b.late]) : __("{0} in kitchen", [b.kitchen])}</span></button>`);
+		if (this.can("order") && b.waitlist) pills.push(`<button class="rp-hpill info" data-a="nav" data-s="floor" title="${__("Waiting list")}">${icon("users")}<span>${__("{0} waiting", [b.waitlist])}</span></button>`);
+		$h.html(pills.join(""));
+	}
 	async load_badges() {
 		try {
 			this.badges = await this.call("dashboard.get_badges", {}, false);
+			this.render_head_status();
 			this.render_side();
 		} catch (e) {
 			/* offline or no access: keep the old numbers */
@@ -589,7 +620,7 @@ class RPOS {
 		const floors = this.boot.floors || [];
 		if (this.floor === null || (this.floor && !floors.find((f) => f.name === this.floor))) this.floor = floors.length ? floors[0].name : "";
 		const $c = this.shell("floor", __("Floor"), this.outlet_sub(),
-			this.can("pay") ? `<button class="rp-btn sm" data-a="shift">${this.boot.shift ? `<span class="rp-badge ok">${__("Shift open")}</span>` : `<span class="rp-badge warn">${__("No shift")}</span>`}</button>` : "");
+			"");
 		$c.html(`<div class="rp-floorwrap"><div class="rp-floormain">
 				<div class="rp-floorbar">
 					<div class="rp-pills rp-floor-tabs"></div>
@@ -783,17 +814,30 @@ class RPOS {
 		this.start_dine_in(t);
 	}
 	start_dine_in(t) {
-		const counts = [1, 2, 3, 4, 5, 6, 8, 10, 12, 14].filter((n) => n <= Math.max(t.capacity || 4, 4) + 2);
+		const cap = Math.max(1, Number(t.capacity) || 4);
+		let extra = cap + 1; // starting value of the "more guests" stepper
+		const seat = async (n) => {
+			m.close(true);
+			const o = await this.call("open_order", { token: this.tok(), order_type: "Dine-in", table: t.name, guests: n });
+			this.show_order(o);
+		};
 		const m = this.modal({
 			title: __("Table {0}: how many guests?", [t.table_name]),
-			body: `<p class="rp-muted">${t.capacity} ${__("seats")}${t.zone ? " · " + esc(t.zone) : ""}</p>
-				<div class="rp-opts">${counts.map((n) => `<button class="rp-opt" data-g="${n}" style="min-width:64px">${n}</button>`).join("")}</div>
+			body: `<p class="rp-muted">${cap} ${cap === 1 ? __("seat") : __("seats")}${t.zone ? " · " + esc(t.zone) : ""}</p>
+				<div class="rp-gpick">${Array.from({ length: cap }, (_, i) => i + 1).map((n) => `<button class="rp-opt" data-g="${n}">${n}</button>`).join("")}</div>
+				<div class="rp-gmore"><span><b>${__("More guests")}</b><small>${__("Extra chairs beyond the {0} seats", [cap])}</small></span>
+					<div class="rp-qty"><button data-gx="-1">${icon("minus")}</button><span class="gx">${extra}</span><button data-gx="1">${icon("plus")}</button></div>
+					<button class="rp-btn primary" data-gseat>${__("Seat")}</button></div>
 				<button class="rp-btn block" data-res>${__("Mark as reserved instead")}</button>`,
 		});
-		m.$.on("click", "[data-g]", async (e) => {
-			m.close(true);
-			const o = await this.call("open_order", { token: this.tok(), order_type: "Dine-in", table: t.name, guests: e.currentTarget.dataset.g });
-			this.show_order(o);
+		m.$.on("click", "[data-g]", (e) => seat(Number(e.currentTarget.dataset.g)));
+		m.$.on("click", "[data-gx]", (e) => {
+			extra = Math.max(cap + 1, Math.min(cap + 20, extra + Number(e.currentTarget.dataset.gx)));
+			m.$.find(".gx").text(extra);
+		});
+		m.$.on("click", "[data-gseat]", async () => {
+			if (!(await this.confirm(__("{0} guests at a {1}-seat table. Add extra chairs and seat them?", [extra, cap])))) return;
+			seat(extra);
 		});
 		m.$.on("click", "[data-res]", async () => {
 			m.close(true);
@@ -1521,7 +1565,7 @@ class RPOS {
 	// ------------------------------------------------------------ bills screen (Cashier, Manager, Admin)
 	async go_bills() {
 		const $c = this.shell("bills", __("Bills"), this.outlet_sub(),
-			`${this.can("pay") ? `<button class="rp-btn" data-a="shift">${this.boot.shift ? `<span class="rp-badge ok">${__("Shift open")}</span>` : `<span class="rp-badge warn">${__("No shift")}</span>`}</button>` : ""}`);
+			"");
 		$c.html(`<div class="rp-scroll rp-pad" style="flex:1"><div class="rp-card"><div class="rp-card-h"><h3>${__("Recent paid bills")}</h3>
 			<div class="acts"><div class="rp-searchbox" style="width:240px">${icon("search")}<input class="rp-input rp-bq" placeholder="${__("Filter by bill, table")}"></div></div></div>
 			<div class="rp-bills"></div></div></div>`);

@@ -3,6 +3,7 @@
 (function () {
 const esc = window.rp_esc;
 const icon = window.rp_icon;
+const RP_SCREENS = () => (window.RP_SCREENS ? window.RP_SCREENS() : []);
 
 // Receipt styles: used on screen (inside .rp-receipt) and in the print window, so both look the same.
 window.RP_RECEIPT_CSS = `
@@ -412,6 +413,74 @@ window.RPOSOps = {
 			if (ph.phase === "bounce" && frappe.utils.play_sound) frappe.utils.play_sound("alert");
 			if (this.screen === "kitchen") this.load_kitchen(true);
 		}
+	},
+
+	// ================================================================== quick search (top bar, Ctrl K)
+	async a_quick_search() {
+		if (this.$root.find(".rp-qs").length) return;
+		const screens = RP_SCREENS().filter((x) => this.can(x[3]));
+		let tables = this.tables || [];
+		let orders = [];
+		const m = this.modal({
+			title: __("Quick search"),
+			wide: true,
+			body: `<div class="rp-qs"><div class="rp-searchbox">${icon("search")}<input class="rp-input qs-in" placeholder="${__("Table, order number, customer, dish or screen")}" autocomplete="off"></div>
+				<div class="qs-res"></div><p class="rp-muted qs-tip">${__("Enter opens the first result · Esc closes")}</p></div>`,
+		});
+		const $in = m.$.find(".qs-in").trigger("focus");
+		const draw = () => {
+			const q = ($in.val() || "").toLowerCase().trim();
+			const hit = (s) => !q || (s || "").toLowerCase().includes(q);
+			const sec = [];
+			const rows = (title, list) => list.length && sec.push(`<div class="qs-g">${title}</div>${list.join("")}`);
+			if (this.can("order")) {
+				rows(__("Tables"), tables.filter((t) => hit(t.table_name) || hit(t.zone)).slice(0, 8).map((t) =>
+					`<button class="rp-list-row qs-r" data-qt="${esc(t.name)}">${icon("layout")}<span class="grow"><b>${esc(t.table_name)}</b> <small>${t.capacity} ${__("seats")}${t.zone ? " · " + esc(t.zone) : ""}</small></span>
+					<span class="rp-badge ${t.current_order ? "bad" : "ok"}">${t.current_order ? this.fmt(t.order_total) : __("Free")}</span></button>`));
+				rows(__("Open orders"), orders.filter((o) => hit(o.name) || hit(o.table_name) || hit(o.customer) || hit(o.order_type)).slice(0, 8).map((o) =>
+					`<button class="rp-list-row qs-r" data-qo="${esc(o.name)}">${icon(o.order_type === "Dine-in" ? "layout" : "bag")}<span class="grow"><b>${esc(o.table_name || __(o.order_type))}</b> <small>${esc(o.name)}${o.customer && o.customer !== this.boot.outlet.customer ? " · " + esc(o.customer) : ""}</small></span>
+					<b>${this.fmt(o.net_total)}</b></button>`));
+			}
+			rows(__("Go to"), screens.filter((x) => hit(x[1])).slice(0, 8).map((x) =>
+				`<button class="rp-list-row qs-r" data-qn="${x[0]}">${icon(x[2])}<span class="grow"><b>${esc(x[1])}</b></span>${icon("chevron")}</button>`));
+			if (q) {
+				rows(__("Dishes"), (this.boot.items || []).filter((i) => hit(i.item_name) || hit(i.item_name_ar)).slice(0, 8).map((i) =>
+					`<button class="rp-list-row qs-r" data-qd="${esc(i.name)}">${i.image ? `<img class="thumb" src="${esc(i.image)}" alt="" style="width:40px;height:30px;border-radius:6px;object-fit:cover">` : icon("book")}
+					<span class="grow"><b>${esc(i.item_name)}</b> ${i.item_name_ar ? `<small class="ar">${esc(i.item_name_ar)}</small>` : ""}</span>
+					<span class="rp-muted">${this.screen === "order" ? __("Add to order") : this.fmt(i.price)}</span></button>`));
+			}
+			m.$.find(".qs-res").html(sec.join("") || `<div class="rp-empty">${__("Nothing found")}</div>`);
+		};
+		draw();
+		if (this.can("order")) {
+			Promise.all([this.call("get_tables", {}, false), this.call("get_active_orders", {}, false)]).then(([t, o]) => {
+				tables = t;
+				orders = o;
+				draw();
+			}).catch(() => {});
+		}
+		$in.on("input", draw);
+		$in.on("keydown", (e) => {
+			if (e.key === "Enter") m.$.find(".qs-r").first().trigger("click");
+			if (e.key === "Escape") m.close(true);
+		});
+		m.$.on("click", "[data-qt]", (e) => {
+			m.close(true);
+			const t = tables.find((x) => x.name === e.currentTarget.dataset.qt);
+			this.tables = this.tables || tables;
+			if (!this.tables.find((x) => x.name === t.name)) this.tables.push(t);
+			this.a_table({ t: t.name });
+		});
+		m.$.on("click", "[data-qo]", (e) => (m.close(true), this.load_order(e.currentTarget.dataset.qo)));
+		m.$.on("click", "[data-qn]", (e) => (m.close(true), this.a_nav({ s: e.currentTarget.dataset.qn })));
+		m.$.on("click", "[data-qd]", (e) => {
+			m.close(true);
+			if (this.screen === "order") this.a_add({ i: e.currentTarget.dataset.qd });
+			else {
+				const i = this.boot.items.find((x) => x.name === e.currentTarget.dataset.qd);
+				this.toast(`${i.item_name} · ${this.fmt(i.price)}${i.available ? "" : " · " + __("Sold out")}`);
+			}
+		});
 	},
 
 	// ================================================================== settings: section list + one form at a time

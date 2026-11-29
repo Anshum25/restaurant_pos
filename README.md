@@ -153,7 +153,7 @@ cd /home/skydot/test2
 bench --site test2.itfarmer.in migrate          # DocType / JSON changes
 bench build --app restaurant_pos                 # JS / CSS changes
 bench --site test2.itfarmer.in clear-cache
-bench restart                                    # Python changes
+sudo supervisorctl restart test2-web: test2-workers:   # Python changes (test2 only, not the whole bench)
 ```
 
 | Where | Name | Value |

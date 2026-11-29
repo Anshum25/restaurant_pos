@@ -320,7 +320,9 @@ class RPOS {
 	render_side() {
 		const $s = this.$root.find(".rp-side");
 		if (!$s.length) return;
-		const cur = { order: "floor", users: "masters" }[this.screen] || this.screen;
+		// takeaway / delivery orders belong to "Point of sale"; table orders to "Floors & tables"
+		const order_tab = this.order && this.order.order_type && this.order.order_type !== "Dine-in" ? "pos" : "floor";
+		const cur = { order: order_tab, users: "masters" }[this.screen] || this.screen;
 		const b = this.badges || {};
 		const badge = (k) => {
 			const v = k === "requests" ? b.requests ?? this.boot.pending_requests : b[k];
@@ -1325,44 +1327,72 @@ class RPOS {
 	payment_modal(bill) {
 		const modes = this.boot.outlet.payment_modes;
 		const key = frappe.utils.get_random(16);
-		const paid = {};
+		const paid = {}; // mode -> amount (only the methods the guest uses)
 		const refs = {};
 		let split_n = 0;
 		const cash = modes.find((p) => p.is_cash);
-		const sum_html = (b) => `
-			<div class="rp-sum">
-				${b.items.map((i) => `<div><span>${i.qty} x ${esc(i.item_name)}</span><span class="rp-num">${this.fmt(i.amount)}</span></div>`).join("")}
-				<div style="border-top:1px solid var(--rp-line);margin-top:6px"><span>${__("Items total")}</span><span>${this.fmt(b.net_total)}</span></div>
-				${b.discount_amount ? `<div style="color:var(--rp-green)"><span>${__("Discount")} (${esc(b.discount_reason || "")})</span><span>-${this.fmt(b.discount_amount)}</span></div>` : ""}
-				${(b.taxes || []).map((t) => `<div><span>${esc(t.description)}</span><span>${this.fmt(t.tax_amount)}</span></div>`).join("")}
-				${b.rounding_adjustment ? `<div><span>${__("Round off")}</span><span>${this.fmt(b.rounding_adjustment)}</span></div>` : ""}
-				<div class="gt"><span>${__("To pay")}</span><span>${this.fmt(b.payable_amount)}</span></div>
-			</div>
-			<div class="rp-row3" style="margin-top:12px">
-				<button class="rp-btn" data-disc>${icon("percent")} ${__("Discount")}</button>
-				${this.boot.outlet.has_tip_account ? `<button class="rp-btn" data-tip>${icon("gift")} ${__("Tip")}</button>` : `<span></span>`}
-				${b.order_type === "Dine-in" && this.boot.outlet.service_charge_percent ? `<button class="rp-btn ${b.apply_service_charge ? "on" : ""}" data-svc>${__("Service charge")}</button>` : `<span></span>`}
-			</div>
-			<button class="rp-btn block" style="margin-top:8px" data-print>${icon("printer")} ${__("Print bill")}</button>`;
-		const pay_html = (b) => {
-			const total = Object.values(paid).reduce((s, v) => s + (Number(v) || 0), 0);
-			const bal = Math.round((b.payable_amount - total) * 100) / 100;
-			const quick = cash ? [b.payable_amount, ...[50, 100, 200, 500, 1000].filter((x) => x > b.payable_amount).slice(0, 3)] : [];
+		const r2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
+		const total_paid = () => r2(Object.values(paid).reduce((s, v) => s + (Number(v) || 0), 0));
+		const mode_icon = (p) => icon(p.is_cash ? "package" : p.is_credit ? "user" : "card");
+		const sum_html = (b) => {
+			const qty = b.items.reduce((s, i) => s + (Number(i.qty) || 0), 0);
 			return `
-				${modes.map((p) => `<div class="rp-paymode"><button class="rp-btn lbl" data-fill="${esc(p.mode)}">${icon(p.is_cash ? "package" : "card")} ${esc(p.mode)}</button>
-					<input class="rp-input" type="number" inputmode="decimal" data-amt="${esc(p.mode)}" value="${paid[p.mode] || ""}" placeholder="0">
-					${!p.is_cash && !p.is_credit ? `<input class="rp-input" data-ref="${esc(p.mode)}" value="${esc(refs[p.mode] || "")}" placeholder="${__("Ref")}" style="width:90px;flex:none">` : ""}</div>`).join("")}
-				${cash ? `<div class="rp-quick">${quick.map((q) => `<button class="rp-btn sm" data-cash="${q}">${this.fmt(q)}</button>`).join("")}</div>` : ""}
-				<div class="rp-quick"><span style="align-self:center;font-weight:600">${__("Split equally")}:</span>${[2, 3, 4, 5, 6].map((n) => `<button class="rp-btn sm ${split_n === n ? "on" : ""}" data-split="${n}">${n}</button>`).join("")}</div>
-				${split_n ? `<p style="text-align:center"><b>${__("{0} per person", [this.fmt(b.payable_amount / split_n)])}</b></p>` : ""}
-				<div class="rp-balance ${bal > 0 ? "bad" : "ok"}">${bal > 0 ? __("Balance {0}", [this.fmt(bal)]) : bal < 0 ? __("Return change {0}", [this.fmt(-bal)]) : __("Fully paid")}</div>`;
+			<div class="rp-psum-h"><span class="ic">${icon(b.order_type === "Dine-in" ? "layout" : b.order_type === "Delivery" ? "truck" : "bag")}</span>
+				<span><b>${esc(b.table_name || __(b.order_type))}</b><small>${__("{0} items · {1} qty", [b.items.length, format_number(qty, null, 0)])}</small></span></div>
+			<div class="rp-psum-items">${b.items.map((i) => `<div><span class="q">${format_number(i.qty, null, Number.isInteger(Number(i.qty)) ? 0 : 2)}</span>
+				<span class="n">${esc(i.item_name)}<small>${this.fmt(i.rate)}</small></span><b>${this.fmt(i.amount)}</b></div>`).join("")}</div>
+			<div class="rp-psum-tot">
+				<div><span>${__("Subtotal")}</span><span>${this.fmt(b.net_total)}</span></div>
+				${b.discount_amount ? `<div class="disc"><span>${__("Discount")}${b.discount_reason ? ` · ${esc(b.discount_reason)}` : ""}</span><span>-${this.fmt(b.discount_amount)}</span></div>` : ""}
+				${(b.taxes || []).map((t) => `<div class="tax"><span>${esc(t.description)}</span><span>${this.fmt(t.tax_amount)}</span></div>`).join("")}
+				${b.rounding_adjustment ? `<div><span>${__("Round off")}</span><span>${this.fmt(b.rounding_adjustment)}</span></div>` : ""}
+				<div class="gt"><span>${__("Total")}</span><span>${this.fmt(b.payable_amount)}</span></div>
+			</div>
+			<div class="rp-psum-act">
+				<button class="rp-btn sm ${b.discount_amount ? "on" : ""}" data-disc>${icon("percent")} ${b.discount_amount ? __("Change discount") : __("Discount")}</button>
+				${this.boot.outlet.has_tip_account ? `<button class="rp-btn sm ${b.tip_amount ? "on" : ""}" data-tip>${icon("gift")} ${__("Tip")}</button>` : ""}
+				${b.order_type === "Dine-in" && this.boot.outlet.service_charge_percent ? `<button class="rp-btn sm ${b.apply_service_charge ? "on" : ""}" data-svc>${__("Service charge")}</button>` : ""}
+				<button class="rp-btn sm" data-print>${icon("printer")} ${__("Print bill")}</button>
+			</div>`;
+		};
+		const status_html = (b) => {
+			const got = total_paid();
+			const bal = r2(b.payable_amount - got);
+			return `<div class="rp-pstat ${bal > 0 ? "due" : bal < 0 ? "change" : "ok"}">
+				<div><small>${__("Received")}</small><b>${this.fmt(got)}</b></div>
+				<div class="big"><small>${bal > 0 ? __("Still to pay") : bal < 0 ? __("Give change") : __("Fully paid")}</small><b>${bal === 0 ? icon("check") : this.fmt(Math.abs(bal))}</b></div></div>`;
+		};
+		const pay_html = (b) => {
+			const due = r2(b.payable_amount);
+			// cash shortcuts start from what cash still has to cover after the other methods
+			const cash_due = cash ? Math.max(0, r2(due - modes.filter((p) => p !== cash && p.mode in paid).reduce((t, p) => t + (Number(paid[p.mode]) || 0), 0))) : 0;
+			const quick = cash ? [cash_due, ...[10, 20, 50, 100, 200, 500].filter((x) => x > cash_due).slice(0, 4)] : [];
+			const used = modes.filter((p) => p.mode in paid);
+			return `
+				<div class="rp-label">${__("How is the guest paying?")}</div>
+				<div class="rp-ptiles">${modes.map((p) => `<button class="rp-ptile ${p.mode in paid ? "on" : ""}" data-fill="${esc(p.mode)}">${mode_icon(p)}<span>${esc(p.mode)}</span>
+					${p.mode in paid && Number(paid[p.mode]) ? `<em>${this.fmt(paid[p.mode])}</em>` : ""}</button>`).join("")}</div>
+				<div class="rp-plines">${used.length ? used.map((p) => `<div class="rp-pline"><span class="nm">${mode_icon(p)} ${esc(p.mode)}</span>
+					<input class="rp-input amt" type="number" inputmode="decimal" step="0.01" min="0" data-amt="${esc(p.mode)}" value="${esc(paid[p.mode] ?? "")}" placeholder="0.00">
+					${!p.is_cash && !p.is_credit ? `<input class="rp-input ref" data-ref="${esc(p.mode)}" value="${esc(refs[p.mode] || "")}" placeholder="${__("Reference / last 4")}">` : ""}
+					<button class="rp-btn sm ghost icon" data-rm="${esc(p.mode)}" title="${__("Remove")}">${icon("x")}</button></div>`).join("")
+					: `<p class="rp-phint">${__("Tap a payment method. It fills in the amount still to pay; change it for a split payment.")}</p>`}</div>
+				${cash && cash.mode in paid ? `<div class="rp-label">${__("Cash received")}</div><div class="rp-quick">${quick.map((q, i) => `<button class="rp-btn sm" data-cash="${q}">${i === 0 ? __("Exact") + " · " : ""}${this.fmt(q)}</button>`).join("")}</div>` : ""}
+				<div class="rp-psplit"><span>${__("Split equally")}</span>${[2, 3, 4, 5, 6].map((n) => `<button class="rp-btn sm ${split_n === n ? "on" : ""}" data-split="${n}">${n}</button>`).join("")}
+					${split_n ? `<b>${__("{0} each", [this.fmt(due / split_n)])}</b>` : ""}</div>
+				<div class="rp-pstat-w">${status_html(b)}</div>`;
 		};
 		let b = bill;
+		const charge_label = () => {
+			const bal = r2(b.payable_amount - total_paid());
+			return bal > 0 ? `${__("Still to pay")} ${this.fmt(bal)}` : `${icon("check")} ${__("Charge {0}", [this.fmt(b.payable_amount)])}`;
+		};
 		const m = this.modal({
-			title: __("Bill {0}", [b.name]) + (b.table_name ? " · " + b.table_name : ""),
-			wide: true,
-			body: `<div class="rp-pay"><div class="rp-p-sum">${sum_html(b)}</div><div class="rp-p-pay">${pay_html(b)}</div></div>`,
-			footer: `<button class="rp-btn" data-x>${__("Cancel")}</button><button class="rp-btn green big" data-settle style="min-width:220px">${icon("check")} ${__("Complete payment")}</button>`,
+			title: __("Payment · {0}", [b.table_name || __(b.order_type)]),
+			xwide: true,
+			body: `<div class="rp-pay2"><div class="rp-psum">${sum_html(b)}</div><div class="rp-ppay">${pay_html(b)}</div></div>`,
+			footer: `<span class="rp-muted grow">${esc(b.name)}</span><button class="rp-btn" data-x>${__("Cancel")}</button>
+				<button class="rp-btn green big rp-charge" data-settle style="min-width:260px">${charge_label()}</button>`,
 			// closed without paying: throw the draft away so no bill is left behind
 			on_close: () => {
 				this.call("cancel_draft_bill", { token: this.tok(), bill: b.name }, false)
@@ -1370,48 +1400,56 @@ class RPOS {
 					.catch(() => {});
 			},
 		});
-		const redraw = () => {
-			m.$.find(".rp-p-sum").html(sum_html(b));
-			m.$.find(".rp-p-pay").html(pay_html(b));
+		const sync = () => {
+			m.$.find(".rp-pstat-w").html(status_html(b));
+			const ready = r2(b.payable_amount - total_paid()) <= 0 && total_paid() > 0;
+			m.$.find(".rp-charge").html(charge_label()).prop("disabled", !ready);
+			m.$.find(".rp-ptile").each((i, el) => {
+				const v = paid[el.dataset.fill];
+				$(el).find("em").remove();
+				if (Number(v)) $(el).append(`<em>${this.fmt(v)}</em>`);
+			});
+		};
+		const redraw = (focus) => {
+			m.$.find(".rp-psum").html(sum_html(b));
+			m.$.find(".rp-ppay").html(pay_html(b));
+			sync();
+			if (focus) m.$.find(`[data-amt="${CSS.escape(focus)}"]`).trigger("focus").trigger("select");
 		};
 		const refresh = async (extra) => {
-			b = await this.call(
-				"make_bill",
-				Object.assign(
-					{
-						token: this.tok(),
-						order: b.order,
-						bill: b.name,
-						discount_type: b.discount_type,
-						discount_value: b.discount_value,
-						discount_reason: b.discount_reason,
-						tip_amount: b.tip_amount,
-						apply_service_charge: b.apply_service_charge,
-						rows: b.items.map((i) => ({ row: i.order_item, qty: i.qty })),
-					},
-					extra
-				)
-			);
+			b = await this.call("make_bill", Object.assign({
+				token: this.tok(), order: b.order, bill: b.name, discount_type: b.discount_type, discount_value: b.discount_value,
+				discount_reason: b.discount_reason, tip_amount: b.tip_amount, apply_service_charge: b.apply_service_charge,
+				rows: b.items.map((i) => ({ row: i.order_item, qty: i.qty })),
+			}, extra));
 			redraw();
 		};
+		sync();
 		m.$.on("input", "[data-amt]", (e) => {
 			paid[e.target.dataset.amt] = e.target.value;
-			m.$.find(".rp-balance").replaceWith($(pay_html(b)).filter(".rp-balance"));
+			sync();
 		});
 		m.$.on("input", "[data-ref]", (e) => (refs[e.target.dataset.ref] = e.target.value));
 		m.$.on("click", "[data-fill]", (e) => {
 			const mode = e.currentTarget.dataset.fill;
-			const other = Object.entries(paid).filter(([k]) => k !== mode).reduce((s, [, v]) => s + (Number(v) || 0), 0);
-			paid[mode] = Math.max(0, Math.round((b.payable_amount - other) * 100) / 100);
+			if (!(mode in paid)) {
+				const other = Object.entries(paid).filter(([k]) => k !== mode).reduce((s, [, v]) => s + (Number(v) || 0), 0);
+				paid[mode] = Math.max(0, r2(b.payable_amount - other));
+			}
+			redraw(mode);
+		});
+		m.$.on("click", "[data-rm]", (e) => {
+			delete paid[e.currentTarget.dataset.rm];
+			delete refs[e.currentTarget.dataset.rm];
 			redraw();
 		});
 		m.$.on("click", "[data-cash]", (e) => {
-			Object.keys(paid).forEach((k) => delete paid[k]);
+			// cash tendered: other methods keep their amounts, cash covers the rest (and may give change)
 			paid[cash.mode] = Number(e.currentTarget.dataset.cash);
 			redraw();
 		});
 		m.$.on("click", "[data-split]", (e) => {
-			split_n = Number(e.currentTarget.dataset.split);
+			split_n = split_n === Number(e.currentTarget.dataset.split) ? 0 : Number(e.currentTarget.dataset.split);
 			redraw();
 		});
 		m.$.on("click", "[data-print]", () => {
@@ -1424,11 +1462,12 @@ class RPOS {
 			if (t != null) refresh({ tip_amount: t });
 		});
 		m.$.on("click", "[data-disc]", () => this.discount_modal(b, (vals) => refresh(vals)));
+		m.$.on("keydown", "[data-amt], [data-ref]", (e) => e.key === "Enter" && m.$.find(".rp-charge:not([disabled])").trigger("click"));
 		m.$.on("click", "[data-settle]", async () => {
 			const payments = modes
 				.filter((p) => Number(paid[p.mode]) > 0)
 				.map((p) => ({ mode_of_payment: p.mode, amount: Number(paid[p.mode]), reference: refs[p.mode] || "" }));
-			if (!payments.length) return this.toast(__("Enter the amount received"));
+			if (!payments.length) return this.toast(__("Choose how the guest is paying"));
 			const res = await this.call("settle_bill", { token: this.tok(), bill: b.name, payments, idempotency_key: key });
 			m.close(true);
 			// navigate first: a screen change redraws the app and would remove the receipt dialog

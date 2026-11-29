@@ -3,6 +3,7 @@
 (function () {
 const esc = window.rp_esc;
 const icon = window.rp_icon;
+const RP_PALETTE = ["#7d4f27", "#2f4a86", "#c8962e", "#a3241c", "#5c6b3a", "#6a3d7a", "#1f7a8c", "#0e5a4a"];
 window.RPOSBack = {
 	// ================================================================== helpers
 	date_in(cls, val) {
@@ -259,7 +260,13 @@ window.RPOSBack = {
 				<div class="rp-field"><label>${__("Login email")}</label><input class="f-email" type="email" autocomplete="off" value="${esc(s.user || "")}" ${s.user ? "disabled" : ""} placeholder="name@restaurant.com"></div></div>
 				<div class="rp-grid2"><div class="rp-field"><label>${s.user ? __("New password (leave blank to keep)") : __("Password (min 6 characters)")}</label><input class="f-pass" type="password" autocomplete="new-password"></div>
 				${admin && outlets.length > 1 ? `<div class="rp-field"><label>${__("Outlet")}</label><select class="f-outlet">${outlets.map((o) => `<option value="${esc(o.name)}" ${(s.outlet || this.boot.outlet.name) === o.name ? "selected" : ""}>${esc(o.outlet_name)}</option>`).join("")}</select></div>` : "<div></div>"}</div>
-				${s.name ? `<label class="rp-check"><input type="checkbox" class="f-en" ${s.enabled ? "checked" : ""}> ${__("Active (can log in)")}</label>` : ""}`,
+				${s.name ? `<label class="rp-check"><input type="checkbox" class="f-en" ${s.enabled ? "checked" : ""}> ${__("Active (can log in)")}</label>` : ""}
+				${admin ? `<div class="rp-label" style="margin-top:14px">${__("Payroll & Saudization (Admins only)")}</div>
+				<div class="rp-grid2"><div class="rp-field"><label>${__("Job title")}</label><input class="f-job" value="${esc(s.job_title || "")}" placeholder="${__("e.g. Head chef")}"></div>
+				<div class="rp-field"><label>${__("Monthly gross wage")}</label><input class="f-wage" type="number" min="0" step="any" value="${esc(s.monthly_wage || "")}"></div></div>
+				<div class="rp-grid2"><div class="rp-field"><label>${__("GOSI registered wage (empty = gross)")}</label><input class="f-gosi" type="number" min="0" step="any" value="${esc(s.gosi_wage || "")}"></div>
+				<div><label class="rp-check"><input type="checkbox" class="f-saudi" ${s.is_saudi ? "checked" : ""}> ${__("Saudi national")}</label>
+				<label class="rp-check"><input type="checkbox" class="f-qiwa" ${s.qiwa_documented ? "checked" : ""}> ${__("Contract documented in Qiwa")}</label></div></div>` : ""}`,
 			footer: `<button class="rp-btn primary big" data-ok>${__("Save user")}</button>`,
 		});
 		const mark = () => {
@@ -283,6 +290,10 @@ window.RPOSBack = {
 				role_type: type === "Staff" ? duty : type,
 				enabled: s.name ? (m.$.find(".f-en").is(":checked") ? 1 : 0) : 1,
 				outlet: m.$.find(".f-outlet").val() || null,
+				...(admin ? {
+					job_title: m.$.find(".f-job").val(), monthly_wage: m.$.find(".f-wage").val(), gosi_wage: m.$.find(".f-gosi").val(),
+					is_saudi: m.$.find(".f-saudi").is(":checked") ? 1 : 0, qiwa_documented: m.$.find(".f-qiwa").is(":checked") ? 1 : 0,
+				} : {}),
 			});
 			m.close(true);
 			this.toast(__("Saved. They can log in at {0}", [window.location.origin + "/login"]));
@@ -798,14 +809,25 @@ window.RPOSBack = {
 	},
 
 	// ================================================================== reports
+	// Server-driven (reports.get_report). Blocks, in the order drawn: finding, insights, kpis, scatter, heatmaps,
+	// columns, lines, charts, tables, actions ("What to do"), note. Chart styles follow the Sufra RMS report screen.
 	async go_reports() {
 		const $c = this.shell("reports", __("Reports"), this.outlet_sub(),
 			`<button class="rp-btn" data-rp="csv">${icon("download")} ${__("Export CSV")}</button><button class="rp-btn" data-rp="print">${icon("printer")} ${__("Print")}</button>`);
 		const list = await this.call("reports.report_list", {}, false);
-		this._rp = this._rp || { key: list[0] && list[0].key, period: "7", from: null, to: null };
-		$c.html(`<div class="rp-scroll rp-pad" style="flex:1"><div class="rp-split">
-			<div class="rp-card"><div class="rp-list">${list.map((r) => `<button class="rp-list-row ${this._rp.key === r.key ? "on" : ""}" data-rk="${esc(r.key)}">${icon("chart")}<span class="grow">${esc(r.title)}</span>${icon("chevron")}</button>`).join("")}</div></div>
-			<div><div class="rp-toolbar">${this.seg_html([["0", __("Today")], ["1", __("Yesterday")], ["7", __("7 days")], ["30", __("30 days")], ["month", __("This month")], ["custom", __("Custom")]], this._rp.period, "data-per")}
+		this._rp_list = list;
+		this._rp = this._rp || { key: null, period: "7", from: null, to: null };
+		if (!list.some((r) => r.key === this._rp.key)) this._rp.key = list[0] && list[0].key;
+		const groups = [];
+		list.forEach((r) => {
+			let g = groups.find((x) => x.key === r.group);
+			if (!g) groups.push((g = { key: r.group, title: r.group_title, items: [] }));
+			g.items.push(r);
+		});
+		const fresh = list.filter((r) => r.is_new).length;
+		$c.html(`<div class="rp-scroll rp-pad" style="flex:1"><p class="rp-lead">${__("{0} reports, {1} of them built for Saudi operations.", [list.length, fresh])}</p><div class="rp-split">
+			<div class="rp-card"><div class="rp-list">${groups.map((g) => `<div class="rp-list-group">${esc(g.title || "")}</div>${g.items.map((r) => `<button class="rp-list-row ${this._rp.key === r.key ? "on" : ""}" data-rk="${esc(r.key)}">${icon("chart")}<span class="grow">${esc(r.title)}${r.is_new ? ` <span class="rp-new">· ${__("new")}</span>` : ""}</span>${icon("chevron")}</button>`).join("")}`).join("")}</div></div>
+			<div><div class="rp-toolbar">${this.seg_html([["0", __("Today")], ["1", __("Yesterday")], ["7", __("7 days")], ["30", __("30 days")], ["90", __("90 days")], ["month", __("This month")], ["custom", __("Custom")]], this._rp.period, "data-per")}
 				<span class="rp-custom" style="display:${this._rp.period === "custom" ? "inline-flex" : "none"};gap:6px;align-items:center">${this.date_in("rp-from", this._rp.from || frappe.datetime.add_days(frappe.datetime.get_today(), -7))}<span>-</span>${this.date_in("rp-to", this._rp.to || frappe.datetime.get_today())}<button class="rp-btn sm" data-rp="go">${__("Show")}</button></span></div>
 				<div class="rp-rbody"></div></div></div></div>`);
 		$c.on("click", "[data-rk]", (e) => {
@@ -819,9 +841,38 @@ window.RPOSBack = {
 			$c.find(".rp-custom").css("display", this._rp.period === "custom" ? "inline-flex" : "none");
 			if (this._rp.period !== "custom") this.load_report();
 		});
-		$c.on("click", "[data-rp=go]", () => this.load_report());
+		$c.on("click", "[data-rp=go]", () => {
+			this._rp.from = this.$root.find(".rp-from").val();
+			this._rp.to = this.$root.find(".rp-to").val();
+			this.load_report();
+		});
+		// chart tooltips (columns, lines) and menu-engineering picks
+		$c.on("mousemove", "[data-tip]", (e) => {
+			const $w = $(e.currentTarget).closest(".rp-chartwrap");
+			const box = $w[0].getBoundingClientRect();
+			$w.find(".rp-tip").html(e.currentTarget.dataset.tip).css({ left: e.clientX - box.left + 12, top: e.clientY - box.top + 12 }).show();
+		});
+		$c.on("mouseleave", "[data-tip]", (e) => $(e.currentTarget).closest(".rp-chartwrap").find(".rp-tip").hide());
+		$c.on("click", "[data-pick]", (e) => {
+			const $w = $(e.currentTarget).closest(".rp-card");
+			$w.find("[data-pick] circle").attr("r", 6.5);
+			$(e.currentTarget).find("circle").attr("r", 9);
+			$w.find(".rp-pick").html(e.currentTarget.dataset.pick).show();
+		});
 		this.$root.find("[data-rp=csv]").on("click", () => this.export_report());
 		this.$root.find("[data-rp=print]").on("click", () => this.print_report());
+		// charts are drawn at the real width: redraw (without refetching) when the screen size changes
+		if (!this._rp_resize) {
+			let timer = null;
+			this._rp_resize = () => {
+				clearTimeout(timer);
+				timer = setTimeout(() => {
+					const $b = this.$root.find(".rp-rbody");
+					if ($b.length && $b.is(":visible") && this._report && this._report.report === this._rp.key) this.render_report(this._report);
+				}, 250);
+			};
+			window.addEventListener("resize", this._rp_resize);
+		}
 		if (this._rp.key) this.load_report();
 	},
 	report_range() {
@@ -835,42 +886,278 @@ window.RPOSBack = {
 		}
 		return [frappe.datetime.add_days(today, -Math.max(0, Number(p) - 1)), today];
 	},
+	report_mins(v) {
+		const m = Math.round(+v || 0);
+		return m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m` : __("{0} min", [m]);
+	},
+	// full value, as shown in tables and KPIs
+	report_fmt(v, t) {
+		if (v == null || v === "") return "";
+		if (t === "currency") return this.fmt(v);
+		if (t === "int") return this.num(v);
+		if (t === "float") return this.num(v, 2);
+		if (t === "pct" || t === "sbar") return this.num(v, 1) + "%";
+		if (t === "spct") return (v > 0 ? "+" : v < 0 ? "−" : "") + this.num(Math.abs(v), 1) + "%";
+		if (t === "mins") return this.report_mins(v);
+		if (t === "times") return this.num(v, 1) + "×";
+		if (t === "datetime" || t === "date") return esc(frappe.datetime.str_to_user(v));
+		return esc(v);
+	},
+	// round axis maximum: 1, 2, 2.5, 5 or 10 x a power of ten (same rule as the Sufra charts)
+	report_nice(v) {
+		if (v <= 0) return 1;
+		const p = 10 ** Math.floor(Math.log10(v));
+		const n = v / p;
+		return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p;
+	},
+	// charts are drawn at the real pixel width of the report column, so text keeps its size
+	report_width() {
+		return Math.max(420, Math.round(this.$root.find(".rp-rbody").width() || 760) - 34);
+	},
+	// compact value for chart axes and heatmap cells
+	report_short(v, t) {
+		if (v == null) return "";
+		if (v === 0) return t === "pct" ? "0%" : "0";
+		const a = Math.abs(v);
+		if (t === "pct") return Math.round(v) + "%";
+		if (a >= 1000) return (v / 1000).toFixed(a >= 10000 ? 0 : 1) + "k";
+		if (a >= 100 || t === "int") return String(Math.round(v));
+		return v.toFixed(a >= 10 ? 0 : t === "float" ? 2 : 1);
+	},
+	// axis label: 2026-11-29 -> 29 Nov, 2026-09 -> Sep 26
+	report_label(l) {
+		const s = String(l);
+		if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return moment(s).format("D MMM");
+		if (/^\d{4}-\d{2}$/.test(s)) return moment(`${s}-01`).format("MMM YY");
+		return s;
+	},
+	report_card(title, sub, body, cls = "") {
+		return `<div class="rp-card ${cls}" style="margin-bottom:16px"><div class="rp-card-h"><h3>${esc(title)}</h3>${sub ? `<span class="rp-muted">${esc(sub)}</span>` : ""}</div><div class="rp-card-b">${body}</div></div>`;
+	},
+	report_tip(title, lines) {
+		return esc(`<b>${esc(title)}</b>${lines.map((l) => `<div>${l}</div>`).join("")}`);
+	},
+	report_heatmap(h) {
+		const vals = h.rows.flatMap((r) => r.cells.filter((c) => c && c.v != null).map((c) => c.v));
+		if (!vals.length) return "";
+		const lo = h.min != null ? h.min : Math.min(...vals);
+		const hi = h.max != null ? h.max : Math.max(...vals);
+		const rgb = h.tone === "red" ? "163,36,28" : "14,90,74";
+		const cell = (c) => {
+			if (!c || c.v == null) return `<td class="nil"></td>`;
+			const k = hi > lo ? Math.max(0, Math.min(1, (c.v - lo) / (hi - lo))) : 0.5;
+			return `<td class="${c.o ? "o" : ""}" style="background:rgba(${rgb},${(0.08 + k * 0.85).toFixed(3)});color:${k > 0.55 ? "#fff" : "var(--rp-ink-2)"}" title="${this.report_fmt(c.v, h.type)}">${c.t != null ? esc(c.t) : this.report_short(c.v, h.type)}</td>`;
+		};
+		const legend = h.legend ? `<div class="rp-heat-legend"><i></i>${esc(h.legend)}</div>` : "";
+		return this.report_card(h.title, h.sub, `<div style="overflow:auto"><table class="rp-heat"><thead><tr><th></th>${h.cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead>
+			<tbody>${h.rows.map((r) => `<tr><th class="l">${esc(r.label)}</th>${r.cells.map(cell).join("")}</tr>`).join("")}</tbody></table></div>${legend}`);
+	},
+	report_columns(C) {
+		const rows = C.rows || [];
+		if (!rows.length) return "";
+		const W = this.report_width(), H = C.height || 280, pl = 52, pr = 10, pt = 10, pb = 28;
+		const totals = rows.map((r) => r.values.reduce((a, b) => a + Math.max(0, b || 0), 0));
+		const max = this.report_nice(Math.max(...totals, 1));
+		const bw = (W - pl - pr) / rows.length;
+		const cw = Math.min(bw * 0.68, 120);
+		const y = (v) => pt + (1 - v / max) * (H - pt - pb);
+		const colors = C.colors || ["#0e5a4a"];
+		const every = Math.ceil(rows.length / Math.max(2, Math.floor((W - pl - pr) / 56)));
+		let grid = "";
+		[0, 0.5, 1].forEach((f) => (grid += `<line x1="${pl}" x2="${W - pr}" y1="${y(f * max)}" y2="${y(f * max)}" class="g"/><text x="${pl - 6}" y="${y(f * max) + 4}" text-anchor="end">${this.report_short(f * max, C.type)}</text>`));
+		const bars = rows.map((r, i) => {
+			let acc = 0;
+			const segs = r.values.map((v, k) => {
+				const y0 = y(acc);
+				acc += Math.max(0, v || 0);
+				return `<rect x="${pl + i * bw + (bw - cw) / 2}" width="${cw}" y="${y(acc)}" height="${Math.max(0, y0 - y(acc))}" rx="${k === r.values.length - 1 ? 3 : 0}" fill="${colors[k % colors.length]}"/>`;
+			}).join("");
+			const tip = this.report_tip(this.report_label(r.label), r.values.map((v, k) => `${C.names && C.names.length > 1 ? esc(C.names[k]) + ": " : ""}${this.report_fmt(v, C.type)}`));
+			const lab = i % every === 0 ? `<text x="${pl + i * bw + bw / 2}" y="${H - 8}" text-anchor="middle">${esc(this.report_label(r.label))}</text>` : "";
+			return `<g data-tip="${tip}"><rect x="${pl + i * bw}" y="${pt}" width="${bw}" height="${H - pt - pb}" fill="transparent"/>${segs}${lab}</g>`;
+		}).join("");
+		const legend = C.names && C.names.length > 1 ? `<div class="rp-chart-legend sq">${C.names.map((n, k) => `<span><i style="background:${colors[k % colors.length]}"></i>${esc(n)}</span>`).join("")}</div>` : "";
+		return this.report_card(C.title, C.sub, `<div class="rp-chartwrap"><svg class="rp-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(C.title)}">${grid}${bars}</svg><div class="rp-tip"></div></div>${legend}`);
+	},
+	report_lines(L) {
+		const all = L.series.flatMap((s) => s.values.filter((v) => v != null));
+		const n = L.labels.length;
+		if (!all.length || n < 2) return "";
+		const W = this.report_width(), H = L.height || 260, pl = 52, pr = 14, pt = 12, pb = 28;
+		let lo = Math.min(...all), hi = Math.max(...all);
+		if (lo >= 0 && L.type !== "float") {
+			lo = 0;
+			const step = this.report_nice(hi / 4);
+			hi = Math.ceil(hi / step) * step || 1;
+		} else {
+			if (hi === lo) hi = lo + 1;
+			const pad = (hi - lo) * 0.08;
+			hi += pad;
+			lo -= pad;
+		}
+		const x = (i) => pl + (i * (W - pl - pr)) / (n - 1);
+		const y = (v) => pt + (1 - (v - lo) / (hi - lo)) * (H - pt - pb);
+		const color = (s, i) => s.color || (i === 0 ? "var(--rp-ink)" : RP_PALETTE[(i - 1) % RP_PALETTE.length]);
+		let grid = "";
+		for (let k = 0; k <= 4; k++) {
+			const v = lo + ((hi - lo) * k) / 4;
+			grid += `<line x1="${pl}" x2="${W - pr}" y1="${y(v)}" y2="${y(v)}" class="g"/><text x="${pl - 6}" y="${y(v) + 4}" text-anchor="end">${this.report_short(v, L.type)}</text>`;
+		}
+		const step = Math.ceil(n / Math.max(2, Math.floor((W - pl - pr) / 70)));
+		const anchor = (i) => (i === 0 ? "start" : i === n - 1 ? "end" : "middle");
+		const xl = L.labels.map((l, i) => ((i % step === 0 && n - 1 - i >= step / 2) || i === n - 1 ? `<text x="${x(i)}" y="${H - 8}" text-anchor="${anchor(i)}">${esc(this.report_label(l))}</text>` : "")).join("");
+		const paths = L.series.map((s, si) => {
+			let d = "", pen = false;
+			s.values.forEach((v, i) => {
+				if (v == null) return (pen = false);
+				d += `${pen ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)} `;
+				pen = true;
+			});
+			return `<path d="${d}" fill="none" stroke="${color(s, si)}" stroke-width="${s.width || (si === 0 ? 2.6 : 2.2)}" stroke-linejoin="round" stroke-linecap="round"/>`;
+		}).join("");
+		// hover bands: one per x position, tooltip lists every series
+		const bw = (W - pl - pr) / (n - 1);
+		const bands = L.labels.map((l, i) => `<g data-tip="${this.report_tip(this.report_label(l), L.series.filter((s) => s.values[i] != null).map((s) => `${esc(s.name)}: ${this.report_fmt(s.values[i], L.type)}`))}" class="band"><rect x="${x(i) - bw / 2}" y="${pt}" width="${bw}" height="${H - pt - pb}" fill="transparent"/><line x1="${x(i)}" x2="${x(i)}" y1="${pt}" y2="${H - pb}"/>${L.series.map((s, si) => (s.values[i] == null ? "" : `<circle cx="${x(i)}" cy="${y(s.values[i])}" r="4" fill="#fff" stroke="${color(s, si)}" stroke-width="2"/>`)).join("")}</g>`).join("");
+		const legend = L.series.map((s, si) => `<span><i style="background:${color(s, si)}"></i>${esc(s.name)}</span>`).join("");
+		return this.report_card(L.title, L.sub, `<div class="rp-chartwrap"><svg class="rp-svg rp-lines" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(L.title)}">${grid}${xl}${paths}${bands}</svg><div class="rp-tip"></div></div><div class="rp-chart-legend">${legend}</div>`);
+	},
+	report_scatter(S) {
+		if (!S.points.length) return "";
+		const W = this.report_width(), H = 380, pl = 56, pr = 16, pt = 16, pb = 36;
+		const xs = S.points.map((p) => p.x), ys = S.points.map((p) => p.y);
+		const xMax = Math.max(...xs, S.x_split) * 1.1 || 1;
+		const yMin = Math.min(0, ...ys);
+		const yMax = Math.max(...ys, S.y_split) * 1.12 || 1;
+		const X = (v) => pl + (v / xMax) * (W - pl - pr);
+		const Y = (v) => pt + (1 - (v - yMin) / (yMax - yMin)) * (H - pt - pb);
+		const box = { l: pl, r: W - pr, t: pt, b: H - pb };
+		const tone = { ok: "#0e5a4a", warn: "#d9961a", info: "#2f4a86", bad: "#a3241c" };
+		const q = S.quads || [];
+		const shade = `<rect x="${X(S.x_split)}" y="${pt}" width="${box.r - X(S.x_split)}" height="${Y(S.y_split) - pt}" fill="#ebf4f1"/>
+			<rect x="${pl}" y="${Y(S.y_split)}" width="${X(S.x_split) - pl}" height="${box.b - Y(S.y_split)}" fill="#f9e8e6" opacity="0.7"/>`;
+		const splits = `<line x1="${X(S.x_split)}" x2="${X(S.x_split)}" y1="${pt}" y2="${box.b}" class="s"/><line x1="${pl}" x2="${box.r}" y1="${Y(S.y_split)}" y2="${Y(S.y_split)}" class="s"/>`;
+		const quads = `<text x="${pl + 8}" y="${pt + 18}" class="q">${esc(q[0] || "")}</text><text x="${box.r - 8}" y="${pt + 18}" class="q" text-anchor="end">${esc(q[1] || "")}</text>
+			<text x="${pl + 8}" y="${box.b - 10}" class="q">${esc(q[2] || "")}</text><text x="${box.r - 8}" y="${box.b - 10}" class="q" text-anchor="end">${esc(q[3] || "")}</text>`;
+		const axes = `<text x="${(pl + box.r) / 2}" y="${H - 6}" text-anchor="middle">${esc(S.x_label)}</text>
+			<text x="14" y="${(pt + box.b) / 2}" text-anchor="middle" transform="rotate(-90 14 ${(pt + box.b) / 2})">${esc(S.y_label)}</text>`;
+		const pts = S.points.map((p) => `<g class="pt" data-pick="${esc(`<b>${esc(p.label)}</b> · ${this.num(p.x, 1)}% · ${this.report_fmt(p.y, S.y_type)} — ${esc(p.tip || "")}`)}"><title>${esc(p.label)}</title><circle cx="${X(p.x)}" cy="${Y(p.y)}" r="6.5" fill="${tone[p.tone] || "#0e5a4a"}" stroke="#fff" stroke-width="2"/></g>`).join("");
+		const labels = this.report_place_labels(S.points, X, Y, box).map((lb) => `<text x="${lb.x}" y="${lb.y}" text-anchor="${lb.anchor}" class="p">${esc(lb.text)}</text>`).join("");
+		return this.report_card(S.title, S.sub, `<svg class="rp-svg rp-scatter" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(S.title)}">${shade}${splits}${quads}${axes}${pts}${labels}</svg>
+			<div class="rp-pick">${esc(S.hint || "")}</div>`);
+	},
+	// greedy label placement (right, left, above, below), skipping labels that would collide
+	report_place_labels(points, X, Y, box) {
+		const placed = [
+			{ x1: box.l, x2: box.l + 90, y1: box.t, y2: box.t + 26 }, { x1: box.r - 90, x2: box.r, y1: box.t, y2: box.t + 26 },
+			{ x1: box.l, x2: box.l + 90, y1: box.b - 24, y2: box.b }, { x1: box.r - 110, x2: box.r, y1: box.b - 24, y2: box.b },
+		];
+		const hits = (r) => placed.some((q) => r.x1 < q.x2 && r.x2 > q.x1 && r.y1 < q.y2 && r.y2 > q.y1)
+			|| points.some((p) => { const px = X(p.x), py = Y(p.y); return px > r.x1 - 4 && px < r.x2 + 4 && py > r.y1 - 4 && py < r.y2 + 4; });
+		const out = [];
+		[...points].sort((a, b) => b.y - a.y).forEach((p) => {
+			const px = X(p.x), py = Y(p.y), w = p.label.length * 6.1;
+			const c = [
+				{ x: px + 10, y: py + 4, anchor: "start", r: { x1: px + 10, x2: px + 10 + w, y1: py - 8, y2: py + 6 } },
+				{ x: px - 10, y: py + 4, anchor: "end", r: { x1: px - 10 - w, x2: px - 10, y1: py - 8, y2: py + 6 } },
+				{ x: px, y: py - 12, anchor: "middle", r: { x1: px - w / 2, x2: px + w / 2, y1: py - 24, y2: py - 9 } },
+				{ x: px, y: py + 20, anchor: "middle", r: { x1: px - w / 2, x2: px + w / 2, y1: py + 8, y2: py + 23 } },
+			].filter((k) => k.r.x1 >= box.l && k.r.x2 <= box.r && k.r.y1 >= box.t - 4 && k.r.y2 <= box.b + 4).find((k) => !hits(k.r));
+			if (c) {
+				placed.push(c.r);
+				out.push({ text: p.label, x: c.x, y: c.y, anchor: c.anchor });
+			}
+		});
+		return out;
+	},
+	report_cell(t, v, i) {
+		const type = t.types[i];
+		if (type === "badge") return v ? `<span class="rp-badge ${esc((t.badges || {})[v] || t.badge_default || "")}">${esc(v)}</span>` : "";
+		if (v == null || v === "") return "";
+		if (type === "sbar") return `<span class="rp-cellbar"><span class="rp-bar"><i class="${v < 0 ? "bad" : ""}" style="width:${Math.min(100, Math.abs(v) * 2)}%"></i></span><b class="${v < 0 ? "down" : "up"}">${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.round(Math.abs(v))}%</b></span>`;
+		if (type === "score") return `<span class="rp-cellbar"><span class="rp-bar" style="width:80px"><i class="${v > 70 ? "bad" : v > 45 ? "warn" : ""}" style="width:${Math.min(100, v)}%"></i></span><b>${this.num(v)}</b>${v > 70 ? icon("alert", "rp-risk") : ""}</span>`;
+		const txt = this.report_fmt(v, type);
+		const ic = (t.icons || {})[i];
+		if (ic) return `<span class="rp-cellic">${icon(ic)}${txt}</span>`;
+		const thr = (t.bad_above || {})[i];
+		if (thr != null && v > thr) return `<b class="down">${txt}</b>`;
+		if (type === "spct") return `<span class="${v < 0 ? "down" : "up"}">${txt}</span>`;
+		return txt;
+	},
 	async load_report() {
 		const [from_date, to_date] = this.report_range();
 		const $b = this.$root.find(".rp-rbody");
 		$b.html(`<div class="rp-empty">${__("Loading...")}</div>`);
 		const r = await this.call("reports.get_report", { report: this._rp.key, from_date, to_date }, false);
 		this._report = r;
-		const fmt = (v, t) => (t === "currency" ? this.fmt(v) : t === "int" ? this.num(v) : t === "float" ? this.num(v, 2) : t === "pct" ? this.num(v, 1) + "%" : t === "datetime" ? (v ? esc(frappe.datetime.str_to_user(v)) : "") : esc(v == null ? "" : v));
-		const kpis = (r.kpis || []).map((k) => `<div class="rp-kpi"><small>${esc(k.label)}</small><b title="${esc(fmt(k.value, k.type))}">${fmt(k.value, k.type)}</b>
-			${k.delta != null ? `<span class="d ${k.delta >= 0 ? "up" : "down"}">${k.delta >= 0 ? "+" : ""}${this.num(k.delta, 1)}% ${__("vs previous period")}</span>` : ""}</div>`).join("");
+		this.render_report(r);
+	},
+	render_report(r) {
+		const $b = this.$root.find(".rp-rbody");
+		const fmt = (v, t) => this.report_fmt(v, t);
+		const meta = (this._rp_list || []).find((x) => x.key === r.report) || {};
+		const head = `<div class="rp-card rp-rhead"><div class="grow"><h2>${esc(r.title)}${meta.is_new ? ` <span class="rp-new">· ${__("new")}</span>` : ""}</h2>${meta.desc ? `<p>${esc(meta.desc)}</p>` : ""}</div>
+			<div class="rp-rmeta"><span>${esc(frappe.datetime.str_to_user(r.from_date))} - ${esc(frappe.datetime.str_to_user(r.to_date))}</span>${meta.hint ? `<span class="rp-badge info">${esc(meta.hint)}</span>` : ""}</div></div>`;
+		const finding = r.finding ? `<p class="rp-finding">${esc(r.finding)}</p>` : "";
+		const kpis = (r.kpis || []).map((k) => `<div class="rp-kpi ${k.type === "text" ? "txt" : ""}"><small>${esc(k.label)}</small><b title="${fmt(k.value, k.type)}">${k.value == null ? "-" : fmt(k.value, k.type)}</b>
+			${k.delta != null ? `<span class="d ${k.delta >= 0 ? "up" : "down"}">${k.delta >= 0 ? "+" : ""}${this.num(k.delta, 1)}% ${__("vs previous period")}</span>` : ""}
+			${k.sub ? `<span class="d ${esc(k.tone || "")}">${esc(k.sub)}</span>` : ""}</div>`).join("");
+		const insights = (r.insights || []).length ? `<div class="rp-insights">${r.insights.map((x) => `<div class="rp-insight">${icon("bell")}<span>${esc(x)}</span></div>`).join("")}</div>` : "";
 		const chart = (c) => {
-			if (!c.rows.length) return "";
-			const max = Math.max(...c.rows.map((x) => x.value), 1);
-			const vertical = c.rows.length > 8 || /day|hour/i.test(c.title);
-			const val = (v) => (c.count ? this.num(v) : this.fmt(v));
-			return `<div class="rp-card" style="margin-bottom:16px"><div class="rp-card-h"><h3>${esc(c.title)}</h3></div><div class="rp-card-b">
-				${vertical
-					? `<div class="rp-vbars">${c.rows.map((x) => `<div class="rp-vbar"><em>${esc(x.label)}: ${val(x.value)}</em><i style="height:${(x.value / max) * 100}%"></i><span>${esc(String(x.label).slice(-5))}</span></div>`).join("")}</div>`
-					: `<div class="rp-hbars">${c.rows.map((x) => `<div class="rp-hbar"><span class="l">${esc(x.label)}</span><span class="t"><i style="width:${(x.value / max) * 100}%"></i></span><b class="rp-num">${val(x.value)}</b></div>`).join("")}</div>`}
-			</div></div>`;
+			const rows = (c.rows || []).filter((x) => x.value != null);
+			if (!rows.length) return "";
+			const max = Math.max(...rows.map((x) => Math.abs(x.value)), 1);
+			const vertical = !c.horizontal && (rows.length > 8 || /day|hour/i.test(c.title));
+			const val = (v) => (c.type ? fmt(v, c.type) : c.count ? this.num(v) : this.fmt(v));
+			const pct = (v) => Math.max(0, (Math.abs(v) / max) * 100);
+			return this.report_card(c.title, c.sub, vertical
+				? `<div class="rp-vbars">${rows.map((x) => `<div class="rp-vbar"><em>${esc(x.label)}: ${val(x.value)}</em><i style="height:${pct(x.value)}%"></i><span>${esc(this.report_label(x.label))}</span></div>`).join("")}</div>`
+				: `<div class="rp-hbars">${rows.map((x) => `<div class="rp-hbar"><span class="l" title="${esc(x.label)}">${esc(x.label)}</span><span class="t"><i class="${esc(x.tone || c.tone || "")}" style="width:${pct(x.value)}%"></i></span><b class="rp-num">${val(x.value)}</b></div>`).join("")}</div>`);
 		};
-		const table = (t) => `<div class="rp-card" style="margin-bottom:16px"><div class="rp-card-h"><h3>${esc(t.title)}</h3><span class="rp-muted">${t.rows.length} ${__("rows")}</span></div>
-			${t.rows.length ? `<div style="overflow:auto;max-height:520px"><table class="rp-tbl"><thead><tr>${t.columns.map((c, i) => `<th class="${["text", "datetime"].includes(t.types[i]) ? "" : "r"}">${esc(c)}</th>`).join("")}</tr></thead><tbody>
-				${t.rows.map((row) => `<tr>${row.map((v, i) => `<td class="${["text", "datetime"].includes(t.types[i]) ? "" : "r"}">${fmt(v, t.types[i])}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : `<div class="rp-empty">${__("No data for this period")}</div>`}</div>`;
-		$b.html(`<p class="rp-muted" style="margin:0 0 12px">${esc(r.title)} · ${esc(frappe.datetime.str_to_user(r.from_date))} - ${esc(frappe.datetime.str_to_user(r.to_date))}</p>
-			${kpis ? `<div class="rp-kpis">${kpis}</div>` : ""}${(r.charts || []).map(chart).join("")}${(r.tables || []).map(table).join("")}
-			${r.note ? `<p class="rp-muted">${esc(r.note)}</p>` : ""}`);
+		const left = (type) => ["text", "datetime", "date", "badge", "sbar", "score"].includes(type);
+		const table = (t) => this.report_card(t.title, t.sub || `${t.rows.length} ${__("rows")}`, t.rows.length
+			? `<div style="overflow:auto;max-height:520px;margin:-16px"><table class="rp-tbl"><thead><tr>${t.columns.map((c, i) => `<th class="${left(t.types[i]) ? "" : "r"}">${esc(c)}</th>`).join("")}</tr></thead><tbody>
+				${t.rows.map((row) => `<tr>${row.map((v, i) => `<td class="${left(t.types[i]) ? "" : "r"}">${this.report_cell(t, v, i)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`
+			: `<div class="rp-empty" style="padding:24px">${__("No data for this period")}</div>`);
+		const charts = (r.charts || []).map(chart);
+		const tables = (r.tables || []).map(table);
+		const pair = r.layout === "grid-2" && charts.length && tables.length ? `<div class="rp-grid-2">${charts.shift()}${tables.shift()}</div>` : "";
+		const actions = (r.actions || []).length ? this.report_card(__("What to do"), "", `<div class="rp-actions">${r.actions.map((x) => `<div class="rp-action"><span class="ico">${icon(r.actions_icon || "clock")}</span><span>${esc(x)}</span></div>`).join("")}</div>`) : "";
+		const src = `<div class="rp-source">${(meta.src || []).map((s) => `<code>${esc(s)}</code>`).join("")}<span>· <code>restaurant_pos.reports.get_report</code> report=<code>${esc(r.report)}</code></span></div>`;
+		$b.html(`${head}${finding}${insights}${kpis ? `<div class="rp-kpis">${kpis}</div>` : ""}
+			${(r.scatter || []).map((s) => this.report_scatter(s)).join("")}${(r.heatmaps || []).map((h) => this.report_heatmap(h)).join("")}
+			${(r.columns || []).map((c) => this.report_columns(c)).join("")}${(r.lines || []).map((l) => this.report_lines(l)).join("")}
+			${pair}${charts.join("")}${tables.join("")}${actions}
+			${r.note ? `<p class="rp-muted rp-note">${esc(r.note)}</p>` : ""}${src}`);
 	},
 	export_report() {
 		const r = this._report;
 		if (!r) return;
+		const num = (v) => (v == null ? "" : typeof v === "number" ? +v.toFixed(4) : v);
 		const rows = [[r.title, r.outlet, r.from_date, r.to_date], []];
-		(r.kpis || []).forEach((k) => rows.push([k.label, k.value]));
+		if (r.finding) rows.push([r.finding], []);
+		(r.kpis || []).forEach((k) => rows.push([k.label, num(k.value), k.sub || ""]));
+		if ((r.insights || []).length) rows.push([], ...r.insights.map((x) => [x]));
+		(r.heatmaps || []).forEach((h) => {
+			rows.push([], [h.title], ["", ...h.cols]);
+			h.rows.forEach((x) => rows.push([x.label, ...x.cells.map((c) => (c && c.v != null ? num(c.v) : ""))]));
+		});
+		(r.columns || []).forEach((c) => {
+			rows.push([], [c.title], ["", ...(c.names || [])]);
+			c.rows.forEach((x) => rows.push([x.label, ...x.values.map(num)]));
+		});
+		(r.lines || []).forEach((l) => {
+			rows.push([], [l.title], ["", ...l.series.map((s) => s.name)]);
+			l.labels.forEach((lab, i) => rows.push([lab, ...l.series.map((s) => num(s.values[i]))]));
+		});
+		(r.charts || []).forEach((c) => {
+			rows.push([], [c.title]);
+			(c.rows || []).forEach((x) => rows.push([x.label, num(x.value)]));
+		});
 		(r.tables || []).forEach((t) => {
 			rows.push([], [t.title], t.columns);
-			t.rows.forEach((x) => rows.push(x));
+			t.rows.forEach((x) => rows.push(x.map(num)));
 		});
+		if ((r.actions || []).length) rows.push([], [__("What to do")], ...r.actions.map((x) => [x]));
 		this.csv_download(`${r.report}_${r.from_date}_${r.to_date}.csv`, rows);
 	},
 	print_report() {
@@ -901,6 +1188,8 @@ window.RPOSBack = {
 				${inp("s-addr", o.address, __("Address"))}
 				<div class="rp-grid2">${inp("s-phone", o.phone, __("Phone"))}${inp("s-vat", o.vat_number, __("VAT number (15 digits)"))}</div>
 				${inp("s-cr", o.cr_number, __("Commercial registration (CR)"))}
+				<div class="rp-grid2">${inp("s-lat", o.latitude || "", __("Latitude"), "number", 'step="any" min="-90" max="90" placeholder="24.7136"')}${inp("s-lng", o.longitude || "", __("Longitude"), "number", 'step="any" min="-180" max="180" placeholder="46.6753"')}</div>
+				<p class="rp-muted" style="margin-top:-6px;font-size:12px">${__("Used for prayer times in the reports. Leave empty for Riyadh.")}</p>
 				<div class="rp-field"><label>${__("Bill footer")}</label><textarea class="rp-input s-foot" rows="2">${esc(o.bill_footer || "")}</textarea></div>
 			</div></div>
 			<div class="rp-card"><div class="rp-card-h"><h3>${icon("receipt")} ${__("Billing and printing")}</h3></div><div class="rp-card-b">
@@ -919,6 +1208,17 @@ window.RPOSBack = {
 				${inp("s-pvat", o.purchase_tax_rate, __("Default purchase VAT %"), "number", 'min="0" step="any"')}
 				${chk("s-pr", o.post_purchase_receipt, __("Update ERPNext stock when goods are received"))}
 			</div></div>
+			<div class="rp-card"><div class="rp-card-h"><h3>${icon("bag")} ${__("Delivery platforms")}</h3></div><div class="rp-card-b">
+				<p class="rp-muted" style="margin-top:0">${__("Contract terms per platform, for the Delivery profit report. The platform is the customer on delivery bills.")}</p>
+				<datalist id="rp-plat-list">${(s.platform_candidates || []).map((x) => `<option value="${esc(x)}">`).join("")}</datalist>
+				<table class="rp-tbl s-plats"><thead><tr><th>${__("Platform (customer)")}</th><th class="r">${__("Commission %")}</th><th class="r">${__("Promo %")}</th><th class="r">${__("Fees / order")}</th><th></th></tr></thead><tbody></tbody></table>
+				<button class="rp-btn sm" data-st="addplat" style="margin-top:10px">${icon("plus")} ${__("Add platform")}</button>
+			</div></div>
+			<div class="rp-card"><div class="rp-card-h"><h3>${icon("users")} ${__("Workforce cost")}</h3></div><div class="rp-card-b">
+				<p class="rp-muted" style="margin-top:0">${__("Used by the Workforce cost & Saudization, Prime cost and Outlet league reports. Confirm the current official rates.")}</p>
+				<div class="rp-grid2">${inp("s-gsa", st.gosi_saudi_percent, __("GOSI employer % (Saudi)"), "number", 'min="0" max="100" step="any"')}${inp("s-gex", st.gosi_expat_percent, __("GOSI employer % (expat)"), "number", 'min="0" max="100" step="any"')}</div>
+				${inp("s-levy", st.expat_levy, __("Expat levy per worker per month"), "number", 'min="0" step="any"')}
+			</div></div>
 			<div class="rp-card"><div class="rp-card-h"><h3>${icon("star")} ${__("Saudi restaurant setup")}</h3></div><div class="rp-card-b">
 				<p class="rp-muted">${__("Creates the SAR company with 15% VAT, Mada / card payments, the Sufra menu with photos, three floors with tables, suppliers and raw materials. Safe to run again: it only adds what is missing.")}</p>
 				<p>${s.demo_setup_done ? `<span class="rp-badge ok">${__("Done")}</span>` : `<span class="rp-badge warn">${__("Not run yet")}</span>`}</p>
@@ -927,6 +1227,14 @@ window.RPOSBack = {
 		</div><div style="position:sticky;bottom:0;padding:14px 0;text-align:right"><button class="rp-btn primary big" data-st="save">${icon("check")} ${__("Save settings")}</button></div></div>`);
 		const v = (cls) => $c.find(cls).val();
 		const c = (cls) => ($c.find(cls).is(":checked") ? 1 : 0);
+		const plat_row = (p = {}) => `<tr><td><input class="p-c" list="rp-plat-list" value="${esc(p.customer || "")}" style="width:100%;text-align:left" placeholder="${__("Customer")}"></td>
+			<td class="r"><input class="p-com" type="number" min="0" max="100" step="any" value="${esc(p.commission_percent || 0)}"></td>
+			<td class="r"><input class="p-pro" type="number" min="0" max="100" step="any" value="${esc(p.promo_percent || 0)}"></td>
+			<td class="r"><input class="p-fee" type="number" min="0" step="any" value="${esc(p.cost_per_order || 0)}"></td>
+			<td class="r"><button class="rp-btn sm" data-st="delplat" title="${__("Remove")}">${icon("trash")}</button></td></tr>`;
+		$c.find(".s-plats tbody").html((o.delivery_platforms || []).map(plat_row).join(""));
+		$c.on("click", "[data-st=addplat]", () => $c.find(".s-plats tbody").append(plat_row()));
+		$c.on("click", "[data-st=delplat]", (e) => $(e.currentTarget).closest("tr").remove());
 		$c.on("change", ".s-outlet", async (e) => {
 			await this.call("switch_outlet", { outlet: e.target.value });
 			this.floor = null;
@@ -940,8 +1248,14 @@ window.RPOSBack = {
 					outlet_name_ar: v(".s-ar"), address: v(".s-addr"), phone: v(".s-phone"), vat_number: v(".s-vat"), cr_number: v(".s-cr"), bill_footer: v(".s-foot"),
 					print_width: v(".s-pw"), auto_print_kot: c(".s-apk"),
 					table_cleaning_after_payment: c(".s-clean"), disable_rounding: c(".s-round"), purchase_tax_rate: v(".s-pvat"), post_purchase_receipt: c(".s-pr"),
+					latitude: v(".s-lat"), longitude: v(".s-lng"),
+					delivery_platforms: $c.find(".s-plats tbody tr").toArray().map((tr) => ({
+						customer: $(tr).find(".p-c").val(), commission_percent: $(tr).find(".p-com").val(),
+						promo_percent: $(tr).find(".p-pro").val(), cost_per_order: $(tr).find(".p-fee").val(),
+					})).filter((p) => (p.customer || "").trim()),
 				},
-				settings: { require_shift: c(".s-shift"), void_needs_manager_pin: c(".s-void"), reprint_needs_manager_pin: c(".s-reprint"), max_discount_without_pin: v(".s-maxd"), kot_delay_minutes: v(".s-late") },
+				settings: { require_shift: c(".s-shift"), void_needs_manager_pin: c(".s-void"), reprint_needs_manager_pin: c(".s-reprint"), max_discount_without_pin: v(".s-maxd"), kot_delay_minutes: v(".s-late"),
+					gosi_saudi_percent: v(".s-gsa"), gosi_expat_percent: v(".s-gex"), expat_levy: v(".s-levy") },
 			});
 			await this.load_boot(true);
 			this.toast(__("Settings saved"));

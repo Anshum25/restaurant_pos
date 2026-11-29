@@ -2,24 +2,78 @@
 
 Every report is one or a few aggregate SQL queries on indexed columns (outlet, status, posting_date),
 so they stay fast with years of bills. All amounts are in the company currency.
+
+The analytics reports designed in Sufra RMS (menu engineering, prayer-time rhythm, RevPASH, ...) live in
+restaurant_pos/insights.py and are registered here next to the original POS reports.
 """
 
 import frappe
 from frappe import _
 from frappe.utils import add_days, cint, flt, getdate, nowdate
 
+from restaurant_pos import insights
 from restaurant_pos.api import ADMIN, MANAGER, _outlet, _staff
 
+GROUPS = {
+	"sales": "Sales & service",
+	"profit": "Profit",
+	"saudi": "Saudi operations",
+	"control": "Control",
+	"growth": "Growth",
+}
 REPORTS = {
-	# key: (title, allowed roles)
-	"sales": ("Sales summary", MANAGER),
-	"items": ("Item sales", MANAGER),
-	"floors": ("Floors & tables", MANAGER),
-	"staff": ("Staff performance", MANAGER),
-	"control": ("Voids & discounts", MANAGER),
-	"purchases": ("Purchases & requests", ADMIN),
-	"vat": ("VAT summary", ADMIN),
-	"shifts": ("Shifts", MANAGER),
+	# key: (title, allowed roles, group, period hint)
+	"sales": ("Sales summary", MANAGER, "sales", None),
+	"items": ("Item sales", MANAGER, "sales", None),
+	"floors": ("Floors & tables", MANAGER, "sales", None),
+	"revpash": ("Revenue per seat-hour", MANAGER, "sales", None),
+	"tickets": ("Kitchen ticket times", MANAGER, "sales", None),
+	"labor": ("Sales per labor hour", MANAGER, "sales", "Best with 30 days or more"),
+	"staff": ("Staff performance", MANAGER, "sales", None),
+	"shifts": ("Shifts", MANAGER, "sales", None),
+	"menu_eng": ("Menu engineering", ADMIN, "profit", "Best with 30 days or more"),
+	"variance": ("Recipe vs actual usage", ADMIN, "profit", None),
+	"delivery": ("Delivery & takeaway profit", ADMIN, "profit", None),
+	"prime": ("Prime cost trend", ADMIN, "profit", None),
+	"prayer": ("Prayer-time rhythm", MANAGER, "saudi", "Best with 30 days or more"),
+	"calendar": ("Saudi demand calendar", MANAGER, "saudi", "Looks 120 days ahead"),
+	"vat": ("VAT & ZATCA", ADMIN, "saudi", None),
+	"nitaqat": ("Workforce cost & Saudization", ADMIN, "saudi", None),
+	"control": ("Voids & discounts", MANAGER, "control", None),
+	"loss": ("Loss prevention", MANAGER, "control", None),
+	"waste": ("Waste & write-offs", MANAGER, "control", None),
+	"purchases": ("Purchases & requests", ADMIN, "control", None),
+	"prices": ("Supplier price index", ADMIN, "control", "Best with 90 days or more"),
+	"daily": ("Daily sales rhythm", MANAGER, "growth", "Best with 30 days or more"),
+	"cohorts": ("Guest retention", MANAGER, "growth", "Best with 90 days or more"),
+	"branches": ("Outlet league table", ADMIN, "growth", None),
+}
+# Description, data sources and "new" flag shown on the report screen (texts from the Sufra RMS design)
+META = {
+	"sales": ("Net sales, bills, guests, discounts and tax, by day, hour, order type and payment method.", ["RPOS Bill", "RPOS Bill Payment"], 0),
+	"items": ("What sold, by dish and category.", ["RPOS Bill Item"], 0),
+	"floors": ("Dine-in sales by floor and table, with sitting time.", ["RPOS Bill", "RPOS Order", "RPOS Table"], 0),
+	"revpash": ("Which floor and hour earns the most per seat: family floor vs rooftop vs main hall.", ["RPOS Bill", "RPOS Order (guests)", "RPOS Table"], 1),
+	"tickets": ("Average minutes from order to pass, by station and hour.", ["RPOS KOT"], 0),
+	"labor": ("Where the roster is heavy or thin against demand.", ["Employee Checkin", "RPOS Bill"], 0),
+	"staff": ("Sales per waiter and cashier, with their voids and discounts.", ["RPOS Bill", "RPOS Audit Log"], 0),
+	"shifts": ("Every shift with its sales and cash difference.", ["RPOS Shift"], 0),
+	"menu_eng": ("Popularity vs contribution margin for every dish, with what to do about each.", ["RPOS Bill Item", "BOM", "Item"], 0),
+	"variance": ("Where stock disappears beyond what recipes explain.", ["Stock Ledger Entry", "Stock Reconciliation", "BOM"], 0),
+	"delivery": ("Where every delivery riyal goes, platform by platform.", ["RPOS Bill (Delivery)", "RPOS Delivery Platform", "BOM"], 0),
+	"prime": ("Food plus labor as a share of sales, day by day.", ["RPOS Bill Item", "BOM", "Salary Slip", "RPOS Staff"], 0),
+	"prayer": ("How orders dip and surge around each adhan, so breaks and prep land at the right time.", ["RPOS Order (creation)", "Umm al-Qura prayer times"], 1),
+	"calendar": ("The next 120 days scored for demand: Ramadan, Eid, paydays, holidays.", ["Hijri calendar", "Sales history model"], 1),
+	"vat": ("Output and input VAT for the period and the state of every e-invoice.", ["RPOS Bill Tax", "RPOS Purchase", "Sales Invoice Additional Fields"], 0),
+	"nitaqat": ("Payroll, GOSI and expat levy, with the Saudization ratio Qiwa will count.", ["RPOS Staff", "Salary Slip", "RPOS Settings (GOSI rates)"], 1),
+	"control": ("Voids, discounts, cancels and reprints, event by event.", ["RPOS Audit Log"], 0),
+	"loss": ("Voids, discounts, reprints and cancels by staff member, with a risk score.", ["RPOS Audit Log", "RPOS Bill"], 1),
+	"waste": ("Logged waste by reason and the dishes that drive it.", ["RPOS Order Item (voided)", "Stock Entry (Wastage)"], 0),
+	"purchases": ("Purchase orders, receiving and material requests.", ["RPOS Purchase", "RPOS Material Request"], 0),
+	"prices": ("Purchase price inflation by category over the period.", ["RPOS Purchase Item", "RPOS Raw Material"], 0),
+	"daily": ("Net sales by day with the weekly rhythm.", ["RPOS Bill"], 0),
+	"cohorts": ("How many named guests come back, by the month they first came.", ["RPOS Bill", "Customer"], 0),
+	"branches": ("Every outlet on sales, growth, prime cost, waste and ticket time.", ["RPOS Bill", "RPOS KOT", "RPOS Staff", "BOM"], 0),
 }
 MAX_DAYS = 400
 
@@ -44,7 +98,15 @@ BILLS = "from `tabRPOS Bill` b where b.outlet=%(outlet)s and b.status='Paid' and
 @frappe.whitelist()
 def report_list():
 	me = _staff(None, MANAGER)
-	return [{"key": k, "title": _(v[0])} for k, v in REPORTS.items() if me.role_type in v[1]]
+	return [
+		{"key": k, "title": _(v[0]), "group": v[2], "group_title": _(GROUPS[v[2]]), "hint": _(v[3]) if v[3] else None,
+		 "desc": _(META[k][0]), "src": META[k][1], "is_new": META[k][2]}
+		for k, v in REPORTS.items() if me.role_type in v[1]
+	]
+
+
+def _report_fn(report):
+	return globals().get(f"_r_{report}") or getattr(insights, f"_r_{report}")
 
 
 @frappe.whitelist()
@@ -54,10 +116,10 @@ def get_report(report, from_date=None, to_date=None):
 	_staff(None, REPORTS[report][1])
 	o = _outlet()
 	f, t = _period(from_date, to_date)
-	data = globals()[f"_r_{report}"](o, f, t)
-	data.update({"report": report, "title": _(REPORTS[report][0]), "from_date": f, "to_date": t,
-				 "currency": frappe.get_cached_value("Company", o.company, "default_currency"), "outlet": o.outlet_name})
-	return data
+	out = {"report": report, "title": _(REPORTS[report][0]), "from_date": f, "to_date": t,
+		   "currency": frappe.get_cached_value("Company", o.company, "default_currency"), "outlet": o.outlet_name}
+	out.update(_report_fn(report)(o, f, t))  # a report may set its own from/to (the calendar looks ahead)
+	return out
 
 
 def _sql(q, p):
@@ -271,19 +333,25 @@ def _r_vat(o, f, t):
 	inp = _sql("""select coalesce(sum(net_total),0) net, coalesce(sum(tax_amount),0) tax from `tabRPOS Purchase`
 		where outlet=%(outlet)s and status='Received' and date(received_on) between %(from)s and %(to)s""", p)[0]
 	vat_out = sum(flt(r.amount) for r in out if "vat" in (r.label or "").lower()) or flt(sales.tax)
+	zatca = insights.zatca_section(o, p)
 	return {
 		"kpis": [
 			{"label": _("Sales incl. tax"), "value": sales.gross, "type": "currency"},
 			{"label": _("Output VAT"), "value": vat_out, "type": "currency"},
 			{"label": _("Input VAT (purchases received)"), "value": inp.tax, "type": "currency"},
 			{"label": _("VAT payable"), "value": vat_out - flt(inp.tax), "type": "currency"},
+			*(zatca["kpis"] if zatca else []),
 		],
 		"charts": [],
 		"tables": [
 			{"title": _("Taxes and charges on bills"), "columns": [_("Description"), _("Rate %"), _("Amount")],
 			 "types": ["text", "float", "currency"], "rows": [[r.label, r.rate, r.amount] for r in out]},
+			*(zatca["tables"] if zatca else []),
 		],
-		"note": _("Official VAT returns come from the posted Sales and Purchase Invoices in accounting."),
+		"note": " ".join([
+			_("Official VAT returns come from the posted Sales and Purchase Invoices in accounting."),
+			"" if zatca else _("Install the KSA compliance app (ZATCA e-invoicing) to see the e-invoice status of every bill here."),
+		]).strip(),
 	}
 
 

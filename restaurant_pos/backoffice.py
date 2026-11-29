@@ -159,11 +159,21 @@ def save_category(data):
 OUTLET_FIELDS = (
 	"outlet_name_ar", "address", "phone", "vat_number", "cr_number", "bill_footer",
 	"print_width", "auto_print_kot", "table_cleaning_after_payment", "purchase_tax_rate", "post_purchase_receipt",
-	"disable_rounding",
+	"disable_rounding", "latitude", "longitude",
 )
 SETTINGS_FIELDS = (
 	"require_shift", "void_needs_manager_pin", "max_discount_without_pin", "reprint_needs_manager_pin", "kot_delay_minutes",
+	"gosi_saudi_percent", "gosi_expat_percent", "expat_levy",
 )
+PLATFORM_FIELDS = ("customer", "commission_percent", "promo_percent", "cost_per_order")
+
+
+def _platform_candidates(o):
+	"""Customers that look like delivery platforms: on this outlet's delivery bills, or already configured."""
+	names = frappe.db.sql_list("""select distinct customer from `tabRPOS Bill` where outlet=%s and order_type='Delivery'
+		and ifnull(customer, '') != '' and customer != %s limit 200""", (o.name, o.customer or ""))
+	names += [p.customer for p in o.get("delivery_platforms") or []]
+	return sorted(set(names))
 
 
 @frappe.whitelist()
@@ -174,7 +184,9 @@ def get_settings_admin():
 	return {
 		"outlet": {"name": o.name, "outlet_name": o.outlet_name, "company": o.company,
 				   "currency": frappe.get_cached_value("Company", o.company, "default_currency"),
-				   **{f: o.get(f) for f in OUTLET_FIELDS}},
+				   **{f: o.get(f) for f in OUTLET_FIELDS},
+				   "delivery_platforms": [{f: p.get(f) for f in PLATFORM_FIELDS} for p in o.get("delivery_platforms") or []]},
+		"platform_candidates": _platform_candidates(o),
 		"settings": {f: s.get(f) for f in SETTINGS_FIELDS},
 		"demo_setup_done": cint(s.get("demo_setup_done")),
 		"outlets": frappe.get_all("RPOS Outlet", filters={"disabled": 0}, fields=["name", "outlet_name", "company"]),
@@ -190,6 +202,23 @@ def save_settings_admin(outlet=None, settings=None):
 			o.set(k, v)
 	if o.print_width not in ("80mm", "58mm"):
 		o.print_width = "80mm"
+	platforms = (_json(outlet, {}) or {}).get("delivery_platforms")
+	if platforms is not None:
+		rows, seen = [], set()
+		for p in platforms:
+			cust = (p.get("customer") or "").strip()
+			if not cust or cust in seen:
+				continue
+			if not frappe.db.exists("Customer", cust):
+				frappe.throw(_("Customer {0} does not exist").format(cust))
+			pct = [flt(p.get("commission_percent")), flt(p.get("promo_percent"))]
+			if any(x < 0 or x > 100 for x in pct) or flt(p.get("cost_per_order")) < 0:
+				frappe.throw(_("Check the terms of {0}: percentages must be 0-100 and costs not negative").format(cust))
+			seen.add(cust)
+			rows.append({"customer": cust, "commission_percent": pct[0], "promo_percent": pct[1], "cost_per_order": flt(p.get("cost_per_order"))})
+		o.set("delivery_platforms", rows)
+	if abs(flt(o.latitude)) > 90 or abs(flt(o.longitude)) > 180:
+		frappe.throw(_("Latitude must be between -90 and 90, and longitude between -180 and 180."))
 	o.save(ignore_permissions=True)
 	frappe.clear_document_cache("RPOS Outlet", o.name)
 	s = frappe.get_single("RPOS Settings")

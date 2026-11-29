@@ -170,3 +170,23 @@ class TestRestaurantPOS(TestCase):
 	def test_pin_must_be_4_digits(self):
 		with self.assertRaises(frappe.ValidationError):
 			frappe.get_doc({"doctype": "RPOS Staff", "staff_name": "Bad Pin", "role_type": "Waiter", "pin": "123456"}).insert()
+
+	def test_every_report_runs(self):
+		"""All portal reports (POS + Sufra RMS analytics) run for a day and for 90 days, and their tables are well-formed."""
+		from restaurant_pos import reports
+
+		frappe.set_user("Administrator")
+		today = frappe.utils.nowdate()
+		keys = [r["key"] for r in reports.report_list()]
+		self.assertEqual(set(keys), set(reports.REPORTS))
+		for key in keys:
+			for from_date in (today, frappe.utils.add_days(today, -89)):
+				r = reports.get_report(key, from_date, today)
+				self.assertEqual(r["report"], key)
+				for t in r.get("tables", []):
+					self.assertEqual(len(t["columns"]), len(t["types"]), (key, t["title"]))
+					for row in t["rows"]:
+						self.assertEqual(len(row), len(t["columns"]), (key, t["title"]))
+				for h in r.get("heatmaps", []):
+					for row in h["rows"]:
+						self.assertEqual(len(row["cells"]), len(h["cols"]), (key, h["title"]))

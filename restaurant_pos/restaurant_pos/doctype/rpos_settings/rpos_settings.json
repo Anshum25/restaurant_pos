@@ -14,7 +14,12 @@
   "void_needs_manager_pin",
   "max_discount_without_pin",
   "reprint_needs_manager_pin",
-  "demo_setup_done"
+  "demo_setup_done",
+  "sb_hr",
+  "gosi_saudi_percent",
+  "gosi_expat_percent",
+  "cb_hr",
+  "expat_levy"
  ],
  "fields": [
   {
@@ -62,13 +67,40 @@
    "fieldtype": "Check",
    "label": "Saudi demo setup done",
    "read_only": 1
+  },
+  {
+   "fieldname": "sb_hr",
+   "fieldtype": "Section Break",
+   "label": "Workforce Cost (confirm current official rates)"
+  },
+  {
+   "fieldname": "gosi_saudi_percent",
+   "fieldtype": "Percent",
+   "label": "GOSI Employer % (Saudi)",
+   "default": "12"
+  },
+  {
+   "fieldname": "gosi_expat_percent",
+   "fieldtype": "Percent",
+   "label": "GOSI Employer % (Expat)",
+   "default": "2"
+  },
+  {
+   "fieldname": "cb_hr",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "expat_levy",
+   "fieldtype": "Currency",
+   "label": "Expat Levy per Worker per Month",
+   "default": "800"
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "istable": 0,
  "links": [],
- "modified": "2026-11-29 12:30:00.000000",
+ "modified": "2026-11-30 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Settings",

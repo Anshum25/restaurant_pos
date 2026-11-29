@@ -19,6 +19,8 @@
   "cr_number",
   "address",
   "phone",
+  "latitude",
+  "longitude",
   "sb_acc",
   "warehouse",
   "purchase_tax_rate",
@@ -43,7 +45,9 @@
   "print_width",
   "bill_footer",
   "sb_pay",
-  "payment_modes"
+  "payment_modes",
+  "sb_dlv",
+  "delivery_platforms"
  ],
  "fields": [
   {
@@ -106,6 +110,19 @@
    "fieldname": "phone",
    "fieldtype": "Data",
    "label": "Phone"
+  },
+  {
+   "fieldname": "latitude",
+   "fieldtype": "Float",
+   "label": "Latitude",
+   "precision": "6",
+   "description": "Used for prayer times in the reports. Empty = Riyadh."
+  },
+  {
+   "fieldname": "longitude",
+   "fieldtype": "Float",
+   "label": "Longitude",
+   "precision": "6"
   },
   {
    "fieldname": "sb_acc",
@@ -249,13 +266,25 @@
    "fieldtype": "Table",
    "label": "Payment Modes",
    "options": "RPOS Outlet Payment Mode"
+  },
+  {
+   "fieldname": "sb_dlv",
+   "fieldtype": "Section Break",
+   "label": "Delivery Platforms",
+   "description": "Contract terms per platform, for the Delivery profit report. The platform is the Customer on delivery bills."
+  },
+  {
+   "fieldname": "delivery_platforms",
+   "fieldtype": "Table",
+   "label": "Delivery Platforms",
+   "options": "RPOS Delivery Platform"
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 0,
  "istable": 0,
  "links": [],
- "modified": "2026-11-29 12:30:00.000000",
+ "modified": "2026-11-30 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Outlet",

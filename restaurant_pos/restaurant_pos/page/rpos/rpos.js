@@ -69,6 +69,7 @@ const RP_ICONS = {
 	layers: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
 	grid: '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>',
 	chevron: '<polyline points="9 18 15 12 9 6"/>',
+	moon: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
 };
 const icon = (n, cls = "") => `<svg class="rp-ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${RP_ICONS[n] || ""}</svg>`;
 // shared with /assets/restaurant_pos/js/rpos_back.js

@@ -312,6 +312,7 @@ def _outlet(ctx):
 			"cost_center": frappe.get_cached_value("Company", company, "cost_center"),
 			"taxes_and_charges": ctx.tax_template, "payment_modes": ctx.modes or [],
 			"address": "Olaya Street, Riyadh, Saudi Arabia", "phone": "", "print_width": "80mm",
+			"latitude": 24.6941, "longitude": 46.6853,
 			"bill_footer": "Thank you for dining with us\nشكراً لزيارتكم", "table_cleaning_after_payment": 1,
 			"purchase_tax_rate": 15, "post_purchase_receipt": 1, "disable_rounding": 1,
 		})

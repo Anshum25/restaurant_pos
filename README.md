@@ -10,7 +10,8 @@ menu with dish photos, Arabic names and calories · kitchen tickets by station a
 modifiers · void, cancel and discount approvals · VAT (inclusive), tips, round-off · split bill · Mada / card / cash
 payments · bilingual simplified tax invoice on 80/58 mm printers · shifts with cash count · material requests
 (Manager to Admin) · purchase orders, receiving and stock · suppliers and raw materials with par levels ·
-8 in-portal reports with CSV export · full audit log.
+24 in-portal reports with charts, CSV export and print, including the Sufra RMS analytics (menu engineering, prayer-time
+rhythm, revenue per seat-hour, Saudi demand calendar, loss prevention and more) · full audit log.
 
 ### Saudi restaurant setup
 
@@ -108,13 +109,56 @@ Restaurant POS role (and no System Manager role) are always sent back to the POS
 | Void / cancel | tap a sent item, or *More → Cancel order* (needs a reason and a manager PIN) |
 | Sold-out items | top bar → **Menu** (managers) |
 | Close shift | top bar → **Shift open** → enter counted amounts → prints a shift report |
-| Reports | *RPOS Day End*, *RPOS Sales Analysis* (by item / category / waiter / table / hour / type / date) |
+| Reports | **Reports** in the portal (see below), or *RPOS Day End* / *RPOS Sales Analysis* in the desk |
 
 Printing uses the browser print dialog, so it works with any thermal printer that has a driver. Set the receipt
 width (80/58 mm) on the outlet. For silent printing, set the thermal printer as the default printer and start
 Chrome with `--kiosk-printing`.
 
-## 4. How it posts to ERPNext
+## 4. Reports
+
+Open **Reports** in the portal sidebar (Managers and Admins). Pick a period (today, 7 / 30 / 90 days, this month or
+custom); every report exports to CSV and prints. Amounts in the Sufra reports are net of VAT.
+
+| Group | Report | Reads | Who |
+|---|---|---|---|
+| Sales & service | Sales summary, Item sales, Floors & tables, Staff performance, Shifts | RPOS Bill, Order, Shift | Manager |
+| | **Revenue per seat-hour**: net sales per seat by floor and hour, sitting time, seat turns | RPOS Bill, Order, Table, Floor | Manager |
+| | **Kitchen ticket times**: minutes from send to Ready by station and hour, late tickets | RPOS KOT | Manager |
+| | **Sales per labor hour** by weekday and hour | RPOS Bill + HRMS Employee Checkin (else the hourly demand map) | Manager |
+| Profit | **Menu engineering**: stars / plowhorses / puzzles / dogs with what to do | RPOS Bill Item + default BOM cost | Admin |
+| | **Recipe vs actual usage**: ingredients used beyond what the recipes explain | BOM, Stock Ledger Entry (outlet warehouse) | Admin |
+| | **Delivery profit**: where each riyal goes per platform (food, commission, promo, packaging, profit) | RPOS Bill, BOM cost, Settings > Delivery platforms | Admin |
+| | **Prime cost trend**: food + labor as % of net sales by day | BOM cost, Salary Slip (if HRMS) | Admin |
+| Saudi operations | **Prayer-time rhythm**: orders 20 min before / after each adhan, and the rebound | RPOS Order + Umm al-Qura times for the outlet | Manager |
+| | **Saudi demand calendar**: next 120 days (Ramadan, Eids, paydays, holidays) with a weekly forecast | last 8 weeks of sales | Manager |
+| | **VAT & ZATCA**: output / input VAT, plus e-invoice status when the KSA compliance app is installed | RPOS Bill, Purchase, Sales Invoice Additional Fields | Admin |
+| | **Workforce cost & Saudization**: payroll, employer GOSI, expat levy, Saudization ratio Qiwa counts, cost by role | RPOS Staff wages, Salary Slip, Settings > Workforce cost | Admin |
+| Control | Voids & discounts, Purchases & requests | RPOS Audit Log, Purchase, Material Request | Manager / Admin |
+| | **Loss prevention**: voids, discounts, reprints, cancels per person with a risk score against peers | RPOS Audit Log, Bill | Manager |
+| | **Waste & write-offs**: dishes voided after the kitchen got them, stock written off | RPOS Order, Stock Entry type *Wastage* | Manager |
+| | **Supplier price index** by material category (first month = 100) | RPOS Purchase | Admin |
+| Growth | **Daily sales rhythm**, **Guest retention** (cohorts of named guests), **Outlet league table** | RPOS Bill, KOT, Audit Log | Manager / Admin |
+
+To get the most out of them:
+
+* **Recipes**: give each menu Item a default **BOM**. Food cost, margins, menu engineering and recipe variance use it.
+  Dishes without one count as zero cost and the report says how many.
+* **Outlet coordinates**: set latitude / longitude in **Settings** for prayer times (empty = Riyadh).
+* **Waste**: record spoiled stock as a Stock Entry of type **Wastage** (created on install) from the outlet warehouse.
+* **Labor and Saudization**: on the **Users** screen an Admin enters each person's job title, monthly wage, GOSI wage,
+  Saudi nationality and Qiwa documentation (Admins only see these). Set the GOSI rates and expat levy in **Settings**.
+  A submitted Salary Slip of the linked Employee replaces the typed wage. Employee Checkins (HRMS) give sales per labor hour.
+* **Delivery platforms**: in **Settings > Delivery platforms**, add each platform customer with its commission %,
+  promo co-funding % and packaging / fees per order.
+* Hijri dates use the `hijridate` package (Umm al-Qura) when it is installed on the bench
+  (`bench pip install hijridate`); otherwise the arithmetic calendar, which can be a day off.
+* The demand calendar's event multipliers (Ramadan +18%, Eid al-Fitr +35%, payday +12%, ...) are planning
+  assumptions: compare them with your own history.
+
+These reports implement the **Sufra RMS** report designs on the POS's own data.
+
+## 5. How it posts to ERPNext
 
 | POS action | Standard document | How |
 |---|---|---|
@@ -132,7 +176,7 @@ Chrome with `--kiosk-printing`.
 * Prices are always recalculated on the server (Item Price, portion rate, modifier price). Prices sent by the
   browser are ignored.
 
-## 5. Tests
+## 6. Tests
 
 ```bash
 bench --site test-site set-config allow_tests true
@@ -140,9 +184,10 @@ bench --site test-site run-tests --app restaurant_pos
 ```
 
 The tests cover server pricing, KOT creation, the stale-version guard, discount, split bill, short payment,
-and that a retried settlement does not create a duplicate invoice.
+that a retried settlement does not create a duplicate invoice, and that every report runs. Prayer times, Hijri
+dates and the risk score have plain unit tests: `python -m unittest restaurant_pos.tests.test_saudi_time`.
 
-## 6. Upgrade / uninstall
+## 7. Upgrade / uninstall
 
 ```bash
 bench update --apps restaurant_pos     # or git pull in apps/restaurant_pos
@@ -152,7 +197,7 @@ bench --site your-site migrate && bench build --app restaurant_pos
 `bench --site your-site uninstall-app restaurant_pos` removes all RPOS DocTypes and data. Sales Invoices and
 Payment Entries remain as normal accounting documents, and nothing standard is left broken.
 
-## 7. Not included yet (roadmap)
+## 8. Not included yet (roadmap)
 
 ZATCA phase 2 e-invoicing and the QR code on receipts (use the KSA compliance app on the ERPNext side),
 recipe-based ingredient consumption (Stock Entry), wastage, reservations calendar, loyalty/wallet, QR table

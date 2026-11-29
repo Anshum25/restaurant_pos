@@ -366,15 +366,23 @@ def _set_pos_role(user_doc, role_type):
 		user_doc.append("roles", {"role": role})
 
 
+# Payroll & Saudization fields on RPOS Staff (workforce report). Only Admins see or change them.
+PAYROLL_FIELDS = ("job_title", "is_saudi", "qiwa_documented", "monthly_wage", "gosi_wage")
+
+
 @frappe.whitelist()
 def list_staff(token=None):
 	me = _staff(token, MANAGER)
 	rows = frappe.get_all(
 		"RPOS Staff",
-		fields=["name", "staff_name", "role_type", "enabled", "user", "outlet", "modified"],
+		fields=["name", "staff_name", "role_type", "enabled", "user", "outlet", "modified", *PAYROLL_FIELDS],
 		order_by="enabled desc, staff_name asc",
 		limit=2000,
 	)
+	if me.role_type != "Admin":  # wages are Admin-only
+		for r in rows:
+			for f in PAYROLL_FIELDS:
+				r.pop(f, None)
 	last = dict(frappe.get_all("User", filters={"name": ["in", [r.user for r in rows if r.user] or [""]]},
 							   fields=["name", "last_login"], as_list=True))
 	for r in rows:
@@ -423,6 +431,17 @@ def save_staff(token=None, staff_name=None, role_type=None, email=None, password
 	doc.role_type = role_type
 	doc.user = user
 	doc.enabled = enabled
+	if me.role_type == "Admin":
+		if "job_title" in kwargs:
+			doc.job_title = (kwargs.get("job_title") or "").strip()
+		for f in ("is_saudi", "qiwa_documented"):
+			if f in kwargs:
+				doc.set(f, 1 if cint(kwargs.get(f)) else 0)
+		for f in ("monthly_wage", "gosi_wage"):
+			if f in kwargs:
+				doc.set(f, max(0.0, flt(kwargs.get(f))))
+		if not doc.is_saudi:
+			doc.qiwa_documented = 0
 	if kwargs.get("outlet") and me.role_type == "Admin":
 		doc.outlet = kwargs.get("outlet")
 	elif not doc.outlet:

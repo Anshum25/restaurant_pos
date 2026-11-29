@@ -66,6 +66,29 @@ def ensure_roles():
 	for reason in ("Regular Customer", "Complaint", "Staff Meal", "Manager Special"):
 		if not frappe.db.exists("RPOS Discount Reason", reason):
 			frappe.get_doc({"doctype": "RPOS Discount Reason", "reason": reason}).insert(ignore_permissions=True)
+	ensure_wastage_type()
+	ensure_workforce_defaults()
+
+
+def ensure_workforce_defaults():
+	"""GOSI / levy defaults on sites that had RPOS Settings before these fields existed (never overwrites a value)."""
+	for field, value in (("gosi_saudi_percent", 12), ("gosi_expat_percent", 2), ("expat_levy", 800)):
+		if frappe.db.get_value("Singles", {"doctype": "RPOS Settings", "field": field}, "value") is None:
+			frappe.db.set_single_value("RPOS Settings", field, value)
+
+
+def ensure_wastage_type():
+	"""Stock Entry Type for spoiled / expired stock, read by the Waste report. A normal record, no core change."""
+	from restaurant_pos.insights import WASTE_ENTRY_TYPE
+
+	if frappe.db.exists("Stock Entry Type", WASTE_ENTRY_TYPE):
+		return
+	try:
+		frappe.get_doc({"doctype": "Stock Entry Type", "purpose": "Material Issue"}).insert(
+			ignore_permissions=True, set_name=WASTE_ENTRY_TYPE
+		)
+	except Exception:
+		frappe.log_error(title="Restaurant POS: could not create the Wastage stock entry type")
 
 
 def auto_setup():

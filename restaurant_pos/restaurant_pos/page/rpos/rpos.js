@@ -1,15 +1,93 @@
-// Restaurant POS – main touch screen (/app/rpos). Vanilla JS, no build step required.
+// Restaurant POS portal (/app/rpos). Full-screen app for Admin, Manager and Staff. Vanilla JS, no build step.
+// Back-office screens (floor editor, menu, purchasing, requests, reports, users, settings) live in
+// /assets/restaurant_pos/js/rpos_back.js and are mixed into the RPOS class.
+const RPOS_V = "2.0.0";
+
 frappe.pages["rpos"].on_page_load = function (wrapper) {
-	frappe.require("/assets/restaurant_pos/css/rpos.css", () => {
-		wrapper.rpos = new RPOS(wrapper);
-	});
+	frappe.require(
+		["/assets/restaurant_pos/css/rpos.css", "/assets/restaurant_pos/js/rpos_back.js"],
+		() => {
+			Object.assign(RPOS.prototype, window.RPOSBack || {});
+			wrapper.rpos = new RPOS(wrapper);
+		}
+	);
 };
 frappe.pages["rpos"].on_page_show = function (wrapper) {
 	if (wrapper.rpos) wrapper.rpos.on_show();
 };
 
-const RP_COLORS = ["#e8590c", "#1c7ed6", "#2f9e44", "#ae3ec9", "#f08c00", "#0c8599", "#d6336c", "#5c7cfa"];
 const esc = (s) => frappe.utils.escape_html(s == null ? "" : String(s));
+const RP_COLORS = ["#0e5a4a", "#a3241c", "#2f4a86", "#c8962e", "#7d4f27", "#5c6b3a", "#6a3d7a", "#1f7a8c"];
+
+// Feather-style line icons (MIT), drawn with currentColor.
+const RP_ICONS = {
+	layout: '<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/>',
+	list: '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>',
+	monitor: '<rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>',
+	receipt: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>',
+	book: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+	truck: '<rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>',
+	clipboard: '<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/>',
+	chart: '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>',
+	users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+	sliders: '<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>',
+	logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',
+	plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+	minus: '<line x1="5" y1="12" x2="19" y2="12"/>',
+	search: '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+	edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>',
+	trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
+	printer: '<polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
+	clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+	user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+	check: '<polyline points="20 6 9 17 4 12"/>',
+	x: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+	back: '<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>',
+	move: '<polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/><polyline points="15 19 12 22 9 19"/><polyline points="19 9 22 12 19 15"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/>',
+	download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+	upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
+	image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>',
+	alert: '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+	bag: '<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/>',
+	link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+	scissors: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/>',
+	percent: '<line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',
+	card: '<rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/>',
+	send: '<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>',
+	more: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+	refresh: '<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>',
+	lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+	package: '<line x1="16.5" y1="9.4" x2="7.5" y2="4.21"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>',
+	home: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
+	star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+	flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+	swap: '<polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>',
+	pause: '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>',
+	slash: '<circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>',
+	gift: '<polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/>',
+	bell: '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
+	layers: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
+	grid: '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>',
+	chevron: '<polyline points="9 18 15 12 9 6"/>',
+};
+const icon = (n, cls = "") => `<svg class="rp-ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${RP_ICONS[n] || ""}</svg>`;
+// shared with /assets/restaurant_pos/js/rpos_back.js
+window.rp_esc = esc;
+window.rp_icon = icon;
+window.RPOS_V = RPOS_V;
+
+// Sidebar: screen, label, icon, permission
+const RP_NAV = [
+	["floor", __("Floor"), "layout", "order"],
+	["kitchen", __("Kitchen"), "monitor", "kitchen"],
+	["bills", __("Bills"), "receipt", "pay"],
+	["menu", __("Menu"), "book", "manage"],
+	["requests", __("Requests"), "clipboard", "manage"],
+	["purchasing", __("Purchasing"), "truck", "manage"],
+	["reports", __("Reports"), "chart", "manage"],
+	["users", __("Users"), "users", "manage"],
+	["settings", __("Settings"), "sliders", "admin"],
+];
 
 class RPOS {
 	constructor(wrapper) {
@@ -18,19 +96,22 @@ class RPOS {
 		this.cart = [];
 		this.dirty = false;
 		this.floor = null;
-		this.cat = null;
+		this.view = "plan";
+		this.cat = "__all";
 		this.search = "";
-		this.session = null; // set from the ERPNext login in load_boot()
+		this.session = null;
 		this.bind_events();
 		this.bind_realtime();
 		this.load_boot();
+		this._clock = setInterval(() => this.$root.find(".rp-clock").text(moment().format("ddd D MMM · HH:mm")), 20000);
 	}
 
 	// ------------------------------------------------------------ infra
 	call(method, args = {}, freeze = true) {
+		const full = method.includes(".") ? "restaurant_pos." + method : "restaurant_pos.api." + method;
 		return new Promise((resolve, reject) => {
 			frappe.call({
-				method: "restaurant_pos.api." + method,
+				method: full,
 				args,
 				freeze,
 				callback: (r) => resolve(r.message),
@@ -45,40 +126,54 @@ class RPOS {
 	fmt(v) {
 		return format_currency(v || 0, (this.boot && this.boot.outlet.currency) || frappe.defaults.get_default("currency"));
 	}
+	num(v, d = 0) {
+		return format_number(v || 0, null, d);
+	}
 	toast(msg) {
+		this.$root.find(".rp-toast").remove();
 		const $t = $(`<div class="rp-toast">${esc(msg)}</div>`).appendTo(this.$root);
-		setTimeout(() => $t.fadeOut(300, () => $t.remove()), 2200);
+		setTimeout(() => $t.fadeOut(300, () => $t.remove()), 2600);
 	}
 	tok() {
 		return this.session && this.session.token;
 	}
-	// role-based access (the server checks the same rules on every call)
 	role() {
 		return (this.session && this.session.role_type) || "";
 	}
+	user_type() {
+		return (this.session && this.session.user_type) || "";
+	}
 	is_manager() {
-		return this.role() === "Manager";
+		return ["Manager", "Admin"].includes(this.role());
+	}
+	is_admin() {
+		return this.role() === "Admin";
 	}
 	can(what) {
-		const r = this.role();
 		const rules = {
-			order: ["Waiter", "Cashier", "Manager"], // tables, orders, send to kitchen, pre-bill
-			pay: ["Cashier", "Manager"], // payment, bills, shift
-			kitchen: ["Kitchen", "Manager"], // kitchen screen, sold-out items
-			staff: ["Manager"],
+			order: ["Waiter", "Cashier", "Manager", "Admin"],
+			pay: ["Cashier", "Manager", "Admin"],
+			kitchen: ["Kitchen", "Manager", "Admin"],
+			manage: ["Manager", "Admin"],
+			staff: ["Manager", "Admin"],
+			admin: ["Admin"],
 		};
-		return (rules[what] || []).includes(r);
+		return (rules[what] || []).includes(this.role());
 	}
 	home() {
 		return this.can("order") ? this.go_tables() : this.go_kitchen();
 	}
 	on_show() {
-		if (this.screen === "tables") this.load_tables();
+		if (this.screen === "floor") this.load_tables();
 		if (this.screen === "kitchen") this.load_kitchen();
+	}
+	stop_timers() {
+		clearInterval(this._kint);
+		clearInterval(this._ktick);
+		clearInterval(this._tint);
 	}
 
 	bind_events() {
-		// every clickable element uses data-a="action" and optional data-* args
 		this.$root.on("click", "[data-a]", (e) => {
 			const el = e.currentTarget;
 			const fn = this["a_" + el.dataset.a];
@@ -95,7 +190,8 @@ class RPOS {
 			if (!this.boot || !this.boot.outlet || d.outlet !== this.boot.outlet.name) return;
 			const mine = this.session && d.by === this.session.staff;
 			if (d.event === "menu") return this.load_boot(true);
-			if (this.screen === "tables") {
+			if (d.event === "purchasing") return this.on_purchasing_event && this.on_purchasing_event(d, mine);
+			if (this.screen === "floor" && !this.editing) {
 				clearTimeout(this._tt);
 				this._tt = setTimeout(() => this.load_tables(), 300);
 			}
@@ -114,36 +210,35 @@ class RPOS {
 		});
 	}
 
-	// ------------------------------------------------------------ boot / login
+	// ------------------------------------------------------------ boot
 	async load_boot(silent) {
 		this.boot = await this.call("get_boot", {}, !silent);
 		if (this.boot.needs_setup) return this.render_setup();
 		this.session = Object.assign({ token: "user" }, this.boot.me);
 		if (silent && this.screen === "order") return this.render_order();
-		if (silent && this.screen) return;
+		if (silent && this.screen) return this.render_side();
 		this.home();
 	}
 
 	render_setup() {
 		this.screen = "setup";
 		const b = this.boot;
+		this.$root.css("grid-template-columns", "1fr");
 		if (!b.is_manager) {
 			this.$root.html(`<div class="rp-center"><h2>${__("Restaurant POS is not set up yet")}</h2>
-				<p>${__("Ask your manager or System Manager to open this screen once to finish setup.")}</p>
-				<button class="rp-btn" data-a="exit">${__("Back to Desk")}</button></div>`);
+				<p class="rp-muted">${__("Ask your Admin to open this screen once to finish setup.")}</p>
+				<button class="rp-btn" data-a="logout">${icon("logout")} ${__("Log out")}</button></div>`);
 			return;
 		}
-		this.$root.html(`<div class="rpos-scroll" style="flex:1"><div class="rp-center" style="max-width:520px;text-align:left">
-			<h2 style="text-align:center">${__("Welcome! Let's set up your restaurant")}</h2>
-			<p style="text-align:center">${__("Takes 30 seconds. You can change everything later in Restaurant POS settings.")}</p>
+		this.$root.html(`<div class="rp-scroll" style="height:100%"><div class="rp-card" style="max-width:540px;margin:48px auto">
+			<div class="rp-card-h"><h3>${__("Set up your restaurant")}</h3></div><div class="rp-card-b rp-modal" style="box-shadow:none;max-width:none;border-radius:0">
 			<div class="rp-field"><label>${__("Company")}</label><select id="rs-company">${b.companies.map((c) => `<option>${esc(c)}</option>`).join("")}</select></div>
-			<div class="rp-field"><label>${__("Restaurant / Outlet name")}</label><input id="rs-name" value="${esc(__("Main Restaurant"))}"></div>
+			<div class="rp-field"><label>${__("Restaurant / outlet name")}</label><input id="rs-name" value="${esc(__("Main Restaurant"))}"></div>
 			<div class="rp-field"><label>${__("Number of tables")}</label><input id="rs-tables" type="number" value="10" min="0"></div>
-			<div class="rp-field"><label><input type="checkbox" id="rs-import" checked style="width:auto;min-height:0"> ${__("Import my existing sellable Items as the menu")}</label></div>
+			<label class="rp-check"><input type="checkbox" id="rs-import" checked> ${__("Import my existing sellable Items as the menu")}</label>
 			<div class="rp-field"><label>${__("Only from Item Group (optional)")}</label><select id="rs-group"><option value="">${__("All item groups")}</option>${b.item_groups.map((g) => `<option>${esc(g)}</option>`).join("")}</select></div>
 			<button class="rp-btn primary big block" data-a="do_setup">${__("Finish setup")}</button>
-			<p style="margin-top:14px;font-size:13px">${__("Taxes, service charge and payment modes are picked from your company defaults. Review them later in RPOS Outlet.")}</p>
-		</div></div>`);
+		</div></div></div>`);
 	}
 	async a_do_setup() {
 		await this.call("quick_setup", {
@@ -154,74 +249,74 @@ class RPOS {
 			item_group: $("#rs-group").val(),
 		});
 		this.toast(__("Setup complete"));
+		this.$root.css("grid-template-columns", "");
 		this.load_boot();
 	}
 
+	// ------------------------------------------------------------ shell
+	shell(screen, title, sub, acts = "") {
+		this.stop_timers();
+		this.screen = screen;
+		this.editing = false;
+		this.$root.html(`<nav class="rp-side"></nav><div class="rp-main">
+			<header class="rp-head"><div class="titles"><h1>${esc(title)}</h1><div class="sub">${sub || ""}</div></div>
+				<div class="acts">${acts}</div>
+				<span class="rp-clock">${moment().format("ddd D MMM · HH:mm")}</span>
+				${this.me_chip()}</header>
+			<section class="rp-content"></section></div>`);
+		this.render_side();
+		return this.$root.find(".rp-content");
+	}
+	outlet_sub() {
+		const o = this.boot.outlet;
+		return `${esc(o.outlet_name)}${o.outlet_name_ar ? ` · <span class="ar">${esc(o.outlet_name_ar)}</span>` : ""}`;
+	}
+	me_chip() {
+		const n = this.session.staff_name || "";
+		const ini = n.split(" ").map((x) => x[0] || "").join("").slice(0, 2).toUpperCase();
+		const type = this.user_type() === "Staff" ? `${__("Staff")} · ${__(this.role())}` : __(this.user_type());
+		return `<div class="rp-me"><span class="av">${esc(ini)}</span><span><b>${esc(n)}</b><small>${esc(type)}</small></span></div>`;
+	}
+	render_side() {
+		const $s = this.$root.find(".rp-side");
+		if (!$s.length) return;
+		const cur = this.screen === "order" ? "floor" : this.screen;
+		const badge = (s) => (s === "requests" && this.boot.pending_requests ? `<span class="rp-dotn">${this.boot.pending_requests}</span>` : "");
+		$s.html(`<div class="rp-logo">${esc((this.boot.outlet.outlet_name || "R").trim()[0] || "R")}</div>
+			${RP_NAV.filter(([, , , p]) => this.can(p))
+				.map(([s, l, ic]) => `<button class="rp-nav ${cur === s ? "on" : ""}" data-a="nav" data-s="${s}">${icon(ic)}<span class="t">${l}</span>${badge(s)}</button>`)
+				.join("")}
+			<div class="grow"></div>
+			<button class="rp-nav" data-a="logout">${icon("logout")}<span class="t">${__("Log out")}</span></button>`);
+	}
+	async a_nav(d) {
+		if (this.screen === "order" && this.dirty && this.cart.length) await this.save(false);
+		const go = {
+			floor: () => this.go_tables(),
+			kitchen: () => this.go_kitchen(),
+			bills: () => this.go_bills(),
+			menu: () => this.go_menu(),
+			requests: () => this.go_requests(),
+			purchasing: () => this.go_purchasing(),
+			reports: () => this.go_reports(),
+			users: () => this.go_users(),
+			settings: () => this.go_settings(),
+		}[d.s];
+		if (go) go();
+	}
 	a_logout() {
 		frappe.confirm(__("Log out of the POS?"), () => {
 			frappe.call({ method: "logout", callback: () => (window.location.href = "/login") });
 		});
 	}
-	a_exit() {
-		frappe.set_route("Workspaces", "Restaurant POS");
-	}
 	a_home() {
 		this.home();
 	}
-	a_open_kds() {
-		this.go_kitchen();
-	}
-	a_reports() {
-		const m = this.modal({
-			title: __("Reports"),
-			body: [["RPOS Day End", __("Day End")], ["RPOS Sales Analysis", __("Sales Analysis")]]
-				.map(([r, l]) => `<button class="rp-btn block big" style="margin-bottom:8px" data-r="${esc(r)}">📊 ${l}</button>`)
-				.join(""),
-		});
-		m.$.on("click", "[data-r]", (e) => {
-			m.close(true);
-			window.open(`/app/query-report/${encodeURIComponent(e.currentTarget.dataset.r)}`, "_blank");
-		});
-	}
 
-	// pin pad modal → Promise<string|null>. Exactly 4 digits; submits by itself on the 4th digit.
-	pinpad(title) {
-		const LEN = (this.boot && this.boot.pin_length) || 4;
-		return new Promise((resolve) => {
-			let pin = "";
-			const m = this.modal({
-				title,
-				body: `<div class="rp-pin-dots">${"<span></span>".repeat(LEN)}</div>
-					<div class="rp-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, "C", 0, "⌫"]
-						.map((k) => `<button data-k="${k}">${k}</button>`)
-						.join("")}</div>`,
-				on_close: () => resolve(null),
-			});
-			const draw = () => {
-				m.$.find(".rp-pin-dots span").each((i, el) => el.classList.toggle("on", i < pin.length));
-				if (pin.length === LEN) {
-					setTimeout(() => {
-						m.close(true);
-						resolve(pin);
-					}, 120);
-				}
-			};
-			const press = (k) => {
-				if (k === "C") pin = "";
-				else if (k === "⌫") pin = pin.slice(0, -1);
-				else if (/^\d$/.test(k) && pin.length < LEN) pin += k;
-				else return;
-				draw();
-			};
-			m.$.on("click", ".rp-pad button", (e) => press(e.currentTarget.dataset.k));
-			$(document).on("keydown.rppin", (e) => press(e.key === "Backspace" ? "⌫" : e.key));
-		});
-	}
-
-	// generic modal. returns {$, close}
-	modal({ title, body, footer = "", wide = false, on_close }) {
-		const $bg = $(`<div class="rp-modal-bg"><div class="rp-modal ${wide ? "wide" : ""}">
-			<div class="rp-modal-h"><h3>${esc(title)}</h3><button class="rp-x" data-x>×</button></div>
+	// ------------------------------------------------------------ dialogs
+	modal({ title, body, footer = "", wide = false, xwide = false, on_close }) {
+		const $bg = $(`<div class="rp-modal-bg"><div class="rp-modal ${wide ? "wide" : ""} ${xwide ? "xwide" : ""}">
+			<div class="rp-modal-h"><h3>${esc(title)}</h3><button class="rp-x" data-x>${icon("x")}</button></div>
 			<div class="rp-modal-b">${body}</div>${footer ? `<div class="rp-modal-f">${footer}</div>` : ""}</div></div>`).appendTo(this.$root);
 		const api = {
 			$: $bg,
@@ -232,12 +327,11 @@ class RPOS {
 			},
 		};
 		$bg.on("click", "[data-x]", () => api.close());
-		$bg.on("click", (e) => {
+		$bg.on("mousedown", (e) => {
 			if (e.target === $bg[0]) api.close();
 		});
 		return api;
 	}
-
 	ask_reason(title, extra_reasons = []) {
 		return new Promise((resolve) => {
 			const presets = extra_reasons.length ? extra_reasons : [__("Customer changed mind"), __("Wrong item entered"), __("Item not available"), __("Quality issue")];
@@ -251,20 +345,19 @@ class RPOS {
 			m.$.on("click", ".rp-opt", (e) => m.$.find(".rp-reason").val(e.currentTarget.dataset.r));
 			m.$.on("click", "[data-ok]", () => {
 				const v = (m.$.find(".rp-reason").val() || "").trim();
-				if (!v) return frappe.show_alert(__("Please enter a reason"));
+				if (!v) return this.toast(__("Please enter a reason"));
 				m.close(true);
 				resolve(v);
 			});
 		});
 	}
-
-	// manager approval: managers approve themselves; others enter a manager PIN
+	// Admins and managers approve themselves; others enter a manager or admin password
 	async manager_pin(why) {
 		if (this.is_manager()) return "";
 		const pwd = await new Promise((resolve) => {
 			const m = this.modal({
-				title: __("Manager approval: {0}", [why]),
-				body: `<p>${__("A manager enters their login password to approve.")}</p>
+				title: __("Approval needed: {0}", [why]),
+				body: `<p class="rp-muted">${__("A manager or admin enters their login password to approve.")}</p>
 					<input class="rp-mp" type="password" autocomplete="off" placeholder="${__("Manager password")}">`,
 				footer: `<button class="rp-btn primary" data-ok>${__("Approve")}</button>`,
 				on_close: () => resolve(null),
@@ -282,30 +375,31 @@ class RPOS {
 		if (pwd == null) throw new Error("cancelled");
 		return pwd;
 	}
-
-	topbar(extra = "") {
-		const shift = this.boot.shift
-			? `<span class="rp-chip ok">${__("Shift open")}</span>`
-			: `<span class="rp-chip warn">${__("No shift")}</span>`;
-		const s = this.screen;
-		return `<div class="rpos-top">
-			<div class="rpos-brand">🍽️ ${esc(this.boot.outlet.outlet_name)} <small>· ${esc(this.session.staff_name)} (${__(this.role())})</small></div>
-			${extra}
-			${this.can("order") && this.can("kitchen") && s === "kitchen" ? `<button class="rp-btn" data-a="home">🪑 ${__("Tables")}</button>` : ""}
-			${this.can("kitchen") && this.can("order") && s !== "kitchen" ? `<button class="rp-btn" data-a="open_kds">👨‍🍳 ${__("Kitchen")}</button>` : ""}
-			${this.can("pay") ? `<button class="rp-btn" data-a="shift">${shift}</button>` : ""}
-			${this.can("pay") ? `<button class="rp-btn" data-a="bills">${__("Bills")}</button>` : ""}
-			${this.can("kitchen") ? `<button class="rp-btn" data-a="availability">${__("Sold out")}</button>` : ""}
-			${this.can("staff") ? `<button class="rp-btn" data-a="staff">👥 ${__("Staff")}</button>` : ""}
-			${this.can("staff") ? `<button class="rp-btn" data-a="reports">📊 ${__("Reports")}</button>` : ""}
-			<button class="rp-btn" data-a="logout">🔒 ${__("Log out")}</button>
-		</div>`;
+	number_prompt(title, value) {
+		return new Promise((resolve) => {
+			const m = this.modal({
+				title,
+				body: `<input type="number" class="rp-numin" value="${esc(value || "")}" inputmode="decimal" style="font-size:22px">`,
+				footer: `<button class="rp-btn primary" data-ok>${__("OK")}</button>`,
+				on_close: () => resolve(null),
+			});
+			m.$.find(".rp-numin").trigger("focus");
+			const ok = () => {
+				const v = Number(m.$.find(".rp-numin").val());
+				m.close(true);
+				resolve(isNaN(v) ? null : v);
+			};
+			m.$.on("click", "[data-ok]", ok);
+			m.$.on("keydown", ".rp-numin", (e) => e.key === "Enter" && ok());
+		});
+	}
+	confirm(msg) {
+		return new Promise((res) => frappe.confirm(msg, () => res(true), () => res(false)));
 	}
 
-	// ------------------------------------------------------------ kitchen screen (Kitchen + Manager)
+	// ------------------------------------------------------------ kitchen (Kitchen, Manager, Admin)
 	go_kitchen() {
 		if (!this.can("kitchen")) return this.go_tables();
-		this.screen = "kitchen";
 		this.order = null;
 		this.cart = [];
 		this.dirty = false;
@@ -314,24 +408,27 @@ class RPOS {
 		} catch (e) {
 			this.station = "";
 		}
-		this.$root.html(`${this.topbar(`<div class="rp-tabs rp-st" style="padding:0"></div>`)}
-			<div class="rpos-body rpos-scroll" style="display:block"><div class="rp-kds"></div></div>`);
-		this.$root.off("click.kds").on("click.kds", "[data-st]", (e) => {
+		const $c = this.shell("kitchen", __("Kitchen display"), this.outlet_sub(),
+			`<button class="rp-btn" data-a="availability">${icon("slash")} ${__("Sold out items")}</button>`);
+		$c.html(`<div class="rp-floorbar"><div class="rp-seg rp-st"></div>
+			<div class="rp-legend" style="margin-left:auto"><span><i style="background:var(--rp-reserved)"></i>${__("New")}</span>
+			<span><i style="background:var(--rp-billed)"></i>${__("Cooking")}</span><span><i style="background:var(--rp-free)"></i>${__("Ready")}</span>
+			<span><i style="background:var(--rp-busy)"></i>${__("Late")}</span></div></div>
+			<div class="rp-scroll" style="flex:1"><div class="rp-kds"></div></div>`);
+		$c.on("click", "[data-st]", (e) => {
 			this.station = e.currentTarget.dataset.st;
 			try {
 				localStorage.setItem("rpos_kds_station", this.station);
 			} catch (err) {
-				/* ignore */
+				/* private mode */
 			}
 			this.load_kitchen();
 		});
-		this.$root.off("click.kdsk").on("click.kdsk", "[data-k]", async (e) => {
+		$c.on("click", "[data-k]", async (e) => {
 			const d = e.currentTarget.dataset;
 			await this.call("set_kot_status", { token: this.tok(), kot: d.k, status: d.next });
 			this.load_kitchen();
 		});
-		clearInterval(this._kint);
-		clearInterval(this._ktick);
 		this._kint = setInterval(() => this.screen === "kitchen" && this.load_kitchen(true), 30000);
 		this._ktick = setInterval(() => this.kitchen_tick(), 15000);
 		this.load_kitchen();
@@ -348,7 +445,7 @@ class RPOS {
 		}
 		const stations = (this.boot.stations || []).map((s) => s.name);
 		this.$root.find(".rp-st").html(
-			["", ...stations].map((s) => `<button class="rp-tab ${this.station === s ? "on" : ""}" data-st="${esc(s)}">${esc(s || __("All stations"))}</button>`).join("")
+			["", ...stations].map((s) => `<button class="${this.station === s ? "on" : ""}" data-st="${esc(s)}">${esc(s || __("All stations"))}</button>`).join("")
 		);
 		const next = { New: ["Preparing", __("Start cooking")], Preparing: ["Ready", __("Mark ready")], Ready: ["Served", __("Served")] };
 		this.$root.find(".rp-kds").html(
@@ -358,17 +455,17 @@ class RPOS {
 							const [n, label] = next[k.status];
 							return `<div class="rp-kot ${k.status}" data-created="${esc(k.creation)}">
 							<div class="rp-kot-h"><div><b>${esc(k.table_name || k.order_type)}</b><br><small>${esc(k.name)} · ${__("Round")} ${k.round_no} · ${esc(k.waiter_name || "")}</small></div>
-							<div style="text-align:right"><span class="timer"></span><br><span class="rp-chip">${esc(k.station || "")}</span></div></div>
+							<div style="text-align:right"><span class="timer rp-num"></span><br><span class="rp-badge">${esc(k.station || "")}</span></div></div>
 							${k.items
 								.map(
-									(i) => `<div class="rp-kot-i ${i.voided ? "v" : ""}"><span class="q">${i.qty}×</span><b>${esc(i.item_name)}</b>${i.variant ? ` (${esc(i.variant)})` : ""}
-								${i.modifiers ? `<div class="s">+ ${esc(i.modifiers)}</div>` : ""}${i.notes ? `<div class="nt">⚠ ${esc(i.notes)}</div>` : ""}</div>`
+									(i) => `<div class="rp-kot-i ${i.voided ? "v" : ""}"><span class="q">${i.qty}x</span><b>${esc(i.item_name)}</b>${i.variant ? ` (${esc(i.variant)})` : ""}
+								${i.modifiers ? `<div class="s">+ ${esc(i.modifiers)}</div>` : ""}${i.notes ? `<div class="nt">${__("Note")}: ${esc(i.notes)}</div>` : ""}</div>`
 								)
 								.join("")}
 							<div class="rp-kot-f"><button class="rp-btn ${k.status === "Preparing" ? "green" : "primary"} big block" data-k="${esc(k.name)}" data-next="${n}">${label}</button></div></div>`;
 						})
 						.join("")
-				: `<div class="rp-empty" style="grid-column:1/-1;font-size:20px">✅ ${__("All caught up – no pending orders")}</div>`
+				: `<div class="rp-empty" style="grid-column:1/-1">${icon("check")}${__("All caught up. No pending tickets.")}</div>`
 		);
 		this.kitchen_tick();
 	}
@@ -377,177 +474,154 @@ class RPOS {
 		const now = moment().add(this.k_offset || 0, "ms");
 		this.$root.find(".rp-kot").each((i, el) => {
 			const mins = Math.floor(now.diff(moment(el.dataset.created), "seconds") / 60);
-			$(el).find(".timer").text(`⏱ ${mins} ${__("min")}`);
+			$(el).find(".timer").text(`${mins} ${__("min")}`);
 			el.classList.toggle("late", mins >= (this.k_delay || 15) && !el.classList.contains("Ready"));
 		});
 	}
 
-	// ------------------------------------------------------------ staff (Manager)
-	async a_staff() {
-		const rows = await this.call("list_staff", { token: this.tok() });
-		const m = this.modal({
-			title: __("Staff users"),
-			wide: true,
-			body: `${rows
-				.map(
-					(r) => `<button class="rp-list-row" data-s="${esc(r.name)}"><span class="grow"><b>${esc(r.staff_name)}</b><br><small>${esc(r.user || __("no login user"))}</small></span>
-					<span class="rp-chip">${__(r.role_type)}</span>${r.enabled ? "" : `<span class="rp-chip bad">${__("Disabled")}</span>`}</button>`
-				)
-				.join("")}`,
-			footer: `<button class="rp-btn primary" data-new>+ ${__("Add user")}</button>`,
-		});
-		m.$.on("click", "[data-new]", () => {
-			m.close(true);
-			this.staff_form({ enabled: 1, role_type: "Waiter" });
-		});
-		m.$.on("click", "[data-s]", (e) => {
-			m.close(true);
-			this.staff_form(rows.find((r) => r.name === e.currentTarget.dataset.s));
-		});
-	}
-	staff_form(s) {
-		const roles = [
-			["Waiter", __("Tables, orders, send to kitchen, print pre-bill")],
-			["Cashier", __("Everything a waiter does + payments, bills, shift")],
-			["Kitchen", __("Kitchen screen and sold-out items only")],
-			["Manager", __("Everything + users, tables, approvals, reports")],
-		];
-		let role = s.role_type;
-		const m = this.modal({
-			title: s.name ? __("Edit {0}", [s.staff_name]) : __("New user"),
-			body: `<div class="rp-field"><label>${__("Full name")}</label><input class="rp-sn" value="${esc(s.staff_name || "")}"></div>
-				<div class="rp-field"><label>${__("Login email")}</label><input class="rp-su" type="email" autocomplete="off"
-					value="${esc(s.user || "")}" ${s.user ? "disabled" : ""} placeholder="name@restaurant.com"></div>
-				<div class="rp-field"><label>${s.user ? __("New password (leave blank to keep)") : __("Password (min 6 characters)")}</label>
-					<input class="rp-sp" type="password" autocomplete="new-password"></div>
-				<div class="rp-label">${__("Role")}</div>
-				<div class="rp-roles">${roles.map(([r, d]) => `<button class="rp-list-row rp-role" data-r="${r}"><span class="grow"><b>${__(r)}</b><br><small>${d}</small></span></button>`).join("")}</div>
-				${s.name ? `<label><input type="checkbox" class="rp-se" ${s.enabled ? "checked" : ""} style="width:auto;min-height:0"> ${__("Active (can log in)")}</label>` : ""}`,
-			footer: `<button class="rp-btn primary big" data-ok>${__("Save")}</button>`,
-		});
-		const mark = () => m.$.find("[data-r]").each((i, el) => el.classList.toggle("on", el.dataset.r === role));
-		mark();
-		m.$.on("click", "[data-r]", (e) => ((role = e.currentTarget.dataset.r), mark()));
-		m.$.on("click", "[data-ok]", async () => {
-			const password = m.$.find(".rp-sp").val();
-			if (!s.user && password.length < 6) return this.toast(__("Password must be at least 6 characters"));
-			if (password && password.length < 6) return this.toast(__("Password must be at least 6 characters"));
-			await this.call("save_staff", {
-				token: this.tok(),
-				name: s.name || null,
-				staff_name: m.$.find(".rp-sn").val(),
-				email: m.$.find(".rp-su").val(),
-				password,
-				role_type: role,
-				enabled: s.name ? (m.$.find(".rp-se").is(":checked") ? 1 : 0) : 1,
-			});
-			m.close(true);
-			this.toast(__("Saved. They can now log in at {0}", [window.location.origin + "/login"]));
-			this.a_staff();
-		});
-	}
-
-	// ------------------------------------------------------------ tables
+	// ------------------------------------------------------------ floor
 	async go_tables() {
 		if (!this.can("order")) return this.go_kitchen();
-		this.screen = "tables";
 		this.order = null;
 		this.cart = [];
 		this.dirty = false;
-		this.$root.html(`${this.topbar(`
-			<button class="rp-btn primary" data-a="new_takeaway" data-t="Takeaway">🥡 ${__("Takeaway")}</button>
-			<button class="rp-btn primary" data-a="new_takeaway" data-t="Delivery">🛵 ${__("Delivery")}</button>
-			<button class="rp-btn" data-a="active_orders">${__("Open orders")}</button>
-			<button class="rp-btn" data-a="merge_tables">🔗 ${__("Merge tables")}</button>
-			${this.can("staff") ? `<button class="rp-btn" data-a="add_table">➕ ${__("Add table")}</button>` : ""}`)}
-			<div class="rpos-body" style="flex-direction:column"><div class="rp-tabs rp-floor-tabs"></div>
-			<div class="rp-legend">
-				<span><i style="background:var(--rp-green)"></i>${__("Free")}</span><span><i style="background:var(--rp-red)"></i>${__("Occupied")}</span>
-				<span><i style="background:var(--rp-amber)"></i>${__("Bill printed")}</span><span><i style="background:var(--rp-blue)"></i>${__("Reserved")}</span>
-				<span><i style="background:var(--rp-grey)"></i>${__("Cleaning")}</span></div>
-			<div class="rpos-scroll" style="flex:1"><div class="rp-table-grid"></div></div></div>`);
+		const floors = this.boot.floors || [];
+		if (this.floor === null && floors.length) this.floor = floors[0].name;
+		const $c = this.shell("floor", __("Floor"), this.outlet_sub(), `
+			<button class="rp-btn primary" data-a="new_takeaway" data-t="Takeaway">${icon("bag")} ${__("Takeaway")}</button>
+			<button class="rp-btn primary" data-a="new_takeaway" data-t="Delivery">${icon("truck")} ${__("Delivery")}</button>
+			<button class="rp-btn" data-a="active_orders">${icon("list")} ${__("Open orders")}</button>
+			<button class="rp-btn" data-a="merge_tables">${icon("link")} ${__("Merge")}</button>
+			${this.can("pay") ? `<button class="rp-btn" data-a="shift">${this.boot.shift ? `<span class="rp-badge ok">${__("Shift open")}</span>` : `<span class="rp-badge warn">${__("No shift")}</span>`}</button>` : ""}`);
+		$c.html(`<div class="rp-floorbar">
+				<div class="rp-pills rp-floor-tabs"></div>
+				<div class="rp-seg rp-viewseg"><button data-a="view" data-v="plan">${icon("layout")} ${__("Plan")}</button><button data-a="view" data-v="grid">${icon("grid")} ${__("Cards")}</button></div>
+				${this.can("manage") ? `<button class="rp-btn" data-a="edit_layout">${icon("move")} ${__("Edit floor")}</button>` : ""}
+				<div class="rp-stats"></div>
+			</div>
+			<div class="rp-floor-body"><div class="rp-legend" style="margin-bottom:10px">
+				<span><i style="background:var(--rp-free)"></i>${__("Free")}</span><span><i style="background:var(--rp-busy)"></i>${__("Occupied")}</span>
+				<span><i style="background:var(--rp-billed)"></i>${__("Bill printed")}</span><span><i style="background:var(--rp-reserved)"></i>${__("Reserved")}</span>
+				<span><i style="background:var(--rp-cleaning)"></i>${__("Cleaning")}</span></div>
+				<div class="rp-floor-view" style="flex:1;min-height:0;display:flex;flex-direction:column"></div></div>`);
+		this._tint = setInterval(() => this.screen === "floor" && !this.editing && this.load_tables(), 60000);
 		await this.load_tables();
 	}
-	async load_tables() {
-		if (this.screen !== "tables") return;
-		this.tables = await this.call("get_tables", {}, false);
-		const floors = this.boot.floors;
-		this.$root.find(".rp-floor-tabs").html(
-			[{ name: null, floor_name: __("All") }, ...floors]
-				.map((f) => `<button class="rp-tab ${this.floor === f.name ? "on" : ""}" data-a="floor" data-f="${esc(f.name || "")}">${esc(f.floor_name)}</button>`)
-				.join("")
-		);
-		const list = this.tables.filter((t) => !this.floor || t.floor === this.floor);
-		const now = frappe.datetime.now_datetime();
-		this.$root.find(".rp-table-grid").html(
-			list.length
-				? list
-						.map((t) => {
-							const st = t.status === "Occupied" && t.order_status === "Billed" ? "Billed" : t.status;
-							const mins = t.order_since ? Math.round(frappe.datetime.get_minute_diff(now, t.order_since)) : null;
-							return `<button class="rp-table ${st}" data-a="table" data-t="${esc(t.name)}">
-							<b>${esc(t.table_name)}</b>
-							<span class="meta">${t.current_order ? `👥 ${t.guests || 1} · ⏱ ${mins}m${t.waiter_name ? " · " + esc(t.waiter_name) : ""}` : `${t.capacity} ${__("seats")} · ${__(st)}`}</span>
-							<span class="amt">${t.current_order ? this.fmt(t.order_total) : ""}</span></button>`;
-						})
-						.join("")
-				: `<div class="rp-empty">${this.can("staff") ? __("No tables yet. Tap “Add table”.") : __("No tables yet. Ask a manager to add tables.")}</div>`
-		);
+	a_view(d) {
+		this.view = d.v;
+		this.render_floor();
 	}
-	a_add_table() {
+	a_floor(d) {
+		this.floor = d.f || "";
+		this.render_floor();
+	}
+	async load_tables() {
+		if (this.screen !== "floor") return;
+		this.tables = await this.call("get_tables", {}, false);
+		this.render_floor();
+	}
+	floor_tables(floor) {
+		return (this.tables || []).filter((t) => (floor ? t.floor === floor : true));
+	}
+	table_state(t) {
+		return t.status === "Occupied" && t.order_status === "Billed" ? "Billed" : t.status;
+	}
+	render_floor() {
+		if (this.screen !== "floor" || this.editing) return;
 		const floors = this.boot.floors || [];
-		const m = this.modal({
-			title: __("Add table"),
-			body: `<div class="rp-field"><label>${__("Table name / number")}</label><input class="rp-tn" placeholder="T11"></div>
-				<div class="rp-field"><label>${__("Seats")}</label><input class="rp-tc" type="number" min="1" value="4" inputmode="numeric"></div>
-				<div class="rp-field"><label>${__("Floor / area")}</label><select class="rp-tf">
-					${floors.map((f) => `<option value="${esc(f.name)}" ${this.floor === f.name ? "selected" : ""}>${esc(f.floor_name)}</option>`).join("")}
-					<option value="__new">+ ${__("New floor / area")}</option></select></div>
-				<div class="rp-field rp-tnf" style="display:${floors.length ? "none" : "block"}"><label>${__("New floor name")}</label><input class="rp-tfn" placeholder="${__("Terrace")}"></div>`,
-			footer: `<button class="rp-btn primary big" data-ok>${__("Add table")}</button>`,
-		});
-		if (!floors.length) m.$.find(".rp-tf").val("__new");
-		m.$.find(".rp-tn").trigger("focus");
-		m.$.on("change", ".rp-tf", (e) => m.$.find(".rp-tnf").toggle(e.target.value === "__new"));
-		m.$.on("click", "[data-ok]", async () => {
-			const floor = m.$.find(".rp-tf").val();
-			const name = m.$.find(".rp-tn").val().trim();
-			if (!name) return this.toast(__("Enter a table name"));
-			this.boot.floors = await this.call("add_table", {
-				token: this.tok(),
-				table_name: name,
-				capacity: m.$.find(".rp-tc").val(),
-				floor: floor === "__new" ? null : floor,
-				new_floor: floor === "__new" ? m.$.find(".rp-tfn").val() : null,
+		const tabs = [...floors.map((f) => ({ name: f.name, label: f.floor_name, ar: f.floor_name_ar })), { name: "", label: __("All floors") }];
+		this.$root.find(".rp-floor-tabs").html(
+			tabs.map((f) => `<button class="rp-pill ${this.floor === f.name ? "on" : ""}" data-a="floor" data-f="${esc(f.name)}">${esc(f.label)}${f.ar ? `<small class="ar">${esc(f.ar)}</small>` : ""}</button>`).join("")
+		);
+		const plan = this.view === "plan" && this.floor;
+		this.$root.find(".rp-viewseg button").each((i, el) => el.classList.toggle("on", el.dataset.v === (plan ? "plan" : "grid")));
+		const list = this.floor_tables(this.floor);
+		const busy = list.filter((t) => t.current_order);
+		const guests = busy.reduce((s, t) => s + (t.guests || 0), 0);
+		const seats = list.reduce((s, t) => s + (t.capacity || 0), 0);
+		this.$root.find(".rp-stats").html(`<span class="rp-badge ok">${list.length - busy.length} ${__("free")}</span>
+			<span class="rp-badge bad">${busy.length} ${__("occupied")}</span><span class="rp-badge">${guests} / ${seats} ${__("seats")}</span>`);
+		const $v = this.$root.find(".rp-floor-view");
+		if (!list.length) {
+			$v.html(`<div class="rp-empty">${icon("layout")}${this.can("manage") ? __("No tables on this floor yet. Use Edit floor to add tables.") : __("No tables yet. Ask a manager to add tables.")}</div>`);
+			return;
+		}
+		if (plan) {
+			$v.html(`<div class="rp-plan-wrap"><div class="rp-plan">${this.plan_tables_html(list)}</div></div>`);
+		} else {
+			const groups = this.floor ? [[null, list]] : floors.map((f) => [f, list.filter((t) => t.floor === f.name)]).concat([[{ floor_name: __("No floor") }, list.filter((t) => !t.floor)]]);
+			$v.html(`<div class="rp-scroll" style="flex:1">${groups
+				.filter(([, l]) => l.length)
+				.map(([f, l]) => `${f ? `<div class="rp-floor-h">${esc(f.floor_name)}</div>` : ""}<div class="rp-tgrid">${l.map((t) => this.table_card_html(t)).join("")}</div>`)
+				.join("")}</div>`);
+		}
+	}
+	table_meta(t) {
+		const now = frappe.datetime.now_datetime();
+		const mins = t.order_since ? Math.max(0, Math.round(frappe.datetime.get_minute_diff(now, t.order_since))) : null;
+		return { mins, late: mins != null && mins > 90 };
+	}
+	table_card_html(t) {
+		const st = this.table_state(t);
+		const { mins } = this.table_meta(t);
+		return `<button class="rp-tcard ${st}" data-a="table" data-t="${esc(t.name)}">
+			<b>${esc(t.table_name)}</b>
+			<span class="m">${t.current_order ? `${t.guests || 1} ${__("guests")} · ${mins} ${__("min")}${t.waiter_name ? " · " + esc(t.waiter_name) : ""}` : `${t.capacity} ${__("seats")} · ${esc(t.shape || "")} · ${__(st)}`}</span>
+			<span class="a">${t.current_order ? this.fmt(t.order_total) : ""}</span></button>`;
+	}
+	// Places tables that were never positioned (x = y = 0) in a tidy grid so the plan is usable at once.
+	layout_of(list) {
+		const unplaced = list.filter((t) => !t.pos_x && !t.pos_y);
+		const out = {};
+		list.forEach((t) => (out[t.name] = { x: t.pos_x || 0, y: t.pos_y || 0, w: t.width || 100, h: t.height || 100 }));
+		if (unplaced.length > 1 || (unplaced.length === 1 && list.length === 1)) {
+			const cols = Math.max(1, Math.ceil(Math.sqrt(unplaced.length * 1.7)));
+			const cw = 1000 / cols;
+			const rows = Math.ceil(unplaced.length / cols);
+			const ch = 600 / Math.max(rows, 1);
+			unplaced.forEach((t, i) => {
+				const w = Math.min(t.width || (["Rectangle", "Booth", "Majlis"].includes(t.shape) ? 150 : 100), cw - 30);
+				const h = Math.min(t.height || 100, ch - 30);
+				out[t.name] = { x: Math.round((i % cols) * cw + (cw - w) / 2), y: Math.round(Math.floor(i / cols) * ch + (ch - h) / 2), w: Math.round(w), h: Math.round(h) };
 			});
-			m.close(true);
-			this.toast(__("Table {0} added", [name]));
-			this.load_tables();
-		});
+		}
+		return out;
+	}
+	plan_tables_html(list, editing) {
+		const pos = this.layout_of(list);
+		this._plan_pos = pos;
+		return list
+			.map((t) => {
+				const p = pos[t.name];
+				const st = this.table_state(t);
+				const { mins, late } = this.table_meta(t);
+				const style = `left:${p.x / 10}%;top:${p.y / 6}%;width:${p.w / 10}%;height:${p.h / 6}%`;
+				return `<button class="rp-pt ${esc(t.shape || "Square")} ${st} ${late && !editing ? "late" : ""}" style="${style}" data-pt="${esc(t.name)}" ${editing ? "" : `data-a="table" data-t="${esc(t.name)}"`}>
+					<b>${esc(t.table_name)}</b>
+					${t.current_order && !editing ? `<span class="m">${t.guests || 1}/${t.capacity} · ${mins}m</span><span class="a">${this.fmt(t.order_total)}</span>` : `<span class="m">${t.capacity} ${__("seats")}</span>`}
+					${editing ? `<span class="rp-handle" data-h="${esc(t.name)}"></span>` : ""}</button>`;
+			})
+			.join("");
 	}
 	async a_merge_tables() {
 		const busy = (t) => !!t.current_order;
-		const target = await this.pick_table(__("Merge: choose the table that KEEPS the order"), busy);
+		const target = await this.pick_table(__("Merge: choose the table that keeps the order"), busy);
 		if (!target) return;
 		const source = await this.pick_table(__("Which table joins {0}?", [target.table_name]), (t) => busy(t) && t.current_order !== target.current_order);
 		if (!source) return;
-		frappe.confirm(__("Move all items of {0} into {1}? Both tables will share one bill.", [source.table_name, target.table_name]), async () => {
-			await this.call("merge_orders", { token: this.tok(), target_order: target.current_order, source_order: source.current_order });
-			this.toast(__("Merged {0} into {1}", [source.table_name, target.table_name]));
-			this.load_tables();
-		});
-	}
-	a_floor(d) {
-		this.floor = d.f || null;
+		if (!(await this.confirm(__("Move all items of {0} into {1}? Both tables will share one bill.", [source.table_name, target.table_name])))) return;
+		await this.call("merge_orders", { token: this.tok(), target_order: target.current_order, source_order: source.current_order });
+		this.toast(__("Merged {0} into {1}", [source.table_name, target.table_name]));
 		this.load_tables();
 	}
 	async a_table(d) {
 		const t = this.tables.find((x) => x.name === d.t);
+		if (!t) return;
 		if (t.status === "Cleaning" || t.status === "Reserved") {
 			const m = this.modal({
 				title: t.table_name,
 				body: `<p>${__("This table is {0}.", [__(t.status)])}</p>`,
-				footer: `<button class="rp-btn" data-s="Available">${__("Mark Free")}</button>
+				footer: `<button class="rp-btn" data-s="Available">${__("Mark free")}</button>
 					${t.status === "Reserved" ? `<button class="rp-btn primary" data-open>${__("Seat guests")}</button>` : ""}`,
 			});
 			m.$.on("click", "[data-s]", async () => {
@@ -565,12 +639,12 @@ class RPOS {
 		this.start_dine_in(t);
 	}
 	start_dine_in(t) {
+		const counts = [1, 2, 3, 4, 5, 6, 8, 10, 12, 14].filter((n) => n <= Math.max(t.capacity || 4, 4) + 2);
 		const m = this.modal({
-			title: __("Table {0} – how many guests?", [t.table_name]),
-			body: `<div class="rp-opts">${[1, 2, 3, 4, 5, 6, 7, 8, 10, 12]
-				.map((n) => `<button class="rp-opt" data-g="${n}" style="min-width:64px">${n}</button>`)
-				.join("")}</div>
-				<button class="rp-btn block" data-res>${__("Mark as Reserved instead")}</button>`,
+			title: __("Table {0}: how many guests?", [t.table_name]),
+			body: `<p class="rp-muted">${t.capacity} ${__("seats")}${t.zone ? " · " + esc(t.zone) : ""}</p>
+				<div class="rp-opts">${counts.map((n) => `<button class="rp-opt" data-g="${n}" style="min-width:64px">${n}</button>`).join("")}</div>
+				<button class="rp-btn block" data-res>${__("Mark as reserved instead")}</button>`,
 		});
 		m.$.on("click", "[data-g]", async (e) => {
 			m.close(true);
@@ -598,14 +672,11 @@ class RPOS {
 			title: __("Open orders"),
 			wide: true,
 			body: rows.length
-				? rows
-						.map(
-							(r) => `<button class="rp-list-row" data-o="${esc(r.name)}"><span class="grow"><b>${esc(r.table_name || __(r.order_type))}</b>
-							· ${esc(r.name)}<br><small>${frappe.datetime.prettyDate(r.creation)}</small></span>
-							<span class="rp-chip ${r.status === "On Hold" ? "warn" : ""}">${__(r.status)}</span><b>${this.fmt(r.net_total)}</b></button>`
-						)
-						.join("")
-				: `<div class="rp-empty">${__("No open orders")}</div>`,
+				? `<table class="rp-tbl"><thead><tr><th>${__("Table / type")}</th><th>${__("Order")}</th><th>${__("Started")}</th><th>${__("Status")}</th><th class="r">${__("Total")}</th></tr></thead><tbody>
+					${rows.map((r) => `<tr class="click" data-o="${esc(r.name)}"><td><b>${esc(r.table_name || __(r.order_type))}</b></td><td>${esc(r.name)}</td>
+						<td>${frappe.datetime.prettyDate(r.creation)}</td><td><span class="rp-badge ${r.status === "On Hold" ? "warn" : r.status === "Billed" ? "info" : ""}">${__(r.status)}</span></td>
+						<td class="r"><b>${this.fmt(r.net_total)}</b></td></tr>`).join("")}</tbody></table>`
+				: `<div class="rp-empty">${icon("list")}${__("No open orders")}</div>`,
 		});
 		m.$.on("click", "[data-o]", (e) => {
 			m.close(true);
@@ -620,7 +691,6 @@ class RPOS {
 	}
 	show_order(o) {
 		this.order = o;
-		// unsent lines become the editable cart
 		this.cart = o.items
 			.filter((r) => r.kot_status === "Pending" && !r.voided)
 			.map((r) => ({
@@ -634,10 +704,8 @@ class RPOS {
 				rate: r.rate,
 			}));
 		this.dirty = false;
-		if (this.screen !== "order") {
-			this.screen = "order";
-			this.render_order();
-		} else this.render_cart();
+		if (this.screen !== "order") this.render_order();
+		else this.render_cart();
 	}
 	modifier_ids_from_names(menu_item, names) {
 		if (!names) return [];
@@ -649,54 +717,65 @@ class RPOS {
 		return ids;
 	}
 	render_order() {
+		const o = this.order;
+		const title = o.table_name ? __("Table {0}", [o.table_name]) : __(o.order_type);
+		const $c = this.shell("order", title, `${esc(o.name)} · ${this.outlet_sub()}`, `<button class="rp-btn" data-a="back">${icon("back")} ${__("Floor")}</button>`);
 		const cats = this.boot.categories;
-		if (!this.cat && cats.length) this.cat = "__all";
-		this.$root.html(`${this.topbar(`<button class="rp-btn" data-a="back">← ${__("Tables")}</button>`)}
-			<div class="rpos-body order">
-				<div class="rp-cats rpos-scroll">
-					<button class="rp-cat ${this.cat === "__all" ? "on" : ""}" data-a="cat" data-c="__all">${__("All")}</button>
-					${cats.map((c) => `<button class="rp-cat ${this.cat === c.name ? "on" : ""}" style="--c:${esc(c.color || "")}" data-a="cat" data-c="${esc(c.name)}">${esc(c.category_name)}</button>`).join("")}
+		$c.html(`<div class="rp-order">
+			<div class="rp-menu">
+				<div class="rp-menu-top">
+					<div class="rp-searchbox">${icon("search")}<input class="rp-input rp-search-in" placeholder="${__("Search dishes")}" value="${esc(this.search)}"></div>
+					<div class="rp-pills">
+						<button class="rp-pill ${this.cat === "__all" ? "on" : ""}" data-a="cat" data-c="__all">${__("All")}<small>${__("Everything")}</small></button>
+						${cats.map((c) => `<button class="rp-pill ${this.cat === c.name ? "on" : ""}" data-a="cat" data-c="${esc(c.name)}">${esc(c.category_name)}${c.category_name_ar ? `<small class="ar">${esc(c.category_name_ar)}</small>` : ""}</button>`).join("")}
+					</div>
 				</div>
-				<div class="rp-menu">
-					<div class="rp-search"><input class="rp-search-in" placeholder="🔍 ${__("Search menu…")}" value="${esc(this.search)}"></div>
-					<div class="rpos-scroll" style="flex:1"><div class="rp-items"></div></div>
-				</div>
-				<div class="rp-cart"></div>
-			</div>`);
+				<div class="rp-scroll" style="flex:1"><div class="rp-items"></div></div>
+			</div>
+			<div class="rp-cart"></div></div>`);
 		this.render_items();
 		this.render_cart();
 	}
 	a_cat(d) {
 		this.cat = d.c;
-		this.$root.find(".rp-cat").removeClass("on");
-		this.$root.find(`.rp-cat[data-c="${CSS.escape(d.c)}"]`).addClass("on");
+		this.$root.find(".rp-menu .rp-pill").each((i, el) => el.classList.toggle("on", el.dataset.c === d.c));
 		this.render_items();
+	}
+	item_color(i) {
+		const cats = this.boot.categories || [];
+		const c = cats.find((x) => x.name === i.category);
+		return (c && c.color) || RP_COLORS[Math.abs((i.item_name || "").length) % RP_COLORS.length];
 	}
 	render_items() {
 		const q = (this.search || "").toLowerCase().trim();
 		const counts = {};
 		this.cart.forEach((l) => (counts[l.menu_item] = (counts[l.menu_item] || 0) + l.qty));
-		const list = this.boot.items.filter(
-			(i) => (q ? (i.item_name || "").toLowerCase().includes(q) || (i.item || "").toLowerCase().includes(q) : this.cat === "__all" || i.category === this.cat)
+		const list = this.boot.items.filter((i) =>
+			q
+				? (i.item_name || "").toLowerCase().includes(q) || (i.item || "").toLowerCase().includes(q) || (i.item_name_ar || "").includes(q)
+				: this.cat === "__all" || i.category === this.cat
 		);
 		const dot = (t) => (t === "Veg" ? `<span class="rp-dot"></span>` : t === "Non-Veg" ? `<span class="rp-dot nv"></span>` : t === "Egg" ? `<span class="rp-dot egg"></span>` : "");
 		this.$root.find(".rp-items").html(
 			list.length
 				? list
-						.map(
-							(i) => `<button class="rp-item ${i.available ? "" : "na"}" data-a="add" data-i="${esc(i.name)}">
-						${i.image ? `<img src="${esc(i.image)}" loading="lazy" alt="">` : ""}
-						${counts[i.name] ? `<span class="qtyb">${counts[i.name]}</span>` : ""}
-						<span class="nm">${dot(i.food_type)}${esc(i.item_name)}</span>
-						<span class="pr">${i.available ? (i.variants.length ? __("from") + " " + this.fmt(Math.min(...i.variants.map((v) => v.rate))) : this.fmt(i.price)) : __("Not available")}</span></button>`
-						)
+						.map((i) => {
+							const price = i.variants.length ? __("from") + " " + this.fmt(Math.min(...i.variants.map((v) => v.rate))) : this.fmt(i.price);
+							return `<button class="rp-item ${i.available ? "" : "na"}" data-a="add" data-i="${esc(i.name)}">
+							${i.image ? `<img class="ph" src="${esc(i.image)}" loading="lazy" alt="">` : `<span class="ph ini" style="--c:${esc(this.item_color(i))}">${esc((i.item_name || "?")[0])}</span>`}
+							${i.is_signature ? `<span class="sig">${__("Signature")}</span>` : ""}
+							${counts[i.name] ? `<span class="qtyb">${counts[i.name]}</span>` : ""}
+							<span class="bd"><span class="nm">${dot(i.food_type)}${esc(i.item_name)}</span>
+							${i.item_name_ar ? `<span class="nm-ar ar">${esc(i.item_name_ar)}</span>` : ""}
+							<span class="ft"><span class="pr">${i.available ? price : __("Sold out")}</span>${i.calories ? `<span class="kc">${icon("flame")}${i.calories} ${__("kcal")}</span>` : ""}</span></span></button>`;
+						})
 						.join("")
-				: `<div class="rp-empty">${__("No items. Add menu items in RPOS Menu Item.")}</div>`
+				: `<div class="rp-empty" style="grid-column:1/-1">${icon("book")}${__("No dishes found.")}</div>`
 		);
 	}
 	a_add(d) {
 		const it = this.boot.items.find((i) => i.name === d.i);
-		if (!it.available) return this.toast(__("{0} is not available", [it.item_name]));
+		if (!it.available) return this.toast(__("{0} is sold out", [it.item_name]));
 		if (!it.variants.length && !it.modifier_groups.length) {
 			const same = this.cart.find((l) => l.menu_item === it.name && !l.variant && !l.modifiers.length && !l.notes);
 			if (same) same.qty += 1;
@@ -711,18 +790,20 @@ class RPOS {
 	item_options(it, line) {
 		const groups = it.modifier_groups.map((g) => this.boot.modifier_groups[g]).filter(Boolean);
 		let variant = line ? line.variant : it.variants[0] && it.variants[0].name;
-		let mods = new Set(line ? line.modifiers : []);
+		const mods = new Set(line ? line.modifiers : []);
 		let qty = line ? line.qty : 1;
 		const body = () => `
+			${it.image ? `<img src="${esc(it.image)}" alt="" style="width:100%;aspect-ratio:16/7;object-fit:cover;border-radius:10px;margin-bottom:12px">` : ""}
+			${it.item_name_ar ? `<p class="ar" style="margin:-4px 0 10px;text-align:right">${esc(it.item_name_ar)}</p>` : ""}
 			${it.variants.length ? `<div class="rp-label">${__("Portion")}</div><div class="rp-opts">${it.variants.map((v) => `<button class="rp-opt ${variant === v.name ? "on" : ""}" data-v="${esc(v.name)}">${esc(v.name)}<small>${this.fmt(v.rate)}</small></button>`).join("")}</div>` : ""}
 			${groups
 				.map(
 					(g) => `<div class="rp-label">${esc(g.name)} <small>${g.min ? __("required") : __("optional")}${g.max ? " · " + __("max {0}", [g.max]) : ""}</small></div>
-				<div class="rp-opts">${g.options.map((o) => `<button class="rp-opt ${mods.has(o.id) ? "on" : ""}" data-m="${esc(o.id)}" data-g="${esc(g.name)}">${esc(o.name)}${o.price ? `<small>+${this.fmt(o.price)}</small>` : ""}</button>`).join("")}</div>`
+				<div class="rp-opts">${g.options.map((o) => `<button class="rp-opt ${mods.has(o.id) ? "on" : ""}" data-m="${esc(o.id)}" data-g="${esc(g.name)}">${esc(o.name)}${o.price ? `<small>${o.price > 0 ? "+" : ""}${this.fmt(o.price)}</small>` : ""}</button>`).join("")}</div>`
 				)
 				.join("")}
-			<div class="rp-label">${__("Note for kitchen")}</div><input class="rp-note" value="${esc(line ? line.notes : "")}" placeholder="${__("e.g. less oil, no onion")}">
-			<div class="rp-label" style="margin-top:12px">${__("Quantity")}</div><div class="rp-qty"><button data-q="-1">−</button><span class="rp-q">${qty}</span><button data-q="1">+</button></div>`;
+			<div class="rp-label">${__("Note for kitchen")}</div><input class="rp-note" value="${esc(line ? line.notes : "")}" placeholder="${__("e.g. less salt, no onion")}">
+			<div class="rp-label" style="margin-top:12px">${__("Quantity")}</div><div class="rp-qty"><button data-q="-1">${icon("minus")}</button><span class="rp-q">${qty}</span><button data-q="1">${icon("plus")}</button></div>`;
 		const m = this.modal({ title: it.item_name, body: body(), footer: `<button class="rp-btn primary big" data-ok>${line ? __("Update") : __("Add to order")}</button>` });
 		const redraw = () => {
 			const note = m.$.find(".rp-note").val();
@@ -774,7 +855,6 @@ class RPOS {
 			this.render_items();
 		});
 	}
-
 	render_cart() {
 		const o = this.order;
 		if (!o) return;
@@ -782,22 +862,22 @@ class RPOS {
 		const sent_total = sent.reduce((s, r) => s + (r.voided ? 0 : r.qty * r.rate), 0);
 		const cart_total = this.cart.reduce((s, l) => s + l.qty * l.rate, 0);
 		const title = o.table_name ? __("Table {0}", [o.table_name]) : __(o.order_type);
-		const st_chip = { Sent: "", Preparing: "warn", Ready: "ok", Served: "ok" };
+		const st_badge = { Sent: "info", Preparing: "warn", Ready: "ok", Served: "ok" };
 		const drafts = (o.bills || []).filter((b) => b.status === "Draft");
 		const paid = (o.bills || []).filter((b) => b.status === "Paid");
+		const n_new = this.cart.reduce((s, l) => s + l.qty, 0);
 		this.$root.find(".rp-cart").html(`
-			<div class="rp-cart-head"><h3>${esc(title)}</h3>
-				<span class="rp-chip">${esc(o.name)}</span>
-				<button class="rp-btn" data-a="guests">👥 ${o.guests}</button>
-				<button class="rp-btn" data-a="more">⋯ ${__("More")}</button></div>
-			<div class="rp-lines rpos-scroll">
-				${o.customer && o.customer !== this.boot.outlet.customer ? `<div class="rp-sec">👤 ${esc(o.customer)}</div>` : ""}
+			<div class="rp-cart-h"><h3>${esc(title)}</h3>
+				<div class="acts"><button class="rp-btn sm" data-a="guests">${icon("users")} ${o.guests}</button>
+				<button class="rp-btn sm" data-a="more">${icon("more")} ${__("More")}</button></div></div>
+			<div class="rp-lines">
+				${o.customer && o.customer !== this.boot.outlet.customer ? `<div class="rp-sec">${icon("user")} ${esc(o.customer)}</div>` : ""}
 				${this.cart.length ? `<div class="rp-sec">${__("New items (not sent)")}</div>` : ""}
 				${this.cart
 					.map(
 						(l, i) => `<div class="rp-line"><div class="info" data-a="edit_line" data-i="${i}"><div class="n">${esc(l.item_name)}${l.variant ? ` (${esc(l.variant)})` : ""}</div>
-						<div class="s">${esc(l.mod_names || "")}${l.notes ? " · 📝 " + esc(l.notes) : ""}</div></div>
-						<div class="rp-qty"><button data-a="qty" data-i="${i}" data-d="-1">−</button><span>${l.qty}</span><button data-a="qty" data-i="${i}" data-d="1">+</button></div>
+						<div class="s">${esc(l.mod_names || "")}${l.notes ? (l.mod_names ? " · " : "") + __("Note") + ": " + esc(l.notes) : ""}</div></div>
+						<div class="rp-qty"><button data-a="qty" data-i="${i}" data-d="-1">${icon("minus")}</button><span>${l.qty}</span><button data-a="qty" data-i="${i}" data-d="1">${icon("plus")}</button></div>
 						<div class="amt">${this.fmt(l.qty * l.rate)}</div></div>`
 					)
 					.join("")}
@@ -805,21 +885,21 @@ class RPOS {
 				${sent
 					.map(
 						(r) => `<div class="rp-line ${r.voided ? "void" : ""}" ${r.voided ? "" : `data-a="sent_line" data-r="${esc(r.name)}"`}>
-						<div class="info"><div class="n">${r.qty || r.void_qty} × ${esc(r.item_name)}${r.variant ? ` (${esc(r.variant)})` : ""}</div>
-						<div class="s">${esc(r.modifiers || "")}${r.notes ? " · 📝 " + esc(r.notes) : ""}${r.void_qty ? ` · <span style="color:var(--rp-red)">${__("voided {0}", [r.void_qty])}</span>` : ""}</div></div>
-						<span class="rp-chip ${st_chip[r.kot_status] || ""}">${r.voided ? __("Void") : __(r.kot_status)}</span>
+						<div class="info"><div class="n">${r.qty || r.void_qty} x ${esc(r.item_name)}${r.variant ? ` (${esc(r.variant)})` : ""}</div>
+						<div class="s">${esc(r.modifiers || "")}${r.notes ? " · " + esc(r.notes) : ""}${r.void_qty ? ` · <span style="color:var(--rp-red)">${__("voided {0}", [r.void_qty])}</span>` : ""}</div></div>
+						<span class="rp-badge ${r.voided ? "bad" : st_badge[r.kot_status] || ""}">${r.voided ? __("Void") : __(r.kot_status)}</span>
 						<div class="amt">${this.fmt(r.voided ? 0 : r.qty * r.rate)}</div></div>`
 					)
 					.join("")}
-				${!sent.length && !this.cart.length ? `<div class="rp-empty">${__("Tap menu items to add them")}</div>` : ""}
+				${!sent.length && !this.cart.length ? `<div class="rp-empty">${icon("plus")}${__("Tap dishes to add them")}</div>` : ""}
 				${paid.length ? `<div class="rp-sec">${__("Paid bills")}: ${paid.map((b) => esc(b.name) + " " + this.fmt(b.payable_amount)).join(", ")}</div>` : ""}
 			</div>
-			<div class="rp-cart-foot">
-				<div class="rp-total"><span>${__("Total")}</span><span>${this.fmt(sent_total + cart_total)}</span></div>
-				<button class="rp-btn primary big block" data-a="send_kot" ${this.cart.length ? "" : "disabled"}>🔥 ${__("Send to Kitchen")} ${this.cart.length ? `(${this.cart.reduce((s, l) => s + l.qty, 0)})` : ""}</button>
+			<div class="rp-cart-f">
+				<div class="rp-total"><span>${__("Total")}</span><b>${this.fmt(sent_total + cart_total)}</b></div>
+				<button class="rp-btn primary big block" data-a="send_kot" ${this.cart.length ? "" : "disabled"}>${icon("send")} ${__("Send to kitchen")}${n_new ? ` (${n_new})` : ""}</button>
 				<div class="${this.can("pay") ? "rp-row2" : ""}">
-					<button class="rp-btn big ${this.can("pay") ? "" : "block"}" data-a="prebill" ${sent.length ? "" : "disabled"}>🧾 ${__("Print Pre-bill")}</button>
-					${this.can("pay") ? `<button class="rp-btn green big" data-a="pay" ${sent.length || this.cart.length ? "" : "disabled"}>💳 ${__("Pay")}${drafts.length > 1 ? ` (${drafts.length})` : ""}</button>` : ""}
+					<button class="rp-btn big ${this.can("pay") ? "" : "block"}" data-a="prebill" ${sent.length ? "" : "disabled"}>${icon("printer")} ${__("Pre-bill")}</button>
+					${this.can("pay") ? `<button class="rp-btn gold big" data-a="pay" ${sent.length || this.cart.length ? "" : "disabled"}>${icon("card")} ${__("Pay")}${drafts.length > 1 ? ` (${drafts.length})` : ""}</button>` : ""}
 				</div>
 			</div>`);
 	}
@@ -836,17 +916,20 @@ class RPOS {
 		const it = this.boot.items.find((i) => i.name === l.menu_item);
 		if (it) this.item_options(it, l);
 	}
+	cart_payload() {
+		return this.cart.map((l) => ({ menu_item: l.menu_item, variant: l.variant, modifiers: l.modifiers, qty: l.qty, notes: l.notes }));
+	}
 	async save(send_kot) {
 		const o = await this.call("save_order", {
 			token: this.tok(),
 			order: this.order.name,
 			version: this.order.version,
-			lines: this.cart.map((l) => ({ menu_item: l.menu_item, variant: l.variant, modifiers: l.modifiers, qty: l.qty, notes: l.notes })),
+			lines: this.cart_payload(),
 			send_kot: send_kot ? 1 : 0,
 		});
 		this.show_order(o);
 		if (o.new_kots && o.new_kots.length) {
-			this.toast(__("Sent {0} KOT(s) to kitchen", [o.new_kots.length]));
+			this.toast(__("Sent {0} ticket(s) to the kitchen", [o.new_kots.length]));
 			if (this.boot.outlet.auto_print_kot) o.new_kots.forEach((k) => this.print_kot(k));
 		}
 		return o;
@@ -864,35 +947,15 @@ class RPOS {
 		const o = await this.call("save_order", { token: this.tok(), order: this.order.name, version: this.order.version, lines: this.cart_payload(), guests: g });
 		this.show_order(o);
 	}
-	cart_payload() {
-		return this.cart.map((l) => ({ menu_item: l.menu_item, variant: l.variant, modifiers: l.modifiers, qty: l.qty, notes: l.notes }));
-	}
-	number_prompt(title, value) {
-		return new Promise((resolve) => {
-			const m = this.modal({
-				title,
-				body: `<input type="number" class="rp-num" value="${esc(value || "")}" inputmode="decimal" style="font-size:22px">`,
-				footer: `<button class="rp-btn primary" data-ok>${__("OK")}</button>`,
-				on_close: () => resolve(null),
-			});
-			m.$.find(".rp-num").trigger("focus");
-			m.$.on("click", "[data-ok]", () => {
-				const v = Number(m.$.find(".rp-num").val());
-				m.close(true);
-				resolve(isNaN(v) ? null : v);
-			});
-		});
-	}
-
 	async a_sent_line(d) {
 		const r = this.order.items.find((x) => x.name === d.r);
 		const billed = (this.order.billed_qty || {})[r.name] || 0;
 		const m = this.modal({
 			title: `${r.item_name}${r.variant ? " (" + r.variant + ")" : ""}`,
-			body: `<p>${__("Already sent to the kitchen")} · ${__(r.kot_status)}${billed ? " · " + __("{0} billed", [billed]) : ""}</p>
+			body: `<p class="rp-muted">${__("Already sent to the kitchen")} · ${__(r.kot_status)}${billed ? " · " + __("{0} billed", [billed]) : ""}</p>
 				<div class="rp-label">${__("Quantity to void")}</div>
 				<div class="rp-opts">${Array.from({ length: Math.max(0, r.qty - billed) }, (_, i) => `<button class="rp-opt" data-q="${i + 1}">${i + 1}</button>`).join("")}</div>`,
-			footer: `<button class="rp-btn" data-reprint>${__("Reprint KOT")}</button>`,
+			footer: `<button class="rp-btn" data-reprint>${icon("printer")} ${__("Reprint ticket")}</button>`,
 		});
 		m.$.on("click", "[data-reprint]", () => {
 			m.close(true);
@@ -901,13 +964,13 @@ class RPOS {
 		m.$.on("click", "[data-q]", async (e) => {
 			const qty = e.currentTarget.dataset.q;
 			m.close(true);
-			const reason = await this.ask_reason(__("Why void {0} × {1}?", [qty, r.item_name]));
+			const reason = await this.ask_reason(__("Why void {0} x {1}?", [qty, r.item_name]));
 			if (!reason) return;
 			let pin = "";
 			if (this.boot.settings.void_needs_manager_pin) {
 				try {
 					pin = await this.manager_pin(__("void item"));
-				} catch (e) {
+				} catch (err) {
 					return;
 				}
 			}
@@ -916,19 +979,21 @@ class RPOS {
 			this.toast(__("Item voided"));
 		});
 	}
-
 	a_more() {
 		const o = this.order;
 		const acts = [
-			["customer", "👤 " + __("Customer")],
-			o.order_type === "Dine-in" ? ["transfer", "↔️ " + __("Move to another table")] : null,
-			o.order_type === "Dine-in" ? ["merge", "🔗 " + __("Merge another table into this")] : null,
-			this.can("pay") ? ["split", "✂️ " + __("Split bill by items")] : null,
-			o.order_type !== "Dine-in" && o.status === "Open" ? ["hold", "⏸ " + __("Hold order")] : null,
-			["reprint_kots", "🖨 " + __("Reprint all KOTs")],
-			["cancel_order", "🗑 " + __("Cancel order")],
+			["customer", "user", __("Customer")],
+			o.order_type === "Dine-in" ? ["transfer", "swap", __("Move to another table")] : null,
+			o.order_type === "Dine-in" ? ["merge", "link", __("Merge another table into this")] : null,
+			this.can("pay") ? ["split", "scissors", __("Split bill by items")] : null,
+			o.order_type !== "Dine-in" && o.status === "Open" ? ["hold", "pause", __("Hold order")] : null,
+			["reprint_kots", "printer", __("Reprint all kitchen tickets")],
+			["cancel_order", "trash", __("Cancel order")],
 		].filter(Boolean);
-		const m = this.modal({ title: __("Order options"), body: acts.map(([a, l]) => `<button class="rp-btn block big" style="margin-bottom:8px;justify-content:flex-start" data-m="${a}">${l}</button>`).join("") });
+		const m = this.modal({
+			title: __("Order options"),
+			body: acts.map(([a, ic, l]) => `<button class="rp-btn block big ${a === "cancel_order" ? "danger" : ""}" style="margin-bottom:8px;justify-content:flex-start" data-m="${a}">${icon(ic)} ${l}</button>`).join(""),
+		});
 		m.$.on("click", "[data-m]", (e) => {
 			m.close(true);
 			this["m_" + e.currentTarget.dataset.m]();
@@ -944,10 +1009,10 @@ class RPOS {
 		return new Promise((resolve) => {
 			const m = this.modal({
 				title: required ? __("Delivery customer") : __("Customer"),
-				body: `<input class="rp-cs" placeholder="${__("Search by name or mobile")}"><div class="rp-cs-res" style="margin:10px 0"></div>
+				body: `<div class="rp-searchbox">${icon("search")}<input class="rp-cs" placeholder="${__("Search by name or mobile")}"></div><div class="rp-cs-res" style="margin:10px 0"></div>
 					<div class="rp-label">${__("New customer")}</div>
-					<div class="rp-row2"><input class="rp-cn" placeholder="${__("Name")}"><input class="rp-cm" placeholder="${__("Mobile")}" inputmode="tel"></div>`,
-				footer: `<button class="rp-btn primary" data-new>${__("Create & use")}</button>`,
+					<div class="rp-grid2"><input class="rp-cn" placeholder="${__("Name")}"><input class="rp-cm" placeholder="${__("Mobile")}" inputmode="tel"></div>`,
+				footer: `<button class="rp-btn primary" data-new>${__("Create and use")}</button>`,
 				on_close: () => resolve(null),
 			});
 			let timer;
@@ -955,7 +1020,7 @@ class RPOS {
 				clearTimeout(timer);
 				timer = setTimeout(async () => {
 					const rows = await this.call("search_customers", { txt: e.target.value }, false);
-					m.$.find(".rp-cs-res").html(rows.map((r) => `<button class="rp-list-row" data-c="${esc(r.name)}"><span class="grow"><b>${esc(r.customer_name)}</b> ${esc(r.mobile_no || "")}</span></button>`).join("") || `<small>${__("No match")}</small>`);
+					m.$.find(".rp-cs-res").html(rows.map((r) => `<button class="rp-list-row" data-c="${esc(r.name)}"><span class="grow"><b>${esc(r.customer_name)}</b> <small>${esc(r.mobile_no || "")}</small></span></button>`).join("") || `<small class="rp-muted">${__("No match")}</small>`);
 				}, 250);
 			});
 			m.$.on("click", "[data-c]", (e) => {
@@ -978,7 +1043,7 @@ class RPOS {
 				title,
 				wide: true,
 				body: tables.length
-					? `<div class="rp-table-grid" style="padding:0">${tables.map((t) => `<button class="rp-table ${t.status}" data-t="${esc(t.name)}"><b>${esc(t.table_name)}</b><span class="amt">${t.current_order ? this.fmt(t.order_total) : ""}</span></button>`).join("")}</div>`
+					? `<div class="rp-tgrid">${tables.map((t) => `<button class="rp-tcard ${this.table_state(t)}" data-t="${esc(t.name)}"><b>${esc(t.table_name)}</b><span class="m">${t.capacity} ${__("seats")}</span><span class="a">${t.current_order ? this.fmt(t.order_total) : ""}</span></button>`).join("")}</div>`
 					: `<div class="rp-empty">${__("No suitable tables")}</div>`,
 				on_close: () => resolve(null),
 			});
@@ -989,7 +1054,7 @@ class RPOS {
 		});
 	}
 	async m_transfer() {
-		const t = await this.pick_table(__("Move to which table?"), (t) => !t.current_order && t.status !== "Cleaning");
+		const t = await this.pick_table(__("Move to which table?"), (x) => !x.current_order && x.status !== "Cleaning");
 		if (!t) return;
 		if (this.dirty && this.cart.length) await this.save(false);
 		const o = await this.call("transfer_table", { token: this.tok(), order: this.order.name, version: this.order.version, to_table: t.name });
@@ -997,7 +1062,7 @@ class RPOS {
 		this.toast(__("Moved to {0}", [t.table_name]));
 	}
 	async m_merge() {
-		const t = await this.pick_table(__("Which table's order should join this one?"), (t) => t.current_order && t.current_order !== this.order.name);
+		const t = await this.pick_table(__("Which table's order should join this one?"), (x) => x.current_order && x.current_order !== this.order.name);
 		if (!t) return;
 		if (this.dirty && this.cart.length) await this.save(false);
 		const o = await this.call("merge_orders", { token: this.tok(), target_order: this.order.name, source_order: t.current_order });
@@ -1033,8 +1098,7 @@ class RPOS {
 	// ------------------------------------------------------------ billing
 	async ensure_sent() {
 		if (!this.cart.length) return true;
-		const ok = await new Promise((res) => frappe.confirm(__("Send the new items to the kitchen first?"), () => res(true), () => res(false)));
-		if (!ok) return false;
+		if (!(await this.confirm(__("Send the new items to the kitchen first?")))) return false;
 		await this.save(true);
 		return true;
 	}
@@ -1064,12 +1128,14 @@ class RPOS {
 		const args = Object.assign({ token: this.tok(), order: this.order.name }, opts);
 		if (!args.bill && drafts.length === 1) args.bill = drafts[0].name;
 		if (args.bill) {
-			// refresh an open split bill, keeping its items and discount
 			const b = await this.call("get_bill", { bill: args.bill });
 			Object.assign(args, {
 				rows: b.items.map((i) => ({ row: i.order_item, qty: i.qty })),
-				discount_type: b.discount_type, discount_value: b.discount_value, discount_reason: b.discount_reason,
-				tip_amount: b.tip_amount, apply_service_charge: b.apply_service_charge,
+				discount_type: b.discount_type,
+				discount_value: b.discount_value,
+				discount_reason: b.discount_reason,
+				tip_amount: b.tip_amount,
+				apply_service_charge: b.apply_service_charge,
 			});
 		}
 		return this.call("make_bill", args);
@@ -1094,7 +1160,7 @@ class RPOS {
 				.map((r) => {
 					const free = r.qty - (billed[r.name] || 0);
 					return `<div class="rp-line"><div class="info"><div class="n">${esc(r.item_name)}${r.variant ? ` (${esc(r.variant)})` : ""}</div><div class="s">${__("{0} available", [free])} · ${this.fmt(r.rate)}</div></div>
-					<div class="rp-qty"><button data-r="${esc(r.name)}" data-d="-1">−</button><span>${pick[r.name] || 0}</span><button data-r="${esc(r.name)}" data-d="1" data-max="${free}">+</button></div></div>`;
+					<div class="rp-qty"><button data-r="${esc(r.name)}" data-d="-1">${icon("minus")}</button><span>${pick[r.name] || 0}</span><button data-r="${esc(r.name)}" data-d="1">${icon("plus")}</button></div></div>`;
 				})
 				.join("");
 		const m = this.modal({ title: __("Choose items for this bill"), wide: true, body: body(), footer: `<button class="rp-btn primary big" data-ok>${__("Create bill")}</button>` });
@@ -1114,7 +1180,6 @@ class RPOS {
 			this.payment_modal(bill);
 		});
 	}
-
 	payment_modal(bill) {
 		const modes = this.boot.outlet.payment_modes;
 		const key = frappe.utils.get_random(16);
@@ -1124,38 +1189,38 @@ class RPOS {
 		const cash = modes.find((p) => p.is_cash);
 		const sum_html = (b) => `
 			<div class="rp-sum">
-				${b.items.map((i) => `<div><span>${i.qty} × ${esc(i.item_name)}</span><span>${this.fmt(i.amount)}</span></div>`).join("")}
+				${b.items.map((i) => `<div><span>${i.qty} x ${esc(i.item_name)}</span><span class="rp-num">${this.fmt(i.amount)}</span></div>`).join("")}
 				<div style="border-top:1px solid var(--rp-line);margin-top:6px"><span>${__("Items total")}</span><span>${this.fmt(b.net_total)}</span></div>
-				${b.discount_amount ? `<div style="color:var(--rp-green)"><span>${__("Discount")} (${esc(b.discount_reason || "")})</span><span>−${this.fmt(b.discount_amount)}</span></div>` : ""}
+				${b.discount_amount ? `<div style="color:var(--rp-green)"><span>${__("Discount")} (${esc(b.discount_reason || "")})</span><span>-${this.fmt(b.discount_amount)}</span></div>` : ""}
 				${(b.taxes || []).map((t) => `<div><span>${esc(t.description)}</span><span>${this.fmt(t.tax_amount)}</span></div>`).join("")}
 				${b.rounding_adjustment ? `<div><span>${__("Round off")}</span><span>${this.fmt(b.rounding_adjustment)}</span></div>` : ""}
 				<div class="gt"><span>${__("To pay")}</span><span>${this.fmt(b.payable_amount)}</span></div>
 			</div>
 			<div class="rp-row3" style="margin-top:12px">
-				<button class="rp-btn" data-disc>🏷 ${__("Discount")}</button>
-				${this.boot.outlet.has_tip_account ? `<button class="rp-btn" data-tip>💝 ${__("Tip")}</button>` : `<span></span>`}
-				${b.order_type === "Dine-in" && this.boot.outlet.service_charge_percent ? `<button class="rp-btn" data-svc>${b.apply_service_charge ? "✓" : "✗"} ${__("Service")}</button>` : `<span></span>`}
+				<button class="rp-btn" data-disc>${icon("percent")} ${__("Discount")}</button>
+				${this.boot.outlet.has_tip_account ? `<button class="rp-btn" data-tip>${icon("gift")} ${__("Tip")}</button>` : `<span></span>`}
+				${b.order_type === "Dine-in" && this.boot.outlet.service_charge_percent ? `<button class="rp-btn ${b.apply_service_charge ? "on" : ""}" data-svc>${__("Service charge")}</button>` : `<span></span>`}
 			</div>
-			<button class="rp-btn block" style="margin-top:8px" data-print>🧾 ${__("Print bill")}</button>`;
+			<button class="rp-btn block" style="margin-top:8px" data-print>${icon("printer")} ${__("Print bill")}</button>`;
 		const pay_html = (b) => {
 			const total = Object.values(paid).reduce((s, v) => s + (Number(v) || 0), 0);
 			const bal = Math.round((b.payable_amount - total) * 100) / 100;
-			const quick = cash ? [b.payable_amount, ...[100, 200, 500, 1000, 2000].filter((x) => x > b.payable_amount).slice(0, 3)] : [];
+			const quick = cash ? [b.payable_amount, ...[50, 100, 200, 500, 1000].filter((x) => x > b.payable_amount).slice(0, 3)] : [];
 			return `
-				${modes.map((p) => `<div class="rp-paymode"><button class="rp-btn lbl" data-fill="${esc(p.mode)}">${esc(p.mode)}</button>
-					<input type="number" inputmode="decimal" data-amt="${esc(p.mode)}" value="${paid[p.mode] || ""}" placeholder="0">
-					${!p.is_cash && !p.is_credit ? `<input data-ref="${esc(p.mode)}" value="${esc(refs[p.mode] || "")}" placeholder="${__("Ref")}" style="width:90px">` : ""}</div>`).join("")}
-				${cash ? `<div class="rp-quick">${quick.map((q) => `<button class="rp-btn" data-cash="${q}">${this.fmt(q)}</button>`).join("")}</div>` : ""}
-				<div class="rp-quick"><span style="align-self:center;font-weight:600">${__("Split equally:")}</span>${[2, 3, 4, 5, 6].map((n) => `<button class="rp-btn ${split_n === n ? "primary" : ""}" data-split="${n}">${n}</button>`).join("")}</div>
+				${modes.map((p) => `<div class="rp-paymode"><button class="rp-btn lbl" data-fill="${esc(p.mode)}">${icon(p.is_cash ? "package" : "card")} ${esc(p.mode)}</button>
+					<input class="rp-input" type="number" inputmode="decimal" data-amt="${esc(p.mode)}" value="${paid[p.mode] || ""}" placeholder="0">
+					${!p.is_cash && !p.is_credit ? `<input class="rp-input" data-ref="${esc(p.mode)}" value="${esc(refs[p.mode] || "")}" placeholder="${__("Ref")}" style="width:90px;flex:none">` : ""}</div>`).join("")}
+				${cash ? `<div class="rp-quick">${quick.map((q) => `<button class="rp-btn sm" data-cash="${q}">${this.fmt(q)}</button>`).join("")}</div>` : ""}
+				<div class="rp-quick"><span style="align-self:center;font-weight:600">${__("Split equally")}:</span>${[2, 3, 4, 5, 6].map((n) => `<button class="rp-btn sm ${split_n === n ? "on" : ""}" data-split="${n}">${n}</button>`).join("")}</div>
 				${split_n ? `<p style="text-align:center"><b>${__("{0} per person", [this.fmt(b.payable_amount / split_n)])}</b></p>` : ""}
-				<div class="rp-balance ${bal > 0 ? "bad" : "ok"}">${bal > 0 ? __("Balance {0}", [this.fmt(bal)]) : bal < 0 ? __("Return change {0}", [this.fmt(-bal)]) : __("Fully paid ✓")}</div>`;
+				<div class="rp-balance ${bal > 0 ? "bad" : "ok"}">${bal > 0 ? __("Balance {0}", [this.fmt(bal)]) : bal < 0 ? __("Return change {0}", [this.fmt(-bal)]) : __("Fully paid")}</div>`;
 		};
 		let b = bill;
 		const m = this.modal({
 			title: __("Bill {0}", [b.name]) + (b.table_name ? " · " + b.table_name : ""),
 			wide: true,
 			body: `<div class="rp-pay"><div class="rp-p-sum">${sum_html(b)}</div><div class="rp-p-pay">${pay_html(b)}</div></div>`,
-			footer: `<button class="rp-btn" data-x>${__("Cancel")}</button><button class="rp-btn green big" data-settle style="min-width:220px">✓ ${__("Complete payment")}</button>`,
+			footer: `<button class="rp-btn" data-x>${__("Cancel")}</button><button class="rp-btn green big" data-settle style="min-width:220px">${icon("check")} ${__("Complete payment")}</button>`,
 			// closed without paying: throw the draft away so no bill is left behind
 			on_close: () => {
 				this.call("cancel_draft_bill", { token: this.tok(), bill: b.name }, false)
@@ -1168,11 +1233,23 @@ class RPOS {
 			m.$.find(".rp-p-pay").html(pay_html(b));
 		};
 		const refresh = async (extra) => {
-			b = await this.call("make_bill", Object.assign({
-				token: this.tok(), order: b.order, bill: b.name, discount_type: b.discount_type, discount_value: b.discount_value,
-				discount_reason: b.discount_reason, tip_amount: b.tip_amount, apply_service_charge: b.apply_service_charge,
-				rows: b.items.map((i) => ({ row: i.order_item, qty: i.qty })),
-			}, extra));
+			b = await this.call(
+				"make_bill",
+				Object.assign(
+					{
+						token: this.tok(),
+						order: b.order,
+						bill: b.name,
+						discount_type: b.discount_type,
+						discount_value: b.discount_value,
+						discount_reason: b.discount_reason,
+						tip_amount: b.tip_amount,
+						apply_service_charge: b.apply_service_charge,
+						rows: b.items.map((i) => ({ row: i.order_item, qty: i.qty })),
+					},
+					extra
+				)
+			);
 			redraw();
 		};
 		m.$.on("input", "[data-amt]", (e) => {
@@ -1230,7 +1307,7 @@ class RPOS {
 				<input type="number" class="rp-dv" value="${b.discount_value || ""}" inputmode="decimal" placeholder="${__("Value")}">
 				<div class="rp-label" style="margin-top:12px">${__("Reason")}</div>
 				<div class="rp-opts">${this.boot.discount_reasons.map((r) => `<button class="rp-opt" data-r="${esc(r)}">${esc(r)}</button>`).join("")}</div>
-				<p style="color:var(--rp-muted);font-size:13px">${__("Discounts above {0}% need a manager PIN.", [this.boot.settings.max_discount_without_pin || 0])}</p>`,
+				<p class="rp-muted" style="font-size:13px">${__("Discounts above {0}% need manager approval.", [this.boot.settings.max_discount_without_pin || 0])}</p>`,
 			footer: `<button class="rp-btn" data-clear>${__("Remove discount")}</button><button class="rp-btn primary" data-ok>${__("Apply")}</button>`,
 		});
 		const mark = () => {
@@ -1262,16 +1339,26 @@ class RPOS {
 		});
 	}
 
-	async a_bills() {
-		const rows = await this.call("recent_bills");
-		const m = this.modal({
-			title: __("Recent bills"),
-			wide: true,
-			body: rows.length
-				? rows.map((r) => `<button class="rp-list-row" data-b="${esc(r.name)}"><span class="grow"><b>${esc(r.name)}</b> · ${esc(r.table_name || "")}<br><small>${esc(r.posting_date)} ${esc((r.posting_time || "").slice(0, 5))} · ${esc(r.sales_invoice || "")}</small></span><b>${this.fmt(r.payable_amount)}</b> 🖨</button>`).join("")
-				: `<div class="rp-empty">${__("No bills yet")}</div>`,
-		});
-		m.$.on("click", "[data-b]", async (e) => {
+	// ------------------------------------------------------------ bills screen (Cashier, Manager, Admin)
+	async go_bills() {
+		const $c = this.shell("bills", __("Bills"), this.outlet_sub(),
+			`${this.can("pay") ? `<button class="rp-btn" data-a="shift">${this.boot.shift ? `<span class="rp-badge ok">${__("Shift open")}</span>` : `<span class="rp-badge warn">${__("No shift")}</span>`}</button>` : ""}`);
+		$c.html(`<div class="rp-scroll rp-pad" style="flex:1"><div class="rp-card"><div class="rp-card-h"><h3>${__("Recent paid bills")}</h3>
+			<div class="acts"><div class="rp-searchbox" style="width:240px">${icon("search")}<input class="rp-input rp-bq" placeholder="${__("Filter by bill, table")}"></div></div></div>
+			<div class="rp-bills"></div></div></div>`);
+		const rows = await this.call("recent_bills", { limit: 100 }, false);
+		const draw = (q = "") => {
+			const f = rows.filter((r) => !q || `${r.name} ${r.table_name} ${r.sales_invoice}`.toLowerCase().includes(q.toLowerCase()));
+			$c.find(".rp-bills").html(f.length
+				? `<table class="rp-tbl"><thead><tr><th>${__("Bill")}</th><th>${__("Table / type")}</th><th>${__("Time")}</th><th>${__("Invoice")}</th><th class="r">${__("Amount")}</th><th></th></tr></thead><tbody>
+					${f.map((r) => `<tr><td><b>${esc(r.name)}</b></td><td>${esc(r.table_name || r.order_type || "")}</td><td>${esc(frappe.datetime.str_to_user(r.posting_date))} ${esc((r.posting_time || "").slice(0, 5))}</td>
+						<td class="rp-muted">${esc(r.sales_invoice || "")}</td><td class="r"><b>${this.fmt(r.payable_amount)}</b></td>
+						<td class="r"><button class="rp-btn sm" data-b="${esc(r.name)}">${icon("printer")} ${__("Reprint")}</button></td></tr>`).join("")}</tbody></table>`
+				: `<div class="rp-empty">${icon("receipt")}${__("No bills yet")}</div>`);
+		};
+		draw();
+		$c.on("input", ".rp-bq", (e) => draw(e.target.value));
+		$c.on("click", "[data-b]", async (e) => {
 			const name = e.currentTarget.dataset.b;
 			let pin = "";
 			if (this.boot.settings.reprint_needs_manager_pin) {
@@ -1289,19 +1376,21 @@ class RPOS {
 	// ------------------------------------------------------------ shift
 	async a_shift() {
 		if (!this.boot.shift) {
-			const v = await this.number_prompt(__("Open shift – cash in drawer"), 0);
+			const v = await this.number_prompt(__("Open shift: cash in drawer"), 0);
 			if (v == null) return;
 			this.boot.shift = await this.call("open_shift", { token: this.tok(), opening_cash: v });
 			this.toast(__("Shift opened"));
-			return this.screen === "order" ? this.render_order() : this.go_tables();
+			return this.screen === "order" ? this.render_order() : this.screen === "bills" ? this.go_bills() : this.go_tables();
 		}
 		const s = await this.call("shift_summary");
 		const m = this.modal({
 			title: __("Close shift {0}", [s.name]),
 			wide: true,
-			body: `<p>${__("Opened")} ${frappe.datetime.str_to_user(s.opening_time)} · ${__("Bills")}: <b>${s.bill_count}</b> · ${__("Sales")}: <b>${this.fmt(s.total_sales)}</b> · ${__("Opening cash")}: ${this.fmt(s.opening_cash)}</p>
-				<p style="color:var(--rp-muted)">${__("Count the money for each payment mode and enter it below.")}</p>
-				${s.expected.map((e) => `<div class="rp-paymode"><span class="lbl">${esc(e.mode_of_payment)}</span><span style="width:140px">${__("Expected")} ${this.fmt(e.expected_amount)}</span><input type="number" inputmode="decimal" data-c="${esc(e.mode_of_payment)}" placeholder="${__("Counted")}"></div>`).join("")}
+			body: `<div class="rp-kpis"><div class="rp-kpi"><small>${__("Opened")}</small><b style="font-size:15px">${frappe.datetime.str_to_user(s.opening_time)}</b></div>
+				<div class="rp-kpi"><small>${__("Bills")}</small><b>${s.bill_count}</b></div><div class="rp-kpi"><small>${__("Sales")}</small><b>${this.fmt(s.total_sales)}</b></div>
+				<div class="rp-kpi"><small>${__("Opening cash")}</small><b>${this.fmt(s.opening_cash)}</b></div></div>
+				<p class="rp-muted">${__("Count the money for each payment method and enter it below.")}</p>
+				${s.expected.map((e) => `<div class="rp-paymode"><span class="lbl" style="font-weight:600">${esc(e.mode_of_payment)}</span><span style="width:170px" class="rp-muted">${__("Expected")} ${this.fmt(e.expected_amount)}</span><input type="number" inputmode="decimal" data-c="${esc(e.mode_of_payment)}" placeholder="${__("Counted")}"></div>`).join("")}
 				<input class="rp-notes" placeholder="${__("Notes (optional)")}">`,
 			footer: `<button class="rp-btn primary big" data-close>${__("Close shift")}</button>`,
 		});
@@ -1315,22 +1404,21 @@ class RPOS {
 			this.boot.shift = null;
 			this.print_html(this.shift_html(res));
 			frappe.msgprint({ title: __("Shift closed"), message: __("Difference: {0}", [this.fmt(res.total_difference)]), indicator: res.total_difference ? "orange" : "green" });
-			this.go_tables();
+			this.home();
 		});
 	}
-
 	async a_availability() {
 		const items = this.boot.items;
 		const m = this.modal({
 			title: __("Menu availability"),
 			wide: true,
-			body: `<input class="rp-af" placeholder="🔍 ${__("Search")}" style="margin-bottom:10px"><div class="rp-al"></div>`,
+			body: `<div class="rp-searchbox" style="margin-bottom:10px">${icon("search")}<input class="rp-af" placeholder="${__("Search")}"></div><div class="rp-al"></div>`,
 		});
 		const draw = (q = "") =>
 			m.$.find(".rp-al").html(
 				items
 					.filter((i) => i.item_name.toLowerCase().includes(q.toLowerCase()))
-					.map((i) => `<button class="rp-list-row" data-i="${esc(i.name)}"><span class="grow">${esc(i.item_name)}</span><span class="rp-chip ${i.available ? "ok" : "bad"}">${i.available ? __("Available") : __("Sold out")}</span></button>`)
+					.map((i) => `<button class="rp-list-row" data-i="${esc(i.name)}"><span class="grow">${esc(i.item_name)} ${i.item_name_ar ? `<small class="ar">${esc(i.item_name_ar)}</small>` : ""}</span><span class="rp-badge ${i.available ? "ok" : "bad"}">${i.available ? __("Available") : __("Sold out")}</span></button>`)
 					.join("")
 			);
 		draw();
@@ -1343,7 +1431,7 @@ class RPOS {
 		});
 	}
 
-	// ------------------------------------------------------------ printing (browser print – works with any thermal printer driver)
+	// ------------------------------------------------------------ printing (browser print: works with any thermal printer driver)
 	print_html(html) {
 		const w = this.boot.outlet.print_width === "58mm" ? "58mm" : "80mm";
 		const frame = document.createElement("iframe");
@@ -1351,10 +1439,10 @@ class RPOS {
 		document.body.appendChild(frame);
 		const doc = frame.contentWindow.document;
 		doc.open();
-		doc.write(`<html><head><style>
+		doc.write(`<html><head><meta charset="utf-8"><style>
 			@page { size: ${w} auto; margin: 0; }
-			body { width: ${w}; margin: 0; padding: 3mm; box-sizing: border-box; font: 12px/1.35 "Courier New", monospace; color: #000; }
-			h1 { font-size: 16px; margin: 0 0 2px; text-align: center; } .c { text-align: center; } .r { text-align: right; }
+			body { width: ${w}; margin: 0; padding: 3mm; box-sizing: border-box; font: 12px/1.35 "Courier New", "Tahoma", monospace; color: #000; }
+			h1 { font-size: 16px; margin: 0 0 2px; text-align: center; } .c { text-align: center; } .r { text-align: right; } .ar { direction: rtl; font-family: Tahoma, Arial, sans-serif; }
 			table { width: 100%; border-collapse: collapse; } td { vertical-align: top; padding: 1px 0; }
 			hr { border: 0; border-top: 1px dashed #000; margin: 4px 0; } .big { font-size: 15px; font-weight: bold; }
 			.kq { font-size: 16px; font-weight: bold; width: 28px; } .kn { font-size: 15px; font-weight: bold; }
@@ -1369,15 +1457,22 @@ class RPOS {
 	print_bill(b, reprint) {
 		const o = this.boot.outlet;
 		const paid = b.status === "Paid";
+		const ar_of = (name) => {
+			const it = this.boot.items.find((i) => i.item_name && name && name.startsWith(i.item_name));
+			return it && it.item_name_ar ? `<div class="ar r">${esc(it.item_name_ar)}</div>` : "";
+		};
 		this.print_html(`
-			<h1>${esc(o.outlet_name)}</h1>
+			<h1>${esc(o.outlet_name)}</h1>${o.outlet_name_ar ? `<div class="c ar">${esc(o.outlet_name_ar)}</div>` : ""}
 			${o.address ? `<div class="c">${esc(o.address).replace(/\n/g, "<br>")}</div>` : ""}
-			${o.phone ? `<div class="c">${__("Ph")}: ${esc(o.phone)}</div>` : ""}${o.gstin ? `<div class="c">GSTIN: ${esc(o.gstin)}</div>` : ""}
-			<hr><div class="c big">${paid ? __("TAX INVOICE") : __("PRE-BILL (not paid)")}${reprint ? " – " + __("DUPLICATE") : ""}</div>
-			<table><tr><td>${paid ? __("Bill") : __("Order")}: ${esc(paid ? b.sales_invoice || b.name : b.order || b.name)}</td><td class="r">${esc(frappe.datetime.str_to_user(b.posting_date))} ${esc((b.posting_time || "").slice(0, 5))}</td></tr>
+			${o.phone ? `<div class="c">${__("Tel")}: ${esc(o.phone)}</div>` : ""}
+			${o.vat_number ? `<div class="c">${__("VAT No")}: ${esc(o.vat_number)}</div>` : o.gstin ? `<div class="c">GSTIN: ${esc(o.gstin)}</div>` : ""}
+			${o.cr_number ? `<div class="c">${__("CR No")}: ${esc(o.cr_number)}</div>` : ""}
+			<hr><div class="c big">${paid ? __("SIMPLIFIED TAX INVOICE") : __("PRE-BILL (not paid)")}${reprint ? " - " + __("COPY") : ""}</div>
+			${paid ? `<div class="c ar">فاتورة ضريبية مبسطة</div>` : ""}
+			<table><tr><td>${paid ? __("Invoice") : __("Order")}: ${esc(paid ? b.sales_invoice || b.name : b.order || b.name)}</td><td class="r">${esc(frappe.datetime.str_to_user(b.posting_date))} ${esc((b.posting_time || "").slice(0, 5))}</td></tr>
 			<tr><td>${esc(b.table_name || b.order_type)}</td><td class="r">${b.waiter_name ? esc(b.waiter_name) : ""}</td></tr>
 			${b.customer_name && b.customer !== o.customer ? `<tr><td colspan="2">${__("Customer")}: ${esc(b.customer_name)}</td></tr>` : ""}</table><hr>
-			<table>${b.items.map((i) => `<tr><td colspan="3">${esc(i.item_name)}</td></tr><tr><td>${i.qty} × ${format_number(i.rate, null, 2)}</td><td></td><td class="r">${format_number(i.amount, null, 2)}</td></tr>`).join("")}</table><hr>
+			<table>${b.items.map((i) => `<tr><td colspan="3">${esc(i.item_name)}${ar_of(i.item_name)}</td></tr><tr><td>${i.qty} x ${format_number(i.rate, null, 2)}</td><td></td><td class="r">${format_number(i.amount, null, 2)}</td></tr>`).join("")}</table><hr>
 			<table><tr><td>${__("Sub total")}</td><td class="r">${format_number(b.net_total, null, 2)}</td></tr>
 			${b.discount_amount ? `<tr><td>${__("Discount")}</td><td class="r">-${format_number(b.discount_amount, null, 2)}</td></tr>` : ""}
 			${(b.taxes || []).map((t) => `<tr><td>${esc(t.description)}</td><td class="r">${format_number(t.tax_amount, null, 2)}</td></tr>`).join("")}
@@ -1385,7 +1480,7 @@ class RPOS {
 			<tr class="big"><td>${__("TOTAL")}</td><td class="r">${this.fmt(b.payable_amount)}</td></tr></table>
 			${paid ? `<hr><table>${(b.payments || []).map((p) => `<tr><td>${esc(p.mode_of_payment)}</td><td class="r">${format_number(p.amount, null, 2)}</td></tr>`).join("")}
 				${b.change_amount ? `<tr><td>${__("Change")}</td><td class="r">${format_number(b.change_amount, null, 2)}</td></tr>` : ""}</table>` : ""}
-			<hr><div class="c">${esc(o.bill_footer || "")}</div>`);
+			<hr><div class="c">${esc(o.bill_footer || "").replace(/\n/g, "<br>")}</div>`);
 	}
 	print_kot(k, reprint) {
 		this.print_html(`
@@ -1399,7 +1494,7 @@ class RPOS {
 		this.call("kot_printed", { token: this.tok(), kot: k.name, reprint: reprint ? 1 : 0 }, false).catch(() => {});
 	}
 	shift_html(s) {
-		return `<h1>${__("Shift Report")}</h1><div class="c">${esc(this.boot.outlet.outlet_name)}</div><hr>
+		return `<h1>${__("Shift report")}</h1><div class="c">${esc(this.boot.outlet.outlet_name)}</div><hr>
 			<table><tr><td>${__("Shift")}</td><td class="r">${esc(s.name)}</td></tr><tr><td>${__("Opened")}</td><td class="r">${esc(s.opening_time)}</td></tr>
 			<tr><td>${__("Closed")}</td><td class="r">${esc(s.closing_time)}</td></tr><tr><td>${__("Bills")}</td><td class="r">${s.bill_count}</td></tr>
 			<tr class="big"><td>${__("Sales")}</td><td class="r">${format_number(s.total_sales, null, 2)}</td></tr></table><hr>

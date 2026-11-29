@@ -10,6 +10,10 @@
  "field_order": [
   "item",
   "item_name",
+  "item_name_ar",
+  "description",
+  "calories",
+  "is_signature",
   "category",
   "food_type",
   "cb1",
@@ -41,6 +45,26 @@
    "in_list_view": 1,
    "label": "Display Name",
    "reqd": 1
+  },
+  {
+   "fieldname": "item_name_ar",
+   "fieldtype": "Data",
+   "label": "Name (Arabic)"
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Description"
+  },
+  {
+   "fieldname": "calories",
+   "fieldtype": "Int",
+   "label": "Calories (kcal)"
+  },
+  {
+   "fieldname": "is_signature",
+   "fieldtype": "Check",
+   "label": "Signature dish"
   },
   {
    "fieldname": "category",
@@ -127,7 +151,7 @@
  "issingle": 0,
  "istable": 0,
  "links": [],
- "modified": "2026-11-26 10:00:00.000000",
+ "modified": "2026-11-29 12:30:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Menu Item",
@@ -154,9 +178,15 @@
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "RPOS Manager",
+   "role": "RPOS Admin",
    "share": 1,
    "write": 1
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RPOS Manager"
   },
   {
    "print": 1,

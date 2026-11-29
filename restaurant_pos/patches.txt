@@ -1,7 +1,9 @@
 [pre_model_sync]
 restaurant_pos.patches.create_new_roles
+restaurant_pos.patches.create_admin_role
 
 [post_model_sync]
 restaurant_pos.patches.ensure_setup
 restaurant_pos.patches.simplify_roles
 restaurant_pos.patches.create_pos_users
+restaurant_pos.patches.saudi_demo_setup

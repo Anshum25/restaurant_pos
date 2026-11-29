@@ -1,13 +1,33 @@
 # Restaurant POS for ERPNext v16
 
-A touch-friendly restaurant POS that installs as a normal Frappe app. It never modifies ERPNext or Frappe code.
-It creates **standard Sales Invoices and Payment Entries** through the public API, so your accounts, GST and
-reports keep working exactly as before.
+A restaurant management portal and touch POS that installs as a normal Frappe app. It never modifies ERPNext or
+Frappe code. It creates **standard Sales Invoices, Payment Entries and Purchase Receipts** through the public API,
+so accounts, VAT and stock keep working exactly as before. POS users (Admin, Manager, Staff) work only in the
+portal at **/app/rpos** and never see the ERPNext desk.
 
-**What it does:** floor and table view · dine-in / takeaway / delivery · KOT by kitchen station · Kitchen Display ·
-portions and modifiers · item void and order cancel with manager PIN · discounts with approval · GST, service charge,
-packaging, tips, round-off · split bill (by item / equal) · multiple payment modes · thermal 80/58 mm printing ·
-shift open/close with cash count · Day End and Sales Analysis reports · full audit log.
+**What it does:** floor plans per floor with tables drawn to size (drag to arrange) · dine-in / takeaway / delivery ·
+menu with dish photos, Arabic names and calories · kitchen tickets by station and kitchen display · portions and
+modifiers · void, cancel and discount approvals · VAT (inclusive), tips, round-off · split bill · Mada / card / cash
+payments · bilingual simplified tax invoice on 80/58 mm printers · shifts with cash count · material requests
+(Manager to Admin) · purchase orders, receiving and stock · suppliers and raw materials with par levels ·
+8 in-portal reports with CSV export · full audit log.
+
+### Saudi restaurant setup
+
+On the first `bench migrate` after this version, the `saudi_demo_setup` patch builds a ready Saudi restaurant
+(the Admin can re-run it from **Settings**; it only adds what is missing):
+
+* company **Sufra Restaurant** in **SAR** with a **15% VAT** template (menu prices include VAT) and no rounding
+* payment methods Cash, Mada, Visa / Mastercard, Apple Pay, STC Pay
+* outlet **Sufra - Riyadh Olaya**, made the default outlet (Admins can switch outlets in Settings)
+* 26 dishes in 6 categories with photos, Arabic names and calories, plus modifiers (rice choice, spice level, sides)
+* 3 floors (Ground, Family, Rooftop) with 38 tables at their real position and size
+* 9 suppliers, 47 raw materials with par levels, last rates and opening stock
+* demo user `admin@rpos.local` (its password is printed once in the migrate output)
+
+The previous menu items are hidden (not deleted) the first time it runs. Calorie values are estimates; confirm them
+before printing them on a public menu. Dish photos and their licences are listed in
+`restaurant_pos/public/images/menu/CREDITS.md`.
 
 ---
 
@@ -49,18 +69,28 @@ The installer:
    modifier groups (spice level, add-ons).
 5. Each tablet/counter logs in once as a desk user with **RPOS User**. Staff then tap their name and enter their PIN.
 
-### One screen, role-based access
+### Three user types
 
-Everything runs on **/app/rpos**. What a person sees depends on the access chosen for them:
+Everything runs on **/app/rpos**. Admins and Managers create logins on the **Users** screen.
 
-| Access | Can do |
+| User type | Can do |
 |---|---|
-| Waiter | tables, take orders, send to kitchen, print pre-bill, mark food served |
-| Cashier | everything a waiter does + take payment, split bill, bills, open/close shift |
-| Kitchen | kitchen screen (tickets) and sold-out items only |
-| Manager | everything + staff & PINs, approvals (void, cancel, big discounts), reports |
+| **Admin** | everything: all users, menu and photos, purchasing, approve or reject material requests, settings, all reports |
+| **Manager** | runs the floor: orders and payments, floor plan editor, Staff users, approvals (void, cancel, big discounts), raise material requests, receive goods, reports |
+| **Staff** - Cashier | tables, orders, payments, bills, shift |
+| **Staff** - Waiter | tables, orders, send to kitchen, pre-bill |
+| **Staff** - Kitchen | kitchen display and sold-out items |
 
-The server checks the same rules on every action, so hiding a button is not the only protection.
+The server checks the same rules on every action, so hiding a button is not the only protection. Users with any
+Restaurant POS role (and no System Manager role) are always sent back to the POS if they try to open the desk.
+
+### Purchasing flow
+
+1. **Manager** raises a material request (search materials, or "Low stock" fills in everything below par).
+2. **Admin** gets a live notification, then approves (can change quantities) or rejects with a reason.
+3. **Admin** turns the approved request into a purchase order for a supplier.
+4. When goods arrive, the **Manager** or **Admin** receives them (actual quantities and rates). The POS posts an
+   ERPNext Purchase Receipt into the outlet warehouse, so stock and last purchase rates update.
 
 ## 3. Daily use
 
@@ -124,8 +154,9 @@ Payment Entries remain as normal accounting documents, and nothing standard is l
 
 ## 7. Not included yet (roadmap)
 
-Recipe-based ingredient consumption (Stock Entry), wastage, reservations calendar, loyalty/wallet, QR table
-ordering, Swiggy/Zomato integration, offline mode, ESC/POS raw printing via QZ Tray. The data model already
+ZATCA phase 2 e-invoicing and the QR code on receipts (use the KSA compliance app on the ERPNext side),
+recipe-based ingredient consumption (Stock Entry), wastage, reservations calendar, loyalty/wallet, QR table
+ordering, delivery platform integration, offline mode, ESC/POS raw printing via QZ Tray. The data model already
 has `company` and `outlet` on every transaction, so these can be added without changing what exists.
 
 ## Security notes

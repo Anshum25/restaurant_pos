@@ -1,7 +1,7 @@
 app_name = "restaurant_pos"
 app_title = "Restaurant POS"
 app_publisher = "Restaurant POS contributors"
-app_description = "Touch-friendly Restaurant POS for ERPNext v16"
+app_description = "Restaurant management and POS for ERPNext v16: floors, orders, kitchen, purchasing, reports"
 app_email = "support@example.com"
 app_license = "mit"
 required_apps = ["erpnext"]
@@ -16,6 +16,10 @@ add_to_apps_screen = [
 		"has_permission": "restaurant_pos.api.has_app_permission",
 	}
 ]
+
+# POS users (Admin / Manager / Staff) stay inside the POS portal and never see the ERPNext desk
+app_include_js = ["/assets/restaurant_pos/js/rpos_guard.js"]
+app_include_css = ["/assets/restaurant_pos/css/rpos_guard.css"]
 
 # POS users land directly on /app/rpos after logging in at /login
 on_session_creation = "restaurant_pos.api.on_session_creation"

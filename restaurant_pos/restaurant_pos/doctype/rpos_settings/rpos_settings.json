@@ -13,7 +13,8 @@
   "cb1",
   "void_needs_manager_pin",
   "max_discount_without_pin",
-  "reprint_needs_manager_pin"
+  "reprint_needs_manager_pin",
+  "demo_setup_done"
  ],
  "fields": [
   {
@@ -55,13 +56,19 @@
    "fieldname": "reprint_needs_manager_pin",
    "fieldtype": "Check",
    "label": "Manager PIN for Bill Reprint"
+  },
+  {
+   "fieldname": "demo_setup_done",
+   "fieldtype": "Check",
+   "label": "Saudi demo setup done",
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "istable": 0,
  "links": [],
- "modified": "2026-11-26 10:00:00.000000",
+ "modified": "2026-11-29 12:30:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Settings",
@@ -87,9 +94,15 @@
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "RPOS Manager",
+   "role": "RPOS Admin",
    "share": 1,
    "write": 1
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RPOS Manager"
   },
   {
    "print": 1,

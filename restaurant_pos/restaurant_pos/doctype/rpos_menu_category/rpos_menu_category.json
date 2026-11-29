@@ -9,6 +9,7 @@
  "engine": "InnoDB",
  "field_order": [
   "category_name",
+  "category_name_ar",
   "color",
   "sort_order",
   "default_station"
@@ -21,6 +22,11 @@
    "label": "Category Name",
    "reqd": 1,
    "unique": 1
+  },
+  {
+   "fieldname": "category_name_ar",
+   "fieldtype": "Data",
+   "label": "Name (Arabic)"
   },
   {
    "fieldname": "color",
@@ -44,7 +50,7 @@
  "issingle": 0,
  "istable": 0,
  "links": [],
- "modified": "2026-11-26 10:00:00.000000",
+ "modified": "2026-11-29 12:30:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Menu Category",
@@ -71,9 +77,15 @@
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "RPOS Manager",
+   "role": "RPOS Admin",
    "share": 1,
    "write": 1
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RPOS Manager"
   },
   {
    "print": 1,

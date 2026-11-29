@@ -12,11 +12,19 @@
   "outlet",
   "floor",
   "capacity",
+  "shape",
+  "zone",
   "cb1",
   "status",
   "current_order",
   "sort_order",
-  "disabled"
+  "disabled",
+  "layout_section",
+  "pos_x",
+  "pos_y",
+  "layout_cb",
+  "width",
+  "height"
  ],
  "fields": [
   {
@@ -50,6 +58,18 @@
    "label": "Seats"
   },
   {
+   "fieldname": "shape",
+   "fieldtype": "Select",
+   "label": "Shape",
+   "options": "Square\nRound\nRectangle\nBooth\nMajlis",
+   "default": "Square"
+  },
+  {
+   "fieldname": "zone",
+   "fieldtype": "Data",
+   "label": "Zone"
+  },
+  {
    "fieldname": "cb1",
    "fieldtype": "Column Break"
   },
@@ -60,7 +80,8 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Status",
-   "options": "Available\nOccupied\nReserved\nCleaning"
+   "options": "Available\nOccupied\nReserved\nCleaning",
+   "search_index": 1
   },
   {
    "fieldname": "current_order",
@@ -78,13 +99,44 @@
    "fieldname": "disabled",
    "fieldtype": "Check",
    "label": "Disabled"
+  },
+  {
+   "fieldname": "layout_section",
+   "fieldtype": "Section Break",
+   "label": "Floor plan position"
+  },
+  {
+   "fieldname": "pos_x",
+   "fieldtype": "Int",
+   "label": "X (0-1000)"
+  },
+  {
+   "fieldname": "pos_y",
+   "fieldtype": "Int",
+   "label": "Y (0-600)"
+  },
+  {
+   "fieldname": "layout_cb",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "width",
+   "fieldtype": "Int",
+   "label": "Width",
+   "default": "100"
+  },
+  {
+   "fieldname": "height",
+   "fieldtype": "Int",
+   "label": "Height",
+   "default": "100"
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 0,
  "istable": 0,
  "links": [],
- "modified": "2026-11-26 10:00:00.000000",
+ "modified": "2026-11-29 12:30:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Table",
@@ -111,9 +163,15 @@
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "RPOS Manager",
+   "role": "RPOS Admin",
    "share": 1,
    "write": 1
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RPOS Manager"
   },
   {
    "print": 1,

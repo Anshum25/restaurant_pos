@@ -36,7 +36,8 @@
    "in_standard_filter": 1,
    "label": "Outlet",
    "options": "RPOS Outlet",
-   "reqd": 1
+   "reqd": 1,
+   "search_index": 1
   },
   {
    "fieldname": "company",
@@ -78,7 +79,8 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Status",
-   "options": "Open\nOn Hold\nBilled\nPaid\nCancelled"
+   "options": "Open\nOn Hold\nBilled\nPaid\nCancelled",
+   "search_index": 1
   },
   {
    "fieldname": "waiter",
@@ -155,14 +157,15 @@
    "fieldtype": "Date",
    "in_standard_filter": 1,
    "label": "Date",
-   "read_only": 1
+   "read_only": 1,
+   "search_index": 1
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 0,
  "istable": 0,
  "links": [],
- "modified": "2026-11-26 10:00:00.000000",
+ "modified": "2026-11-29 12:30:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Order",
@@ -189,16 +192,20 @@
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "RPOS Manager",
+   "role": "RPOS Admin",
    "share": 1,
    "write": 1
   },
   {
-   "create": 1,
    "print": 1,
    "read": 1,
    "report": 1,
-   "write": 1,
+   "role": "RPOS Manager"
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "report": 1,
    "role": "RPOS User"
   }
  ],

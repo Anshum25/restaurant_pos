@@ -3,18 +3,21 @@
 import frappe
 from frappe import _
 
-# Every staff member is a normal ERPNext User who logs in at /login and lands on the POS.
+# Every staff member is a normal ERPNext User who logs in at /login and lands on the POS portal.
+# Three user types: Admin, Manager, Staff (Staff = Cashier / Waiter / Kitchen).
 #   RPOS User:    base role every POS user has (POS page + read access)
-#   RPOS Manager: back office (menu, staff/users, tables, reports) + everything on the POS
+#   RPOS Admin:   owner / back office: all users, menu, purchasing, approves material requests, settings
+#   RPOS Manager: runs the floor: staff users, tables & floor plan, reports, raises material requests
 #   RPOS Cashier: orders + payments, bills, shift
 #   RPOS Waiter:  tables, orders, send to kitchen, pre-bill
 #   RPOS Kitchen: kitchen screen + sold-out items only
-ROLES = ["RPOS Manager", "RPOS User", "RPOS Cashier", "RPOS Waiter", "RPOS Kitchen"]
+ROLES = ["RPOS Admin", "RPOS Manager", "RPOS User", "RPOS Cashier", "RPOS Waiter", "RPOS Kitchen"]
 OLD_ROLES = ["RPOS Owner", "RPOS Inventory"]
 
 # One demo user per POS role (created by the create_pos_users patch).
 # A random password is generated and printed once in the `bench migrate` output.
 DEMO_USERS = [
+	("admin@rpos.local", "POS Admin", "Admin"),
 	("manager@rpos.local", "POS Manager", "Manager"),
 	("cashier@rpos.local", "POS Cashier", "Cashier"),
 	("waiter@rpos.local", "POS Waiter", "Waiter"),

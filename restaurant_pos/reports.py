@@ -1,0 +1,308 @@
+"""Reports shown inside the POS portal (no ERPNext desk needed).
+
+Every report is one or a few aggregate SQL queries on indexed columns (outlet, status, posting_date),
+so they stay fast with years of bills. All amounts are in the company currency.
+"""
+
+import frappe
+from frappe import _
+from frappe.utils import add_days, cint, flt, getdate, nowdate
+
+from restaurant_pos.api import ADMIN, MANAGER, _outlet, _staff
+
+REPORTS = {
+	# key: (title, allowed roles)
+	"sales": ("Sales summary", MANAGER),
+	"items": ("Item sales", MANAGER),
+	"floors": ("Floors & tables", MANAGER),
+	"staff": ("Staff performance", MANAGER),
+	"control": ("Voids & discounts", MANAGER),
+	"purchases": ("Purchases & requests", ADMIN),
+	"vat": ("VAT summary", ADMIN),
+	"shifts": ("Shifts", MANAGER),
+}
+MAX_DAYS = 400
+
+
+def _period(from_date, to_date):
+	to_date = getdate(to_date or nowdate())
+	from_date = getdate(from_date or to_date)
+	if from_date > to_date:
+		from_date, to_date = to_date, from_date
+	if (to_date - from_date).days > MAX_DAYS:
+		frappe.throw(_("Choose a period of at most {0} days").format(MAX_DAYS))
+	return from_date, to_date
+
+
+def _paid(o, f, t):
+	return {"outlet": o, "from": f, "to": t}
+
+
+BILLS = "from `tabRPOS Bill` b where b.outlet=%(outlet)s and b.status='Paid' and b.posting_date between %(from)s and %(to)s"
+
+
+@frappe.whitelist()
+def report_list():
+	me = _staff(None, MANAGER)
+	return [{"key": k, "title": _(v[0])} for k, v in REPORTS.items() if me.role_type in v[1]]
+
+
+@frappe.whitelist()
+def get_report(report, from_date=None, to_date=None):
+	if report not in REPORTS:
+		frappe.throw(_("Unknown report"))
+	_staff(None, REPORTS[report][1])
+	o = _outlet()
+	f, t = _period(from_date, to_date)
+	data = globals()[f"_r_{report}"](o, f, t)
+	data.update({"report": report, "title": _(REPORTS[report][0]), "from_date": f, "to_date": t,
+				 "currency": frappe.get_cached_value("Company", o.company, "default_currency"), "outlet": o.outlet_name})
+	return data
+
+
+def _sql(q, p):
+	return frappe.db.sql(q, p, as_dict=True)
+
+
+# --------------------------------------------------------------------------- sales
+def _r_sales(o, f, t):
+	p = _paid(o.name, f, t)
+	tot = _sql(f"""select count(*) bills, coalesce(sum(b.net_total),0) gross, coalesce(sum(b.discount_amount),0) discount,
+		coalesce(sum(b.tax_amount),0) tax, coalesce(sum(b.payable_amount),0) sales, coalesce(sum(b.tip_amount),0) tips {BILLS}""", p)[0]
+	guests = frappe.db.sql(f"""select coalesce(sum(o.guests),0) from `tabRPOS Order` o
+		where o.name in (select distinct b.`order` {BILLS})""", p)[0][0]
+	days = (t - f).days + 1
+	prev = _paid(o.name, add_days(f, -days), add_days(f, -1))
+	prev_sales = frappe.db.sql(f"select coalesce(sum(b.payable_amount),0) {BILLS}", prev)[0][0]
+	by_day = _sql(f"select b.posting_date d, count(*) bills, sum(b.payable_amount) sales {BILLS} group by b.posting_date order by b.posting_date", p)
+	by_hour = _sql(f"select hour(b.posting_time) h, count(*) bills, sum(b.payable_amount) sales {BILLS} group by hour(b.posting_time) order by h", p)
+	by_type = _sql(f"select b.order_type label, count(*) bills, sum(b.payable_amount) sales {BILLS} group by b.order_type order by sales desc", p)
+	by_pay = _sql("""select pm.mode_of_payment label, count(distinct b.name) bills, sum(pm.amount) sales
+		from `tabRPOS Bill` b join `tabRPOS Bill Payment` pm on pm.parent=b.name and pm.parenttype='RPOS Bill'
+		where b.outlet=%(outlet)s and b.status='Paid' and b.posting_date between %(from)s and %(to)s
+		group by pm.mode_of_payment order by sales desc""", p)
+	bills = cint(tot.bills)
+	return {
+		"kpis": [
+			{"label": _("Net sales"), "value": tot.sales, "type": "currency",
+			 "delta": (flt(tot.sales) - flt(prev_sales)) / flt(prev_sales) * 100 if flt(prev_sales) else None},
+			{"label": _("Bills"), "value": bills, "type": "int"},
+			{"label": _("Average bill"), "value": flt(tot.sales) / bills if bills else 0, "type": "currency"},
+			{"label": _("Guests"), "value": cint(guests), "type": "int"},
+			{"label": _("Discounts"), "value": tot.discount, "type": "currency"},
+			{"label": _("Tax collected"), "value": tot.tax, "type": "currency"},
+		],
+		"charts": [
+			{"title": _("Sales by day"), "rows": [{"label": str(r.d), "value": flt(r.sales)} for r in by_day]},
+			{"title": _("Sales by hour"), "rows": [{"label": f"{cint(r.h):02d}:00", "value": flt(r.sales)} for r in by_hour]},
+		],
+		"tables": [
+			{"title": _("By order type"), "columns": [_("Type"), _("Bills"), _("Sales")], "types": ["text", "int", "currency"],
+			 "rows": [[r.label, r.bills, r.sales] for r in by_type]},
+			{"title": _("By payment method"), "columns": [_("Method"), _("Bills"), _("Amount")], "types": ["text", "int", "currency"],
+			 "rows": [[r.label, r.bills, r.sales] for r in by_pay]},
+		],
+	}
+
+
+# --------------------------------------------------------------------------- items
+def _r_items(o, f, t):
+	p = _paid(o.name, f, t)
+	join = """from `tabRPOS Bill` b join `tabRPOS Bill Item` i on i.parent=b.name and i.parenttype='RPOS Bill'
+		where b.outlet=%(outlet)s and b.status='Paid' and b.posting_date between %(from)s and %(to)s"""
+	items = _sql(f"""select coalesce(i.menu_item, i.item_code) code, max(i.item_name) name, max(i.category) category,
+		sum(i.qty) qty, sum(i.amount) amount {join} group by coalesce(i.menu_item, i.item_code) order by amount desc limit 200""", p)
+	cats = _sql(f"select coalesce(i.category, %(none)s) label, sum(i.qty) qty, sum(i.amount) amount {join} group by i.category order by amount desc",
+				dict(p, none=_("Other")))
+	total = sum(flt(r.amount) for r in items) or 1
+	return {
+		"kpis": [
+			{"label": _("Items sold"), "value": sum(flt(r.qty) for r in items), "type": "float"},
+			{"label": _("Dishes on the menu sold"), "value": len(items), "type": "int"},
+			{"label": _("Best seller"), "value": items[0].name if items else "-", "type": "text"},
+		],
+		"charts": [{"title": _("Sales by category"), "rows": [{"label": r.label, "value": flt(r.amount)} for r in cats]}],
+		"tables": [
+			{"title": _("Dishes"), "columns": [_("Dish"), _("Category"), _("Qty"), _("Sales"), _("Share %")],
+			 "types": ["text", "text", "float", "currency", "pct"],
+			 "rows": [[r.name, r.category, r.qty, r.amount, flt(r.amount) / total * 100] for r in items]},
+		],
+	}
+
+
+# --------------------------------------------------------------------------- floors & tables
+def _r_floors(o, f, t):
+	p = _paid(o.name, f, t)
+	base = """from `tabRPOS Bill` b join `tabRPOS Order` o on o.name=b.`order`
+		left join `tabRPOS Table` tb on tb.name=o.`table` left join `tabRPOS Floor` fl on fl.name=tb.floor
+		where b.outlet=%(outlet)s and b.status='Paid' and b.posting_date between %(from)s and %(to)s and b.order_type='Dine-in'"""
+	floors = _sql(f"""select coalesce(fl.floor_name, %(none)s) label, count(*) bills, sum(b.payable_amount) sales,
+		sum(o.guests) guests {base} group by fl.name order by sales desc""", dict(p, none=_("No floor")))
+	seats = dict(frappe.db.sql("""select coalesce(fl.floor_name, %s), sum(t.capacity) from `tabRPOS Table` t
+		left join `tabRPOS Floor` fl on fl.name=t.floor where t.outlet=%s and t.disabled=0 group by fl.name""", (_("No floor"), o.name)))
+	tables = _sql(f"""select tb.table_name label, coalesce(fl.floor_name, '') floor, max(tb.capacity) seats, count(*) bills,
+		sum(b.payable_amount) sales, avg(timestampdiff(minute, o.creation, timestamp(b.posting_date, b.posting_time))) minutes
+		{base} and tb.name is not null group by tb.name order by sales desc""", p)
+	days = (t - f).days + 1
+	return {
+		"kpis": [
+			{"label": _("Dine-in sales"), "value": sum(flt(r.sales) for r in floors), "type": "currency"},
+			{"label": _("Dine-in bills"), "value": sum(cint(r.bills) for r in floors), "type": "int"},
+			{"label": _("Average sitting (min)"), "value": (sum(flt(r.minutes) * cint(r.bills) for r in tables) /
+															 (sum(cint(r.bills) for r in tables) or 1)), "type": "int"},
+		],
+		"charts": [{"title": _("Sales by floor"), "rows": [{"label": r.label, "value": flt(r.sales)} for r in floors]}],
+		"tables": [
+			{"title": _("Floors"), "columns": [_("Floor"), _("Seats"), _("Bills"), _("Guests"), _("Sales"), _("Sales per seat per day")],
+			 "types": ["text", "int", "int", "int", "currency", "currency"],
+			 "rows": [[r.label, cint(seats.get(r.label)), r.bills, r.guests, r.sales,
+					   flt(r.sales) / (cint(seats.get(r.label)) or 1) / days] for r in floors]},
+			{"title": _("Tables"), "columns": [_("Table"), _("Floor"), _("Seats"), _("Bills"), _("Sales"), _("Avg bill"), _("Avg minutes")],
+			 "types": ["text", "text", "int", "int", "currency", "currency", "int"],
+			 "rows": [[r.label, r.floor, r.seats, r.bills, r.sales, flt(r.sales) / (cint(r.bills) or 1), r.minutes] for r in tables]},
+		],
+	}
+
+
+# --------------------------------------------------------------------------- staff
+def _r_staff(o, f, t):
+	p = _paid(o.name, f, t)
+	waiters = _sql("""select coalesce(s.staff_name, %(none)s) label, count(*) bills, sum(b.payable_amount) sales
+		from `tabRPOS Bill` b left join `tabRPOS Staff` s on s.name=b.waiter
+		where b.outlet=%(outlet)s and b.status='Paid' and b.posting_date between %(from)s and %(to)s
+		group by b.waiter order by sales desc""", dict(p, none=_("Unknown")))
+	cashiers = _sql("""select coalesce(s.staff_name, %(none)s) label, count(*) bills, sum(b.payable_amount) sales
+		from `tabRPOS Bill` b left join `tabRPOS Staff` s on s.name=b.settled_by
+		where b.outlet=%(outlet)s and b.status='Paid' and b.posting_date between %(from)s and %(to)s
+		group by b.settled_by order by sales desc""", dict(p, none=_("Unknown")))
+	audit = _sql("""select coalesce(s.staff_name, '-') label,
+		sum(a.log_type='Item Void') voids, sum(case when a.log_type='Item Void' then a.amount else 0 end) void_amt,
+		sum(a.log_type='Discount') discounts, sum(case when a.log_type='Discount' then a.amount else 0 end) disc_amt,
+		sum(a.log_type='Order Cancel') cancels
+		from `tabRPOS Audit Log` a left join `tabRPOS Staff` s on s.name=a.staff
+		where a.outlet=%(outlet)s and date(a.creation) between %(from)s and %(to)s group by a.staff order by void_amt desc""", p)
+	return {
+		"kpis": [{"label": _("Staff with sales"), "value": len(waiters), "type": "int"}],
+		"charts": [{"title": _("Sales by waiter"), "rows": [{"label": r.label, "value": flt(r.sales)} for r in waiters]}],
+		"tables": [
+			{"title": _("Waiters (orders taken)"), "columns": [_("Staff"), _("Bills"), _("Sales"), _("Avg bill")],
+			 "types": ["text", "int", "currency", "currency"],
+			 "rows": [[r.label, r.bills, r.sales, flt(r.sales) / (cint(r.bills) or 1)] for r in waiters]},
+			{"title": _("Cashiers (payments taken)"), "columns": [_("Staff"), _("Bills"), _("Amount")],
+			 "types": ["text", "int", "currency"], "rows": [[r.label, r.bills, r.sales] for r in cashiers]},
+			{"title": _("Voids, discounts, cancels"), "columns": [_("Staff"), _("Voids"), _("Void value"), _("Discounts"), _("Discount value"), _("Cancels")],
+			 "types": ["text", "int", "currency", "int", "currency", "int"],
+			 "rows": [[r.label, r.voids, r.void_amt, r.discounts, r.disc_amt, r.cancels] for r in audit]},
+		],
+	}
+
+
+# --------------------------------------------------------------------------- control
+def _r_control(o, f, t):
+	p = _paid(o.name, f, t)
+	by_type = _sql("""select a.log_type label, count(*) n, sum(a.amount) amount from `tabRPOS Audit Log` a
+		where a.outlet=%(outlet)s and date(a.creation) between %(from)s and %(to)s group by a.log_type order by n desc""", p)
+	recent = _sql("""select a.creation, a.log_type, coalesce(s.staff_name,'') staff, coalesce(m.staff_name,'') approver,
+		a.amount, coalesce(a.reason,'') reason, coalesce(a.details,'') details
+		from `tabRPOS Audit Log` a left join `tabRPOS Staff` s on s.name=a.staff left join `tabRPOS Staff` m on m.name=a.approved_by
+		where a.outlet=%(outlet)s and date(a.creation) between %(from)s and %(to)s and a.log_type!='Staff Change'
+		order by a.creation desc limit 300""", p)
+	sales = flt(frappe.db.sql(f"select coalesce(sum(b.payable_amount),0) {BILLS}", p)[0][0])
+	val = {r.label: flt(r.amount) for r in by_type}
+	return {
+		"kpis": [
+			{"label": _("Void value"), "value": val.get("Item Void", 0), "type": "currency"},
+			{"label": _("Discount value"), "value": val.get("Discount", 0), "type": "currency"},
+			{"label": _("Discounts as % of sales"), "value": val.get("Discount", 0) / sales * 100 if sales else 0, "type": "pct"},
+			{"label": _("Cancelled orders"), "value": sum(cint(r.n) for r in by_type if r.label == "Order Cancel"), "type": "int"},
+		],
+		"charts": [{"title": _("Events by type"), "rows": [{"label": r.label, "value": cint(r.n)} for r in by_type], "count": 1}],
+		"tables": [
+			{"title": _("Latest events"), "columns": [_("Time"), _("Type"), _("Staff"), _("Approved by"), _("Amount"), _("Reason"), _("Details")],
+			 "types": ["datetime", "text", "text", "text", "currency", "text", "text"],
+			 "rows": [[r.creation, r.log_type, r.staff, r.approver, r.amount, r.reason, r.details] for r in recent]},
+		],
+	}
+
+
+# --------------------------------------------------------------------------- purchases
+def _r_purchases(o, f, t):
+	p = _paid(o.name, f, t)
+	pur = "from `tabRPOS Purchase` pu where pu.outlet=%(outlet)s and pu.status in ('Ordered','Received') and pu.order_date between %(from)s and %(to)s"
+	tot = _sql(f"""select count(*) n, coalesce(sum(pu.grand_total),0) total,
+		coalesce(sum(case when pu.status='Received' then pu.grand_total else 0 end),0) received {pur}""", p)[0]
+	by_sup = _sql("""select coalesce(s.supplier_name, pu.supplier) label, count(*) n, sum(pu.grand_total) total
+		from `tabRPOS Purchase` pu left join `tabSupplier` s on s.name=pu.supplier
+		where pu.outlet=%(outlet)s and pu.status in ('Ordered','Received') and pu.order_date between %(from)s and %(to)s
+		group by pu.supplier order by total desc""", p)
+	by_item = _sql("""select max(i.item_name) label, max(i.uom) uom, sum(i.qty) qty, sum(i.amount) amount, avg(i.rate) rate
+		from `tabRPOS Purchase` pu join `tabRPOS Purchase Item` i on i.parent=pu.name and i.parenttype='RPOS Purchase'
+		where pu.outlet=%(outlet)s and pu.status in ('Ordered','Received') and pu.order_date between %(from)s and %(to)s
+		group by i.item order by amount desc limit 200""", p)
+	mr = _sql("""select status label, count(*) n, sum(total_estimate) total from `tabRPOS Material Request`
+		where outlet=%(outlet)s and date(creation) between %(from)s and %(to)s group by status""", p)
+	pending = sum(cint(r.n) for r in mr if r.label == "Pending")
+	return {
+		"kpis": [
+			{"label": _("Purchases ordered"), "value": tot.total, "type": "currency"},
+			{"label": _("Received"), "value": tot.received, "type": "currency"},
+			{"label": _("Purchase orders"), "value": tot.n, "type": "int"},
+			{"label": _("Requests waiting for approval"), "value": pending, "type": "int"},
+		],
+		"charts": [{"title": _("Spend by supplier"), "rows": [{"label": r.label, "value": flt(r.total)} for r in by_sup]}],
+		"tables": [
+			{"title": _("Materials bought"), "columns": [_("Material"), _("Unit"), _("Qty"), _("Avg rate"), _("Amount")],
+			 "types": ["text", "text", "float", "currency", "currency"],
+			 "rows": [[r.label, r.uom, r.qty, r.rate, r.amount] for r in by_item]},
+			{"title": _("Material requests"), "columns": [_("Status"), _("Requests"), _("Estimated value")],
+			 "types": ["text", "int", "currency"], "rows": [[r.label, r.n, r.total] for r in mr]},
+		],
+	}
+
+
+# --------------------------------------------------------------------------- VAT
+def _r_vat(o, f, t):
+	p = _paid(o.name, f, t)
+	out = _sql("""select tx.description label, tx.rate, sum(tx.tax_amount) amount
+		from `tabRPOS Bill` b join `tabRPOS Bill Tax` tx on tx.parent=b.name and tx.parenttype='RPOS Bill'
+		where b.outlet=%(outlet)s and b.status='Paid' and b.posting_date between %(from)s and %(to)s
+		group by tx.description, tx.rate order by amount desc""", p)
+	sales = _sql(f"select coalesce(sum(b.payable_amount),0) gross, coalesce(sum(b.tax_amount),0) tax {BILLS}", p)[0]
+	inp = _sql("""select coalesce(sum(net_total),0) net, coalesce(sum(tax_amount),0) tax from `tabRPOS Purchase`
+		where outlet=%(outlet)s and status='Received' and date(received_on) between %(from)s and %(to)s""", p)[0]
+	vat_out = sum(flt(r.amount) for r in out if "vat" in (r.label or "").lower()) or flt(sales.tax)
+	return {
+		"kpis": [
+			{"label": _("Sales incl. tax"), "value": sales.gross, "type": "currency"},
+			{"label": _("Output VAT"), "value": vat_out, "type": "currency"},
+			{"label": _("Input VAT (purchases received)"), "value": inp.tax, "type": "currency"},
+			{"label": _("VAT payable"), "value": vat_out - flt(inp.tax), "type": "currency"},
+		],
+		"charts": [],
+		"tables": [
+			{"title": _("Taxes and charges on bills"), "columns": [_("Description"), _("Rate %"), _("Amount")],
+			 "types": ["text", "float", "currency"], "rows": [[r.label, r.rate, r.amount] for r in out]},
+		],
+		"note": _("Official VAT returns come from the posted Sales and Purchase Invoices in accounting."),
+	}
+
+
+# --------------------------------------------------------------------------- shifts
+def _r_shifts(o, f, t):
+	p = _paid(o.name, f, t)
+	rows = _sql("""select s.name, s.opening_time, s.closing_time, s.status, s.bill_count, s.total_sales, s.total_difference,
+		coalesce(a.staff_name,'') opened_by, coalesce(c.staff_name,'') closed_by
+		from `tabRPOS Shift` s left join `tabRPOS Staff` a on a.name=s.opened_by left join `tabRPOS Staff` c on c.name=s.closed_by
+		where s.outlet=%(outlet)s and date(s.opening_time) between %(from)s and %(to)s order by s.opening_time desc limit 500""", p)
+	return {
+		"kpis": [
+			{"label": _("Shifts"), "value": len(rows), "type": "int"},
+			{"label": _("Cash differences"), "value": sum(flt(r.total_difference) for r in rows), "type": "currency"},
+		],
+		"charts": [],
+		"tables": [
+			{"title": _("Shifts"), "columns": [_("Shift"), _("Opened"), _("Closed"), _("Status"), _("By"), _("Bills"), _("Sales"), _("Difference")],
+			 "types": ["text", "datetime", "datetime", "text", "text", "int", "currency", "currency"],
+			 "rows": [[r.name, r.opening_time, r.closing_time, r.status, r.opened_by, r.bill_count, r.total_sales, r.total_difference] for r in rows]},
+		],
+	}

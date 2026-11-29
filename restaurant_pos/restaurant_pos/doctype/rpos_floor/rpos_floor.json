@@ -9,6 +9,8 @@
  "engine": "InnoDB",
  "field_order": [
   "floor_name",
+  "floor_name_ar",
+  "section",
   "outlet",
   "sort_order"
  ],
@@ -19,6 +21,16 @@
    "in_list_view": 1,
    "label": "Floor / Section Name",
    "reqd": 1
+  },
+  {
+   "fieldname": "floor_name_ar",
+   "fieldtype": "Data",
+   "label": "Floor Name (Arabic)"
+  },
+  {
+   "fieldname": "section",
+   "fieldtype": "Data",
+   "label": "Section / description"
   },
   {
    "fieldname": "outlet",
@@ -39,7 +51,7 @@
  "issingle": 0,
  "istable": 0,
  "links": [],
- "modified": "2026-11-26 10:00:00.000000",
+ "modified": "2026-11-29 12:30:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Floor",
@@ -66,9 +78,15 @@
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "RPOS Manager",
+   "role": "RPOS Admin",
    "share": 1,
    "write": 1
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RPOS Manager"
   },
   {
    "print": 1,

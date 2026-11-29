@@ -1,0 +1,12 @@
+/* POS-only users: hide desk chrome while the guard redirects to the POS */
+body.rpos-only .navbar,
+body.rpos-only .body-sidebar-container,
+body.rpos-only .desk-sidebar,
+body.rpos-only .layout-side-section,
+body.rpos-only .page-head { display: none !important; }
+/* the POS page is a full-screen app for everyone */
+body[data-route="rpos"] .navbar,
+body[data-route="rpos"] .body-sidebar-container,
+body[data-route="rpos"] .desk-sidebar,
+body[data-route="rpos"] .page-head { display: none !important; }
+body[data-route="rpos"] { overflow: hidden; }

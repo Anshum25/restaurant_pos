@@ -64,7 +64,8 @@
    "in_standard_filter": 1,
    "label": "Outlet",
    "options": "RPOS Outlet",
-   "reqd": 1
+   "reqd": 1,
+   "search_index": 1
   },
   {
    "fieldname": "company",
@@ -108,7 +109,8 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Status",
-   "options": "Draft\nPaid\nCancelled"
+   "options": "Draft\nPaid\nCancelled",
+   "search_index": 1
   },
   {
    "default": "Today",
@@ -116,7 +118,8 @@
    "fieldtype": "Date",
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "label": "Date"
+   "label": "Date",
+   "search_index": 1
   },
   {
    "fieldname": "posting_time",
@@ -127,7 +130,8 @@
    "fieldname": "shift",
    "fieldtype": "Link",
    "label": "Shift",
-   "options": "RPOS Shift"
+   "options": "RPOS Shift",
+   "search_index": 1
   },
   {
    "fieldname": "settled_by",
@@ -296,7 +300,7 @@
  "issingle": 0,
  "istable": 0,
  "links": [],
- "modified": "2026-11-26 10:00:00.000000",
+ "modified": "2026-11-29 12:30:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Bill",
@@ -323,16 +327,20 @@
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "RPOS Manager",
+   "role": "RPOS Admin",
    "share": 1,
    "write": 1
   },
   {
-   "create": 1,
    "print": 1,
    "read": 1,
    "report": 1,
-   "write": 1,
+   "role": "RPOS Manager"
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "report": 1,
    "role": "RPOS User"
   }
  ],

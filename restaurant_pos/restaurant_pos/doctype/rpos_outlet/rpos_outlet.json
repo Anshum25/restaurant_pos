@@ -9,15 +9,21 @@
  "engine": "InnoDB",
  "field_order": [
   "outlet_name",
+  "outlet_name_ar",
   "company",
   "branch",
   "cb1",
   "disabled",
   "gstin",
+  "vat_number",
+  "cr_number",
   "address",
   "phone",
   "sb_acc",
   "warehouse",
+  "purchase_tax_rate",
+  "post_purchase_receipt",
+  "disable_rounding",
   "price_list",
   "customer",
   "update_stock",
@@ -49,6 +55,11 @@
    "unique": 1
   },
   {
+   "fieldname": "outlet_name_ar",
+   "fieldtype": "Data",
+   "label": "Outlet Name (Arabic)"
+  },
+  {
    "fieldname": "company",
    "fieldtype": "Link",
    "in_list_view": 1,
@@ -77,6 +88,16 @@
    "label": "GSTIN"
   },
   {
+   "fieldname": "vat_number",
+   "fieldtype": "Data",
+   "label": "VAT Number"
+  },
+  {
+   "fieldname": "cr_number",
+   "fieldtype": "Data",
+   "label": "Commercial Registration (CR)"
+  },
+  {
    "fieldname": "address",
    "fieldtype": "Small Text",
    "label": "Address (printed on bill)"
@@ -97,6 +118,23 @@
    "label": "Warehouse",
    "options": "Warehouse",
    "reqd": 1
+  },
+  {
+   "fieldname": "purchase_tax_rate",
+   "fieldtype": "Percent",
+   "label": "Purchase VAT %",
+   "default": "15"
+  },
+  {
+   "fieldname": "post_purchase_receipt",
+   "fieldtype": "Check",
+   "label": "Update ERPNext stock on receiving",
+   "default": "1"
+  },
+  {
+   "fieldname": "disable_rounding",
+   "fieldtype": "Check",
+   "label": "No rounding on bills (show halalas)"
   },
   {
    "fieldname": "price_list",
@@ -217,7 +255,7 @@
  "issingle": 0,
  "istable": 0,
  "links": [],
- "modified": "2026-11-26 10:00:00.000000",
+ "modified": "2026-11-29 12:30:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Outlet",
@@ -244,9 +282,15 @@
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "RPOS Manager",
+   "role": "RPOS Admin",
    "share": 1,
    "write": 1
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RPOS Manager"
   },
   {
    "print": 1,

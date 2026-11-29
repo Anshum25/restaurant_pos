@@ -12,14 +12,18 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, now_datetime, nowdate, nowtime
 
-POS_ROLES = {"System Manager", "RPOS Manager", "RPOS User", "RPOS Cashier", "RPOS Waiter", "RPOS Kitchen"}
-MANAGER_ROLES = {"System Manager", "RPOS Manager"}
+POS_ROLES = {"System Manager", "RPOS Admin", "RPOS Manager", "RPOS User", "RPOS Cashier", "RPOS Waiter", "RPOS Kitchen"}
+ADMIN_ROLES = {"System Manager", "RPOS Admin"}
+MANAGER_ROLES = ADMIN_ROLES | {"RPOS Manager"}
 
-# What each staff POS Role may do on the POS screen (checked on the server for every call).
-WAITER = ("Waiter", "Cashier", "Manager")  # tables, orders, send to kitchen, print pre-bill
-CASHIER = ("Cashier", "Manager")  # + take payment, bills, shift
-KITCHEN = ("Kitchen", "Manager")  # kitchen screen, sold-out items
-MANAGER = ("Manager",)  # + staff, approvals
+# Three user types: Admin (owner / back office), Manager (runs the floor), Staff (Cashier / Waiter / Kitchen).
+# What each POS role may do (checked on the server for every call).
+WAITER = ("Waiter", "Cashier", "Manager", "Admin")  # tables, orders, send to kitchen, print pre-bill
+CASHIER = ("Cashier", "Manager", "Admin")  # + take payment, bills, shift
+KITCHEN = ("Kitchen", "Manager", "Admin")  # kitchen screen, sold-out items
+MANAGER = ("Manager", "Admin")  # + staff users, tables & floor plan, approvals, reports, material requests
+ADMIN = ("Admin",)  # + all users, purchasing, approve material requests, menu, settings
+STAFF_TYPES = ("Cashier", "Waiter", "Kitchen")
 PIN_LENGTH = 4
 ACTIVE_ORDER = ("Open", "On Hold", "Billed")
 SESSION_HOURS = 16
@@ -53,15 +57,34 @@ def _require_pos_role():
 
 def _require_desk_manager():
 	if not MANAGER_ROLES.intersection(frappe.get_roles()):
-		frappe.throw(_("Only a Restaurant Manager can do this."), frappe.PermissionError)
+		frappe.throw(_("Only a Restaurant Admin or Manager can do this."), frappe.PermissionError)
+
+
+def _require_admin():
+	if not ADMIN_ROLES.intersection(frappe.get_roles()) and frappe.session.user != "Administrator":
+		frappe.throw(_("Only a Restaurant Admin can do this."), frappe.PermissionError)
 
 
 def _settings():
 	return frappe.get_cached_doc("RPOS Settings")
 
 
+def _user_outlet():
+	"""Outlet of the logged-in user: their staff record's outlet, else the default outlet."""
+	cache = getattr(frappe.local, "rpos_user_outlet", None)
+	if cache is None:
+		cache = frappe.local.rpos_user_outlet = {}
+	user = frappe.session.user
+	if user not in cache:
+		name = frappe.db.get_value("RPOS Staff", {"user": user}, "outlet") if user not in ("Guest",) else None
+		if name and frappe.db.get_value("RPOS Outlet", name, "disabled"):
+			name = None
+		cache[user] = name or _settings().default_outlet or frappe.db.get_value("RPOS Outlet", {"disabled": 0}, "name")
+	return cache[user]
+
+
 def _outlet(name=None):
-	name = name or _settings().default_outlet or frappe.db.get_value("RPOS Outlet", {"disabled": 0}, "name")
+	name = name or _user_outlet()
 	if not name:
 		frappe.throw(_("No Restaurant Outlet is set up yet. Open Restaurant POS to run Setup."))
 	return frappe.get_cached_doc("RPOS Outlet", name)
@@ -72,12 +95,20 @@ def _publish(outlet, event, **data):
 
 
 # ERPNext role -> POS Role. Every POS user also gets the base "RPOS User" role (page + read access).
-ROLE_TYPE_ROLES = {"Manager": "RPOS Manager", "Cashier": "RPOS Cashier", "Waiter": "RPOS Waiter", "Kitchen": "RPOS Kitchen"}
+ROLE_TYPE_ROLES = {
+	"Admin": "RPOS Admin",
+	"Manager": "RPOS Manager",
+	"Cashier": "RPOS Cashier",
+	"Waiter": "RPOS Waiter",
+	"Kitchen": "RPOS Kitchen",
+}
 
 
 def _role_type_for(user, roles=None):
 	roles = set(roles if roles is not None else frappe.get_roles(user))
-	if user == "Administrator" or roles & MANAGER_ROLES:
+	if user == "Administrator" or roles & ADMIN_ROLES:
+		return "Admin"
+	if "RPOS Manager" in roles:
 		return "Manager"
 	for rt in ("Cashier", "Waiter", "Kitchen"):
 		if ROLE_TYPE_ROLES[rt] in roles:
@@ -92,7 +123,7 @@ def _me():
 	role_type = _role_type_for(user)
 	if not role_type:
 		frappe.throw(
-			_("Your user has no Restaurant POS role (Manager / Cashier / Waiter / Kitchen). Ask a manager."),
+			_("Your user has no Restaurant POS role (Admin / Manager / Cashier / Waiter / Kitchen). Ask an admin."),
 			frappe.PermissionError,
 		)
 	name = frappe.db.get_value("RPOS Staff", {"user": user}, "name")
@@ -144,12 +175,14 @@ def _check_pin(staff_name, pin):
 def _verify_manager(pin, staff=None):
 	"""Return the approving manager. A logged-in manager approves without re-entering a PIN."""
 	pin = (str(pin).strip() if pin is not None else "") or None
-	if not pin and staff and staff.role_type == "Manager":
+	if not pin and staff and staff.role_type in MANAGER:
 		return staff.name
 	from frappe.utils.password import check_password
 
 	if pin:
-		for m in frappe.get_all("RPOS Staff", filters={"enabled": 1, "role_type": "Manager"}, fields=["name", "user", "pin"]):
+		for m in frappe.get_all(
+			"RPOS Staff", filters={"enabled": 1, "role_type": ["in", list(MANAGER)]}, fields=["name", "user", "pin"]
+		):
 			if m.user:
 				try:
 					check_password(m.user, pin, delete_tracker_cache=False)
@@ -186,9 +219,10 @@ def _open_shift(outlet):
 @frappe.whitelist()
 def get_boot():
 	_require_pos_role()
-	is_manager = bool(MANAGER_ROLES.intersection(frappe.get_roles()))
+	roles = set(frappe.get_roles())
+	is_manager = bool(MANAGER_ROLES & roles)
 	settings = _settings()
-	outlet_name = settings.default_outlet or frappe.db.get_value("RPOS Outlet", {"disabled": 0}, "name")
+	outlet_name = _user_outlet()
 	if not outlet_name:
 		return {
 			"needs_setup": True,
@@ -199,18 +233,23 @@ def get_boot():
 	o = _outlet(outlet_name)
 	currency = frappe.get_cached_value("Company", o.company, "default_currency")
 
-	categories = frappe.get_all(
-		"RPOS Menu Category",
-		fields=["name", "category_name", "color", "sort_order"],
-		order_by="sort_order asc, category_name asc",
-	)
 	items = frappe.get_all(
 		"RPOS Menu Item",
 		filters={"disabled": 0},
-		fields=["name", "item", "item_name", "category", "food_type", "available", "rate", "image", "station", "course"],
-		order_by="item_name asc",
+		fields=["name", "item", "item_name", "item_name_ar", "category", "food_type", "available", "rate", "image",
+				"station", "course", "calories", "is_signature", "description"],
+		order_by="is_signature desc, item_name asc",
 		limit=5000,
 	)
+	used_categories = {i.category for i in items}
+	categories = [
+		c for c in frappe.get_all(
+			"RPOS Menu Category",
+			fields=["name", "category_name", "category_name_ar", "color", "sort_order"],
+			order_by="sort_order asc, category_name asc",
+		)
+		if c.name in used_categories
+	]
 	codes = [i.item for i in items]
 	prices = {}
 	if codes:
@@ -241,21 +280,22 @@ def get_boot():
 		i.variants = variants.get(i.name, [])
 		i.modifier_groups = item_groups.get(i.name, [])
 
-	floors = frappe.get_all(
-		"RPOS Floor", filters={"outlet": o.name}, fields=["name", "floor_name"], order_by="sort_order asc, floor_name asc"
-	)
 	me = _me()
+	is_admin = me.role_type == "Admin"
 	return {
 		"needs_setup": False,
 		"is_manager": is_manager,
 		"outlet": {
 			"name": o.name,
 			"outlet_name": o.outlet_name,
+			"outlet_name_ar": o.get("outlet_name_ar"),
 			"company": o.company,
 			"currency": currency,
 			"address": o.address,
 			"phone": o.phone,
 			"gstin": o.gstin,
+			"vat_number": o.get("vat_number"),
+			"cr_number": o.get("cr_number"),
 			"print_width": o.print_width or "80mm",
 			"bill_footer": o.bill_footer,
 			"auto_print_kot": o.auto_print_kot,
@@ -267,6 +307,7 @@ def get_boot():
 				{"mode": p.mode_of_payment, "is_cash": p.is_cash, "is_credit": p.is_credit} for p in o.payment_modes
 			],
 		},
+		"outlets": frappe.get_all("RPOS Outlet", filters={"disabled": 0}, fields=["name", "outlet_name"]) if is_admin else [],
 		"settings": {
 			"require_shift": settings.require_shift,
 			"void_needs_manager_pin": settings.void_needs_manager_pin,
@@ -277,13 +318,41 @@ def get_boot():
 		"categories": categories,
 		"items": items,
 		"modifier_groups": groups,
-		"floors": floors,
-		"me": {"staff": me.name, "staff_name": me.staff_name, "role_type": me.role_type, "user": frappe.session.user},
+		"floors": _floors(o.name),
+		"me": {
+			"staff": me.name,
+			"staff_name": me.staff_name,
+			"role_type": me.role_type,
+			"user_type": me.role_type if me.role_type in ("Admin", "Manager") else "Staff",
+			"user": frappe.session.user,
+		},
 		"pin_length": PIN_LENGTH,
 		"discount_reasons": frappe.get_all("RPOS Discount Reason", pluck="name"),
 		"stations": frappe.get_all("RPOS Kitchen Station", fields=["name", "station_type", "color"]),
 		"shift": _open_shift(o.name),
+		"pending_requests": frappe.db.count("RPOS Material Request", {"outlet": o.name, "status": "Pending"})
+		if me.role_type in MANAGER else 0,
 	}
+
+
+def _floors(outlet):
+	return frappe.get_all(
+		"RPOS Floor",
+		filters={"outlet": outlet},
+		fields=["name", "floor_name", "floor_name_ar", "section", "sort_order"],
+		order_by="sort_order asc, floor_name asc",
+	)
+
+
+@frappe.whitelist()
+def switch_outlet(outlet):
+	"""Admins work in one outlet at a time (stored on their staff record)."""
+	me = _staff(None, ADMIN)
+	if not frappe.db.exists("RPOS Outlet", {"name": outlet, "disabled": 0}):
+		frappe.throw(_("Outlet not found"))
+	frappe.db.set_value("RPOS Staff", me.name, "outlet", outlet)
+	frappe.clear_document_cache("RPOS Staff", me.name)
+	return True
 
 
 # --------------------------------------------------------------------------- staff = ERPNext users (managers, from the POS screen)
@@ -299,10 +368,20 @@ def _set_pos_role(user_doc, role_type):
 
 @frappe.whitelist()
 def list_staff(token=None):
-	_staff(token, MANAGER)
-	return frappe.get_all(
-		"RPOS Staff", fields=["name", "staff_name", "role_type", "enabled", "user"], order_by="enabled desc, staff_name asc"
+	me = _staff(token, MANAGER)
+	rows = frappe.get_all(
+		"RPOS Staff",
+		fields=["name", "staff_name", "role_type", "enabled", "user", "outlet", "modified"],
+		order_by="enabled desc, staff_name asc",
+		limit=2000,
 	)
+	last = dict(frappe.get_all("User", filters={"name": ["in", [r.user for r in rows if r.user] or [""]]},
+							   fields=["name", "last_login"], as_list=True))
+	for r in rows:
+		r.user_type = r.role_type if r.role_type in ("Admin", "Manager") else "Staff"
+		r.last_login = last.get(r.user)
+		r.can_edit = me.role_type == "Admin" or (r.role_type in STAFF_TYPES and r.outlet in (None, "", _outlet().name))
+	return rows
 
 
 @frappe.whitelist()
@@ -311,14 +390,21 @@ def save_staff(token=None, staff_name=None, role_type=None, email=None, password
 	me = _staff(token, MANAGER)
 	if role_type not in ROLE_TYPE_ROLES:
 		frappe.throw(_("Invalid role"))
+	if me.role_type != "Admin":
+		# managers create and edit Staff users only; Admin and Manager users are created by an Admin
+		existing = frappe.db.get_value("RPOS Staff", name, ["role_type", "outlet"], as_dict=True) if name else None
+		if role_type not in STAFF_TYPES or (existing and existing.role_type not in STAFF_TYPES):
+			frappe.throw(_("Only an Admin can create or change Admin and Manager users."), frappe.PermissionError)
+		if existing and existing.outlet and existing.outlet != _outlet().name:
+			frappe.throw(_("This user belongs to another outlet."), frappe.PermissionError)
 	staff_name = (staff_name or "").strip()
 	if not staff_name:
 		frappe.throw(_("Enter a name"))
 	enabled = cint(enabled)
 	password = (password or "").strip() or None
 	doc = frappe.get_doc("RPOS Staff", name) if name else frappe.new_doc("RPOS Staff")
-	if doc.name == me.name and (role_type != "Manager" or not enabled):
-		frappe.throw(_("You cannot remove your own manager access"))
+	if doc.name == me.name and (role_type != me.role_type or not enabled):
+		frappe.throw(_("You cannot change or remove your own access"))
 	user = doc.user or (email or "").strip().lower()
 	if not user:
 		frappe.throw(_("Enter the login email for this user"))
@@ -326,13 +412,21 @@ def save_staff(token=None, staff_name=None, role_type=None, email=None, password
 		frappe.throw(_("Enter a valid email address as login ID"))
 	if password and len(password) < 6:
 		frappe.throw(_("Password must be at least 6 characters"))
-	user = create_pos_user(user, staff_name, role_type, password, enabled, by_system_manager="System Manager" in frappe.get_roles())
-	if not doc.user and frappe.db.exists("RPOS Staff", {"user": user, "name": ["!=", doc.name or ""]}):
-		frappe.throw(_("User {0} is already linked to another staff member").format(user))
+	if not doc.user:
+		if frappe.db.exists("RPOS Staff", {"user": user, "name": ["!=", doc.name or ""]}):
+			frappe.throw(_("User {0} is already linked to another staff member").format(user))
+		if frappe.db.exists("User", user) and me.role_type != "Admin":
+			frappe.throw(_("A login with this email already exists. Ask an Admin to add it."), frappe.PermissionError)
+	user = create_pos_user(user, staff_name, role_type, password, enabled,
+						   by_system_manager="System Manager" in frappe.get_roles(), by_admin=me.role_type == "Admin")
 	doc.staff_name = staff_name
 	doc.role_type = role_type
 	doc.user = user
 	doc.enabled = enabled
+	if kwargs.get("outlet") and me.role_type == "Admin":
+		doc.outlet = kwargs.get("outlet")
+	elif not doc.outlet:
+		doc.outlet = _outlet().name
 	doc.flags.ignore_mandatory = True
 	doc.save(ignore_permissions=True)
 	frappe.clear_document_cache("RPOS Staff", doc.name)
@@ -341,7 +435,10 @@ def save_staff(token=None, staff_name=None, role_type=None, email=None, password
 	return doc.name
 
 
-def create_pos_user(email, full_name, role_type, password=None, enabled=1, by_system_manager=True):
+POS_SAFE_ROLES = {"All", "Guest", "Desk User"} | set(ROLE_TYPE_ROLES.values()) | {"RPOS User"}
+
+
+def create_pos_user(email, full_name, role_type, password=None, enabled=1, by_system_manager=True, by_admin=True):
 	"""Create or update an ERPNext User that can log in at /login and lands on the POS."""
 	from frappe.utils.password import update_password
 
@@ -356,6 +453,10 @@ def create_pos_user(email, full_name, role_type, password=None, enabled=1, by_sy
 		u = frappe.get_doc("User", email)
 		if email == "Administrator" or ("System Manager" in frappe.get_roles(email) and not by_system_manager):
 			frappe.throw(_("Only a System Manager can change this user"), frappe.PermissionError)
+		if not by_admin:
+			target = set(frappe.get_roles(email))
+			if target & MANAGER_ROLES or target - POS_SAFE_ROLES:
+				frappe.throw(_("Only an Admin can change this user"), frappe.PermissionError)
 	parts = full_name.strip().split(" ", 1)
 	u.first_name = parts[0]
 	u.last_name = parts[1] if len(parts) > 1 else ""
@@ -384,7 +485,8 @@ def get_tables(outlet=None):
 	tables = frappe.get_all(
 		"RPOS Table",
 		filters={"outlet": o.name, "disabled": 0},
-		fields=["name", "table_name", "floor", "capacity", "status", "current_order"],
+		fields=["name", "table_name", "floor", "capacity", "status", "current_order", "shape", "zone",
+				"pos_x", "pos_y", "width", "height"],
 		order_by="sort_order asc, table_name asc",
 	)
 	orders = [t.current_order for t in tables if t.current_order]
@@ -440,9 +542,18 @@ def set_table_status(token, table, status):
 	return True
 
 
+TABLE_SHAPES = ("Square", "Round", "Rectangle", "Booth", "Majlis")
+PLAN_W, PLAN_H = 1000, 600
+
+
+def _clamp(v, lo, hi):
+	return max(lo, min(hi, cint(v)))
+
+
 @frappe.whitelist()
-def add_table(token=None, table_name=None, capacity=4, floor=None, new_floor=None):
-	"""Managers / admins add a table from the POS screen."""
+def add_table(token=None, table_name=None, capacity=4, floor=None, new_floor=None, shape="Square", zone=None,
+			  width=None, height=None, pos_x=None, pos_y=None):
+	"""Admins / managers add a table from the POS screen."""
 	staff = _staff(token, MANAGER)
 	o = _outlet()
 	table_name = (table_name or "").strip()
@@ -458,15 +569,128 @@ def add_table(token=None, table_name=None, capacity=4, floor=None, new_floor=Non
 	elif floor and frappe.db.get_value("RPOS Floor", floor, "outlet") != o.name:
 		frappe.throw(_("Invalid floor"))
 	sort = cint(frappe.db.sql("select max(sort_order) from `tabRPOS Table` where outlet=%s", o.name)[0][0]) + 1
-	frappe.get_doc(
+	shape = shape if shape in TABLE_SHAPES else "Square"
+	w = _clamp(width or (150 if shape in ("Rectangle", "Booth", "Majlis") else 100), 40, 600)
+	h = _clamp(height or 100, 40, 500)
+	t = frappe.get_doc(
 		{"doctype": "RPOS Table", "table_name": table_name, "outlet": o.name, "floor": floor or None,
-		 "capacity": cint(capacity) or 4, "sort_order": sort}
+		 "capacity": cint(capacity) or 4, "sort_order": sort, "shape": shape, "zone": (zone or "").strip() or None,
+		 "width": w, "height": h,
+		 "pos_x": _clamp(pos_x if pos_x is not None else (PLAN_W - w) // 2, 0, PLAN_W - w),
+		 "pos_y": _clamp(pos_y if pos_y is not None else (PLAN_H - h) // 2, 0, PLAN_H - h)}
 	).insert(ignore_permissions=True)
 	_log("Staff Change", o.name, staff.name, details=f"Added table {table_name}")
 	_publish(o.name, "tables", by=staff.name)
-	return frappe.get_all(
-		"RPOS Floor", filters={"outlet": o.name}, fields=["name", "floor_name"], order_by="sort_order asc, floor_name asc"
-	)
+	return {"floors": _floors(o.name), "table": t.name}
+
+
+@frappe.whitelist()
+def save_table(token=None, table=None, table_name=None, capacity=None, shape=None, zone=None, width=None, height=None,
+			   floor=None):
+	"""Edit one table's name, seats, shape, size or floor."""
+	staff = _staff(token, MANAGER)
+	o = _outlet()
+	t = frappe.get_doc("RPOS Table", table, for_update=True)
+	if t.outlet != o.name:
+		frappe.throw(_("Table belongs to another outlet"))
+	table_name = (table_name or t.table_name).strip()
+	if table_name != t.table_name and frappe.db.exists(
+		"RPOS Table", {"outlet": o.name, "table_name": table_name, "disabled": 0, "name": ["!=", t.name]}
+	):
+		frappe.throw(_("Table {0} already exists").format(table_name))
+	if floor and frappe.db.get_value("RPOS Floor", floor, "outlet") != o.name:
+		frappe.throw(_("Invalid floor"))
+	t.table_name = table_name
+	if capacity is not None:
+		t.capacity = max(1, cint(capacity))
+	if shape in TABLE_SHAPES:
+		t.shape = shape
+	if zone is not None:
+		t.zone = zone.strip() or None
+	if width is not None:
+		t.width = _clamp(width, 40, 600)
+	if height is not None:
+		t.height = _clamp(height, 40, 500)
+	if floor:
+		t.floor = floor
+	t.pos_x = _clamp(t.pos_x, 0, PLAN_W - cint(t.width or 100))
+	t.pos_y = _clamp(t.pos_y, 0, PLAN_H - cint(t.height or 100))
+	t.save(ignore_permissions=True)
+	_publish(o.name, "tables", by=staff.name)
+	return True
+
+
+@frappe.whitelist()
+def remove_table(token=None, table=None):
+	staff = _staff(token, MANAGER)
+	o = _outlet()
+	t = frappe.get_doc("RPOS Table", table, for_update=True)
+	if t.outlet != o.name:
+		frappe.throw(_("Table belongs to another outlet"))
+	if t.current_order and frappe.db.get_value("RPOS Order", t.current_order, "status") in ACTIVE_ORDER:
+		frappe.throw(_("Table {0} has a running order").format(t.table_name))
+	# keep the record for old bills / reports, just hide it
+	t.disabled = 1
+	t.save(ignore_permissions=True)
+	_log("Staff Change", o.name, staff.name, details=f"Removed table {t.table_name}")
+	_publish(o.name, "tables", by=staff.name)
+	return True
+
+
+@frappe.whitelist()
+def save_floor_plan(token=None, floor=None, tables=None):
+	"""Save dragged positions / sizes for the tables of one floor. `tables` = [{name, x, y, w, h}]."""
+	staff = _staff(token, MANAGER)
+	o = _outlet()
+	if floor and frappe.db.get_value("RPOS Floor", floor, "outlet") != o.name:
+		frappe.throw(_("Invalid floor"))
+	for r in _json(tables, []):
+		if frappe.db.get_value("RPOS Table", r.get("name"), "outlet") != o.name:
+			continue
+		w = _clamp(r.get("w") or 100, 40, 600)
+		h = _clamp(r.get("h") or 100, 40, 500)
+		frappe.db.set_value(
+			"RPOS Table",
+			r["name"],
+			{"pos_x": _clamp(r.get("x"), 0, PLAN_W - w), "pos_y": _clamp(r.get("y"), 0, PLAN_H - h), "width": w, "height": h},
+			update_modified=False,
+		)
+	_publish(o.name, "tables", by=staff.name)
+	return True
+
+
+@frappe.whitelist()
+def save_floor(token=None, floor=None, floor_name=None, floor_name_ar=None, section=None, sort_order=None):
+	staff = _staff(token, MANAGER)
+	o = _outlet()
+	floor_name = (floor_name or "").strip()
+	if not floor_name:
+		frappe.throw(_("Enter a floor name"))
+	doc = frappe.get_doc("RPOS Floor", floor) if floor else frappe.new_doc("RPOS Floor")
+	if floor and doc.outlet != o.name:
+		frappe.throw(_("Invalid floor"))
+	doc.update({"floor_name": floor_name, "floor_name_ar": (floor_name_ar or "").strip() or None,
+				"section": (section or "").strip() or None, "outlet": o.name})
+	if sort_order is not None:
+		doc.sort_order = cint(sort_order)
+	elif not floor:
+		doc.sort_order = len(_floors(o.name)) + 1
+	doc.save(ignore_permissions=True)
+	_publish(o.name, "tables", by=staff.name)
+	return _floors(o.name)
+
+
+@frappe.whitelist()
+def delete_floor(token=None, floor=None):
+	_staff(token, MANAGER)
+	o = _outlet()
+	if frappe.db.get_value("RPOS Floor", floor, "outlet") != o.name:
+		frappe.throw(_("Invalid floor"))
+	if frappe.db.exists("RPOS Table", {"floor": floor, "disabled": 0}):
+		frappe.throw(_("Move or remove the tables on this floor first"))
+	frappe.db.set_value("RPOS Table", {"floor": floor}, "floor", None)
+	frappe.delete_doc("RPOS Floor", floor, ignore_permissions=True)
+	return _floors(o.name)
 
 
 # --------------------------------------------------------------------------- orders
@@ -932,6 +1156,8 @@ def build_invoice(bill, o):
 	si.posting_date = nowdate()
 	si.selling_price_list = o.price_list
 	si.ignore_pricing_rule = 1
+	if cint(o.get("disable_rounding")):
+		si.disable_rounded_total = 1
 	si.update_stock = cint(o.update_stock)
 	if si.update_stock:
 		si.set_warehouse = o.warehouse
@@ -1015,9 +1241,11 @@ def _apply_totals(bill, si):
 	bill.set("taxes", [])
 	for t in si.taxes:
 		if flt(t.tax_amount_after_discount_amount or t.tax_amount):
+			# prices that already include VAT: show the VAT line as "included" so the bill adds up
+			desc = t.description + (" " + _("(included)") if cint(t.get("included_in_print_rate")) else "")
 			bill.append(
 				"taxes",
-				{"description": t.description, "rate": t.rate, "tax_amount": t.tax_amount_after_discount_amount or t.tax_amount},
+				{"description": desc, "rate": t.rate, "tax_amount": t.tax_amount_after_discount_amount or t.tax_amount},
 			)
 
 

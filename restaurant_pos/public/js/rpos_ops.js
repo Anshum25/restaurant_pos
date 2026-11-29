@@ -414,6 +414,51 @@ window.RPOSOps = {
 		}
 	},
 
+	// ================================================================== settings: section list + one form at a time
+	enhance_settings($c) {
+		const $grid = $c.find(".rp-setgrid");
+		if (!$grid.length) return;
+		const meta = [ // [title starts with, group, description]
+			["Outlet", __("Restaurant"), __("Name, address, VAT number, location")],
+			["Billing", __("Restaurant"), __("Receipt printer and bill rules")],
+			["POS rules", __("Restaurant"), __("Shifts, approvals, kitchen timing")],
+			["Prayer", __("Operations"), __("Prep mode, held delivery, rush")],
+			["Purchasing", __("Operations"), __("Purchase VAT and stock updates")],
+			["Delivery", __("Operations"), __("Platform commission and promo terms")],
+			["Workforce", __("Operations"), __("GOSI and expat levy rates")],
+			["Saudi", __("Setup"), __("Company, VAT, menu, floors")],
+			["Demo", __("Setup"), __("Sample data for client demos")],
+		];
+		const cards = $grid.children(".rp-card").toArray().map((el, i) => {
+			const $h = $(el).find(".rp-card-h h3").first();
+			const title = $h.text().trim();
+			const m = meta.find(([k]) => title.startsWith(k)) || ["", __("Other"), ""];
+			return { el, i, title, ic: $h.find("svg").prop("outerHTML") || icon("sliders"), group: m[1], desc: m[2] };
+		});
+		const groups = [...new Set(cards.map((c) => c.group))];
+		const $scroll = $grid.parent();
+		const $save = $scroll.children().last();
+		const $wrap = $(`<div class="rp-msplit rp-setwrap"><aside class="rp-msub">
+			<div class="rp-msub-h"><span class="ic">${icon("sliders")}</span><span><b>${__("Settings")}</b><small>${esc(this.boot.outlet.outlet_name)}</small></span></div>
+			${groups.map((g) => `<div class="rp-msub-g">${esc(g)}</div>${cards.filter((c) => c.group === g).map((c) => `<button class="rp-msub-i" data-sec="${c.i}"><span class="ic">${c.ic}</span>
+				<span class="grow"><b>${esc(c.title)}</b><small>${esc(c.desc)}</small></span>${icon("chevron", "chev")}</button>`).join("")}`).join("")}
+			</aside><section class="rp-setpane"><div class="rp-setbody"></div><div class="rp-setsave"><span class="rp-muted">${__("Changes apply to this outlet after you save.")}</span></div></section></div>`);
+		cards.forEach((c) => {
+			$(c.el).attr("data-sec", c.i).find(".rp-card-h").append(c.desc ? `<small class="rp-muted rp-sec-desc">${esc(c.desc)}</small>` : "");
+			$wrap.find(".rp-setbody").append(c.el);
+		});
+		$wrap.find(".rp-setsave").append($save.find("[data-st=save]"));
+		$scroll.replaceWith($wrap);
+		const show = (i) => {
+			this._set_sec = i;
+			$wrap.find(".rp-msub-i").each((n, el) => el.classList.toggle("on", Number(el.dataset.sec) === i));
+			$wrap.find(".rp-setbody > .rp-card").each((n, el) => $(el).toggle(Number(el.dataset.sec) === i));
+			$wrap.find(".rp-setbody").scrollTop(0);
+		};
+		$wrap.on("click", ".rp-msub-i", (e) => show(Number(e.currentTarget.dataset.sec)));
+		show(cards.some((c) => c.i === this._set_sec) ? this._set_sec : 0);
+	},
+
 	// ================================================================== masters (second sidebar + inline lists)
 	masters_nav() {
 		const admin = this.is_admin();

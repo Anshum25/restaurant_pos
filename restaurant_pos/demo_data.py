@@ -67,6 +67,15 @@ def start_load(days=30):
 	o = _outlet()
 	if frappe.db.exists("RPOS Bill", {"outlet": o.name, "is_demo": 1}):
 		frappe.throw(_("Demo data is already loaded. Remove it first to load it again."))
+	# demo sales need dishes: create the Sufra menu first, right here, so any problem is shown immediately
+	if not _menu_for(o.name):
+		from restaurant_pos.saudi_setup import _menu
+
+		result = _menu(False, frappe._dict(outlet=o.name))
+		frappe.db.commit()
+		if not _menu_for(o.name):
+			frappe.throw(_("Demo data needs dishes, but they could not be created: {0}").format(result),
+						 title=_("No menu for this outlet"))
 	frappe.enqueue("restaurant_pos.demo_data.load", queue="long", timeout=3000, outlet=o.name, days=min(90, max(1, cint(days))),
 				   notify=1, enqueue_after_commit=True, job_id=f"rpos-demo-{o.name}", deduplicate=True)
 	return True
@@ -90,11 +99,12 @@ def load(outlet=None, days=30, notify=0, seed=None):
 	o = frappe.get_doc("RPOS Outlet", outlet or frappe.db.get_single_value("RPOS Settings", "default_outlet"))
 	try:
 		return _load(o, days, notify, seed)
-	except Exception:
+	except Exception as e:
 		frappe.db.rollback()
 		frappe.log_error(title="Restaurant POS: demo data load failed")
 		if cint(notify):
-			_publish(o.name, "demo", status="failed")
+			# send the reason to the screen, not just "failed"
+			_publish(o.name, "demo", status="failed", error=frappe.utils.strip_html(str(e))[:300])
 			frappe.db.commit()
 		raise
 
@@ -117,6 +127,11 @@ def _load(o, days, notify, seed):
 	if cint(notify):
 		_publish(o.name, "demo", status="loaded", bills=made)
 	return made
+
+
+def _menu_for(outlet):
+	return [m for m in frappe.get_all("RPOS Menu Item", filters={"disabled": 0}, fields=["name", "outlet"], limit=5000)
+			if not m.outlet or m.outlet == outlet]
 
 
 def _context(o, rnd):

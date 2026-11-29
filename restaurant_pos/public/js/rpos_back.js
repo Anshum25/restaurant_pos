@@ -1195,7 +1195,7 @@ window.RPOSBack = {
 		const st = s.settings;
 		const chk = (cls, v, label) => `<label class="rp-check"><input type="checkbox" class="${cls}" ${v ? "checked" : ""}> ${label}</label>`;
 		const inp = (cls, v, label, type = "text", extra = "") => `<div class="rp-field"><label>${label}</label><input class="rp-input ${cls}" type="${type}" value="${esc(v == null ? "" : v)}" ${extra}></div>`;
-		$c.html(`<div class="rp-scroll rp-pad" style="flex:1"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:16px;align-items:start">
+		$c.html(`<div class="rp-scroll rp-pad" style="flex:1"><div class="rp-setgrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:16px;align-items:start">
 			<div class="rp-card"><div class="rp-card-h"><h3>${icon("home")} ${__("Outlet")}</h3></div><div class="rp-card-b">
 				${s.outlets.length > 1 ? `<div class="rp-field"><label>${__("Working in outlet")}</label><select class="rp-input s-outlet">${s.outlets.map((x) => `<option value="${esc(x.name)}" ${x.name === o.name ? "selected" : ""}>${esc(x.outlet_name)} (${esc(x.company)})</option>`).join("")}</select></div>` : ""}
 				<p class="rp-muted">${esc(o.outlet_name)} · ${esc(o.company)} · ${esc(o.currency)}</p>
@@ -1254,6 +1254,7 @@ window.RPOSBack = {
 				<button class="rp-btn" data-st="prayer-refresh">${icon("refresh")} ${__("Refresh prayer times now")}</button><pre class="rp-log s-plog" style="display:none;margin-top:12px"></pre>
 			</div></div>
 		</div><div style="position:sticky;bottom:0;padding:14px 0;text-align:right"><button class="rp-btn primary big" data-st="save">${icon("check")} ${__("Save settings")}</button></div></div>`);
+		this.enhance_settings && this.enhance_settings($c);
 		const v = (cls) => $c.find(cls).val();
 		const c = (cls) => ($c.find(cls).is(":checked") ? 1 : 0);
 		const plat_row = (p = {}) => `<tr><td><input class="p-c" list="rp-plat-list" value="${esc(p.customer || "")}" style="width:100%;text-align:left" placeholder="${__("Customer")}"></td>

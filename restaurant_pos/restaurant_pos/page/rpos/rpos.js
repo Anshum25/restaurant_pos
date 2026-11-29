@@ -209,8 +209,12 @@ class RPOS {
 			if (!this.boot || !this.boot.outlet || d.outlet !== this.boot.outlet.name) return;
 			const mine = this.session && d.by === this.session.staff;
 			if (d.event === "menu") return this.load_boot(true);
+			if (d.event === "demo" && d.status === "failed") {
+				frappe.msgprint({ title: __("Demo data could not be loaded"), message: esc(d.error || __("See Error Log")), indicator: "red" });
+				return;
+			}
 			if (d.event === "demo") {
-				this.toast({ loaded: __("Demo data is ready ({0} bills)", [d.bills || 0]), failed: __("Loading demo data failed. See Error Log."), cleared: __("Demo data removed") }[d.status] || "");
+				this.toast({ loaded: __("Demo data is ready ({0} bills)", [d.bills || 0]), failed: __("Loading demo data failed: {0}", [d.error || __("see Error Log")]), cleared: __("Demo data removed") }[d.status] || "");
 				return this.load_boot(true).then(() => this.screen === "dashboard" && this.go_dashboard());
 			}
 			clearTimeout(this._bt);

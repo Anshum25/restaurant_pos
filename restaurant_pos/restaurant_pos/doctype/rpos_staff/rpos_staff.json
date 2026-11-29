@@ -13,6 +13,7 @@
   "pin",
   "cb1",
   "outlet",
+  "floors",
   "user",
   "employee",
   "enabled",
@@ -58,6 +59,12 @@
    "fieldtype": "Link",
    "label": "Outlet (blank = all)",
    "options": "RPOS Outlet"
+  },
+  {
+   "fieldname": "floors",
+   "fieldtype": "Small Text",
+   "label": "Allowed floors",
+   "description": "Floor IDs, one per line. Empty = all floors. Applies to Staff only."
   },
   {
    "fieldname": "user",
@@ -123,7 +130,7 @@
  "issingle": 0,
  "istable": 0,
  "links": [],
- "modified": "2026-11-30 10:00:00.000000",
+ "modified": "2026-11-30 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Staff",

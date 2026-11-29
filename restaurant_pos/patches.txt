@@ -7,3 +7,4 @@ restaurant_pos.patches.ensure_setup
 restaurant_pos.patches.simplify_roles
 restaurant_pos.patches.create_pos_users
 restaurant_pos.patches.saudi_demo_setup
+restaurant_pos.patches.saudi_menu_per_outlet

@@ -255,7 +255,9 @@ window.RPOSBack = {
 			wide: true,
 			body: `<div class="rp-label">${__("User type")}</div>
 				<div class="rp-types">${types.map(([v, l, d]) => `<button class="rp-type" data-t="${v}" ${!admin && v !== "Staff" ? "disabled" : ""}><b>${l}</b><small>${d}</small></button>`).join("")}</div>
-				<div class="f-duty"><div class="rp-label">${__("Staff duty")}</div><div class="rp-types">${duties.map(([v, l, d]) => `<button class="rp-type" data-d="${v}"><b>${l}</b><small>${d}</small></button>`).join("")}</div></div>
+				<div class="f-duty"><div class="rp-label">${__("Staff duty")}</div><div class="rp-types">${duties.map(([v, l, d]) => `<button class="rp-type" data-d="${v}"><b>${l}</b><small>${d}</small></button>`).join("")}</div>
+				${(this.boot.floors || []).length ? `<div class="rp-label">${__("Floors this person works on")} <small>${__("none ticked = all floors")}</small></div>
+				<div class="rp-opts">${this.boot.floors.map((f) => `<label class="rp-opt" style="flex-direction:row;gap:6px"><input type="checkbox" class="f-floor" value="${esc(f.name)}" ${(s.floors || "").split("\n").includes(f.name) ? "checked" : ""}> ${esc(f.floor_name)}</label>`).join("")}</div>` : ""}</div>
 				<div class="rp-grid2"><div class="rp-field"><label>${__("Full name")}</label><input class="f-name" value="${esc(s.staff_name || "")}"></div>
 				<div class="rp-field"><label>${__("Login email")}</label><input class="f-email" type="email" autocomplete="off" value="${esc(s.user || "")}" ${s.user ? "disabled" : ""} placeholder="name@restaurant.com"></div></div>
 				<div class="rp-grid2"><div class="rp-field"><label>${s.user ? __("New password (leave blank to keep)") : __("Password (min 6 characters)")}</label><input class="f-pass" type="password" autocomplete="new-password"></div>
@@ -290,6 +292,7 @@ window.RPOSBack = {
 				role_type: type === "Staff" ? duty : type,
 				enabled: s.name ? (m.$.find(".f-en").is(":checked") ? 1 : 0) : 1,
 				outlet: m.$.find(".f-outlet").val() || null,
+				floors: m.$.find(".f-floor:checked").map((i, el) => el.value).get(),
 				...(admin ? {
 					job_title: m.$.find(".f-job").val(), monthly_wage: m.$.find(".f-wage").val(), gosi_wage: m.$.find(".f-gosi").val(),
 					is_saudi: m.$.find(".f-saudi").is(":checked") ? 1 : 0, qiwa_documented: m.$.find(".f-qiwa").is(":checked") ? 1 : 0,
@@ -366,7 +369,10 @@ window.RPOSBack = {
 				<div class="rp-field"><label>${__("Description")}</label><textarea class="f-desc" rows="2">${esc(d.description || "")}</textarea></div>
 				<label class="rp-check"><input type="checkbox" class="f-sig" ${d.is_signature ? "checked" : ""}> ${__("Signature dish (shown first, with a badge)")}</label>
 				<label class="rp-check"><input type="checkbox" class="f-av" ${d.available ? "checked" : ""}> ${__("Available now")}</label>
-				${d.name ? `<label class="rp-check"><input type="checkbox" class="f-dis" ${d.disabled ? "checked" : ""}> ${__("Hide from the POS menu")}</label>` : ""}`,
+				${d.name ? `<label class="rp-check"><input type="checkbox" class="f-dis" ${d.disabled ? "checked" : ""}> ${__("Hide from the POS menu")}</label>` : ""}
+				${(this.boot.outlets || []).length > 1 ? `<label class="rp-check"><input type="checkbox" class="f-all" ${d.name && !d.outlet ? "checked" : ""}> ${__("Sell in all branches (otherwise only this branch)")}</label>` : ""}
+				${(data.modifier_groups || []).length ? `<div class="rp-label">${__("Options the guest can choose")}</div>
+				<div class="rp-opts">${data.modifier_groups.map((g) => `<label class="rp-opt" style="flex-direction:row;gap:6px"><input type="checkbox" class="f-mod" value="${esc(g)}" ${(d.modifier_groups || []).includes(g) ? "checked" : ""}> ${esc(g)}</label>`).join("")}</div>` : ""}`,
 			footer: `<button class="rp-btn primary big" data-ok>${__("Save dish")}</button>`,
 		});
 		const show = () => m.$.find(".f-ph").html(image ? `<img src="${esc(image)}" alt="">` : `<span class="none">${icon("image")}</span>`);
@@ -397,6 +403,8 @@ window.RPOSBack = {
 					disabled: m.$.find(".f-dis").is(":checked") ? 1 : 0,
 					image,
 					food_type: d.food_type || "None",
+					modifier_groups: m.$.find(".f-mod:checked").map((i, el) => el.value).get(),
+					...(m.$.find(".f-all").length ? { all_outlets: m.$.find(".f-all").is(":checked") ? 1 : 0 } : {}),
 				},
 			});
 			m.close(true);

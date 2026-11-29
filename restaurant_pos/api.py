@@ -237,10 +237,11 @@ def get_boot():
 		"RPOS Menu Item",
 		filters={"disabled": 0},
 		fields=["name", "item", "item_name", "item_name_ar", "category", "food_type", "available", "rate", "image",
-				"station", "course", "calories", "is_signature", "description"],
+				"station", "course", "calories", "is_signature", "description", "outlet"],
 		order_by="is_signature desc, item_name asc",
 		limit=5000,
 	)
+	items = [i for i in items if not i.outlet or i.outlet == o.name]
 	used_categories = {i.category for i in items}
 	categories = [
 		c for c in frappe.get_all(
@@ -318,7 +319,7 @@ def get_boot():
 		"categories": categories,
 		"items": items,
 		"modifier_groups": groups,
-		"floors": _floors(o.name),
+		"floors": _floors(o.name, me),
 		"me": {
 			"staff": me.name,
 			"staff_name": me.staff_name,
@@ -335,13 +336,34 @@ def get_boot():
 	}
 
 
-def _floors(outlet):
-	return frappe.get_all(
+def _floors(outlet, staff=None):
+	rows = frappe.get_all(
 		"RPOS Floor",
 		filters={"outlet": outlet},
 		fields=["name", "floor_name", "floor_name_ar", "section", "sort_order"],
 		order_by="sort_order asc, floor_name asc",
 	)
+	allowed = _allowed_floors(staff)
+	return [r for r in rows if allowed is None or r.name in allowed]
+
+
+def _allowed_floors(staff=None):
+	"""Floors a Staff user may work on (None = all). Admins and Managers always see every floor."""
+	if staff is None:
+		try:
+			staff = _me()
+		except Exception:
+			return None
+	if staff.role_type not in STAFF_TYPES:
+		return None
+	floors = {x.strip() for x in (staff.get("floors") or "").splitlines() if x.strip()}
+	return floors or None
+
+
+def _check_floor(table_doc):
+	allowed = _allowed_floors()
+	if allowed is not None and table_doc.floor not in allowed:
+		frappe.throw(_("Table {0} is not on your floor").format(table_doc.table_name), frappe.PermissionError)
 
 
 @frappe.whitelist()
@@ -375,7 +397,7 @@ def list_staff(token=None):
 	me = _staff(token, MANAGER)
 	rows = frappe.get_all(
 		"RPOS Staff",
-		fields=["name", "staff_name", "role_type", "enabled", "user", "outlet", "modified", *PAYROLL_FIELDS],
+		fields=["name", "staff_name", "role_type", "enabled", "user", "outlet", "floors", "modified", *PAYROLL_FIELDS],
 		order_by="enabled desc, staff_name asc",
 		limit=2000,
 	)
@@ -442,6 +464,11 @@ def save_staff(token=None, staff_name=None, role_type=None, email=None, password
 				doc.set(f, max(0.0, flt(kwargs.get(f))))
 		if not doc.is_saudi:
 			doc.qiwa_documented = 0
+	if "floors" in kwargs:
+		# Staff can be limited to some floors (e.g. a waiter on the ground floor only)
+		valid = set(frappe.get_all("RPOS Floor", filters={"outlet": doc.outlet or _outlet().name}, pluck="name"))
+		chosen = [f for f in (_json(kwargs.get("floors"), []) or []) if f in valid]
+		doc.floors = "\n".join(chosen) if role_type in STAFF_TYPES else None
 	if kwargs.get("outlet") and me.role_type == "Admin":
 		doc.outlet = kwargs.get("outlet")
 	elif not doc.outlet:
@@ -508,6 +535,9 @@ def get_tables(outlet=None):
 				"pos_x", "pos_y", "width", "height"],
 		order_by="sort_order asc, table_name asc",
 	)
+	allowed = _allowed_floors()
+	if allowed is not None:
+		tables = [t for t in tables if t.floor in allowed]
 	orders = [t.current_order for t in tables if t.current_order]
 	info = {}
 	if orders:
@@ -765,6 +795,8 @@ def _price_line(line, items_cache):
 	if not mi:
 		mi = frappe.get_cached_doc("RPOS Menu Item", line["menu_item"])
 		items_cache[line["menu_item"]] = mi
+	if mi.get("outlet") and mi.outlet != _outlet().name:
+		frappe.throw(_("{0} is not on this outlet's menu").format(mi.item_name))
 	if mi.disabled or not mi.available:
 		frappe.throw(_("{0} is not available right now").format(mi.item_name))
 	o = _outlet()
@@ -819,6 +851,7 @@ def open_order(token, order_type="Dine-in", table=None, guests=1, customer=None)
 		if not table:
 			frappe.throw(_("Please choose a table"))
 		t = frappe.get_doc("RPOS Table", table, for_update=True)
+		_check_floor(t)
 		if t.current_order and frappe.db.get_value("RPOS Order", t.current_order, "status") in ACTIVE_ORDER:
 			return _order_dict(frappe.get_doc("RPOS Order", t.current_order))
 	order = frappe.get_doc(
@@ -1034,6 +1067,7 @@ def transfer_table(token, order, version, to_table):
 	t = frappe.get_doc("RPOS Table", to_table, for_update=True)
 	if t.outlet != doc.outlet:
 		frappe.throw(_("Table belongs to another outlet"))
+	_check_floor(t)
 	if t.current_order and frappe.db.get_value("RPOS Order", t.current_order, "status") in ACTIVE_ORDER:
 		frappe.throw(_("Table {0} is occupied. Use Merge instead.").format(t.table_name))
 	old = doc.table
@@ -1246,6 +1280,14 @@ def build_invoice(bill, o):
 		else:
 			si.discount_amount = flt(bill.discount_value)
 	si.set_missing_values()
+	# Bills are always in the company currency (avoids "Exchange Rate is mandatory" when the customer or
+	# price list carries another currency, e.g. a shared Walk-in Customer).
+	currency = frappe.get_cached_value("Company", o.company, "default_currency")
+	si.currency = currency
+	si.conversion_rate = 1
+	if si.get("price_list_currency") != currency:
+		si.price_list_currency = currency
+	si.plc_conversion_rate = 1
 	si.calculate_taxes_and_totals()
 	return si
 
@@ -1401,6 +1443,7 @@ def get_bill(bill):
 	b = frappe.get_doc("RPOS Bill", bill)
 	d = b.as_dict()
 	d["waiter_name"] = frappe.db.get_value("RPOS Staff", b.waiter, "staff_name") if b.waiter else None
+	d["cashier_name"] = frappe.db.get_value("RPOS Staff", b.settled_by, "staff_name") if b.settled_by else None
 	d["customer_name"] = frappe.db.get_value("Customer", b.customer, "customer_name")
 	return d
 
@@ -1777,4 +1820,64 @@ def toggle_item_availability(token, menu_item, available):
 	frappe.db.set_value("RPOS Menu Item", menu_item, "available", cint(available))
 	frappe.clear_document_cache("RPOS Menu Item", menu_item)
 	_publish(_outlet().name, "menu")
+	return True
+
+
+# --------------------------------------------------------------------------- waiting list
+@frappe.whitelist()
+def get_waitlist():
+	_staff(None, WAITER)
+	o = _outlet()
+	rows = frappe.get_all(
+		"RPOS Waitlist", filters={"outlet": o.name, "status": "Waiting"},
+		fields=["name", "guest_name", "phone", "party_size", "preference", "creation"],
+		order_by="creation asc", limit=200,
+	)
+	return {"rows": rows, "server_time": now_datetime()}
+
+
+@frappe.whitelist()
+def add_waitlist(guest_name, party_size=2, phone=None, preference=None):
+	staff = _staff(None, WAITER)
+	o = _outlet()
+	guest_name = (guest_name or "").strip()
+	if not guest_name:
+		frappe.throw(_("Enter the guest name"))
+	doc = frappe.get_doc({
+		"doctype": "RPOS Waitlist", "outlet": o.name, "guest_name": guest_name[:140], "party_size": max(1, cint(party_size)),
+		"phone": (phone or "").strip()[:40] or None, "preference": (preference or "").strip()[:140] or None,
+		"status": "Waiting", "added_by": staff.name,
+	}).insert(ignore_permissions=True)
+	_publish(o.name, "waitlist", by=staff.name)
+	return doc.name
+
+
+@frappe.whitelist()
+def seat_waitlist(name, table):
+	"""Seat a waiting party at a free table: opens the dine-in order with the party size."""
+	staff = _staff(None, WAITER)
+	w = frappe.get_doc("RPOS Waitlist", name, for_update=True)
+	if w.outlet != _outlet().name or w.status != "Waiting":
+		frappe.throw(_("This guest is no longer waiting"))
+	t = frappe.get_doc("RPOS Table", table)
+	if t.current_order and frappe.db.get_value("RPOS Order", t.current_order, "status") in ACTIVE_ORDER:
+		frappe.throw(_("Table {0} is occupied").format(t.table_name))
+	order = open_order(None, "Dine-in", table, w.party_size)
+	w.status = "Seated"
+	w.table = table
+	w.seated_on = now_datetime()
+	w.save(ignore_permissions=True)
+	_publish(w.outlet, "waitlist", by=staff.name)
+	return order
+
+
+@frappe.whitelist()
+def remove_waitlist(name):
+	staff = _staff(None, WAITER)
+	w = frappe.get_doc("RPOS Waitlist", name, for_update=True)
+	if w.outlet != _outlet().name:
+		frappe.throw(_("Not found"))
+	w.status = "Left"
+	w.save(ignore_permissions=True)
+	_publish(w.outlet, "waitlist", by=staff.name)
 	return True

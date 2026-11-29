@@ -171,7 +171,7 @@ def run():
 			("Outlet", lambda: _outlet(ctx)),
 			("Kitchen stations and categories", _stations_categories),
 			("Modifiers", _modifiers),
-			("Menu (26 dishes with photos)", lambda: _menu(first_run)),
+			("Menu (26 dishes with photos)", lambda: _menu(first_run, ctx)),
 			("Floors and tables", lambda: _floors(ctx)),
 			("Suppliers", lambda: _suppliers(ctx)),
 			("Raw materials", lambda: _materials(ctx)),
@@ -347,27 +347,47 @@ def _modifiers():
 	return f"{len(MODIFIERS)} groups"
 
 
-def _menu(first_run):
+def _menu(first_run, ctx=None):
+	"""Sufra dishes, sold only in the Sufra outlet. One failing dish is reported, the others are still created."""
 	from restaurant_pos.backoffice import create_item
 
-	codes = []
+	outlet = (ctx or {}).get("outlet") or frappe.db.get_value("RPOS Outlet", {"outlet_name": OUTLET}, "name")
+	done, failed = 0, []
 	for code, name, ar, cat, station, price, img, kcal, course, sig, groups in MENU:
-		item_code = create_item(f"SUF-{code}", name, "Menu", image=IMG.format(img))
-		codes.append(item_code)
-		if frappe.db.exists("RPOS Menu Item", item_code):
-			continue
-		frappe.get_doc({
-			"doctype": "RPOS Menu Item", "item": item_code, "item_name": name, "item_name_ar": ar, "category": cat,
-			"station": station, "rate": price, "image": IMG.format(img), "calories": kcal, "course": course,
-			"is_signature": sig, "available": 1, "food_type": "None",
-			"modifier_groups": [{"modifier_group": g} for g in groups],
-		}).insert(ignore_permissions=True)
-	if first_run:
-		# The Saudi menu replaces the previous demo menu (hidden, not deleted; re-enable in Menu if needed).
+		frappe.db.savepoint("rpos_dish")
+		try:
+			item_code = create_item(f"SUF-{code}", name, "Menu")
+			# image paths are set directly: they point at app assets, not uploaded File records
+			frappe.db.set_value("Item", item_code, "image", IMG.format(img), update_modified=False)
+			if not frappe.db.exists("RPOS Menu Item", item_code):
+				frappe.get_doc({
+					"doctype": "RPOS Menu Item", "item": item_code, "item_name": name, "item_name_ar": ar, "category": cat,
+					"station": station, "rate": price, "calories": kcal, "course": course, "outlet": outlet,
+					"is_signature": sig, "available": 1, "food_type": "None",
+					"modifier_groups": [{"modifier_group": g} for g in groups if frappe.db.exists("RPOS Modifier Group", g)],
+				}).insert(ignore_permissions=True)
+			frappe.db.set_value("RPOS Menu Item", item_code, {"image": IMG.format(img), "outlet": outlet, "disabled": 0},
+								update_modified=False)
+			done += 1
+		except Exception as e:
+			frappe.db.rollback(save_point="rpos_dish")
+			frappe.clear_messages()
+			frappe.log_error(title=f"Restaurant POS Saudi setup: dish {code}")
+			failed.append(f"{code} ({strip_html(str(e))[:120]})")
+	scope_menus(outlet)
+	return f"{done} dishes" + (f"; failed: {', '.join(failed)}" if failed else "")
+
+
+def scope_menus(sufra_outlet):
+	"""Dishes without an outlet that are not Sufra dishes belong to the older outlet: keep them there, so each
+	outlet shows only its own menu (no mixed Indian / Saudi menus)."""
+	if not sufra_outlet:
+		return
+	other = frappe.db.get_value("RPOS Outlet", {"name": ["!=", sufra_outlet]}, "name", order_by="creation asc")
+	if other:
 		frappe.db.sql(
-			"update `tabRPOS Menu Item` set disabled=1 where disabled=0 and item not in %(codes)s", {"codes": tuple(codes)}
+			"""update `tabRPOS Menu Item` set outlet=%s where ifnull(outlet, '')='' and item not like 'SUF-%%'""", other
 		)
-	return f"{len(codes)} dishes" + (", previous menu hidden" if first_run else "")
 
 
 # --------------------------------------------------------------------------- floors

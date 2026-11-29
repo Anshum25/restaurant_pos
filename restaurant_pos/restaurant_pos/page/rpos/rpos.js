@@ -5,9 +5,9 @@ const RPOS_V = "2.0.0";
 
 frappe.pages["rpos"].on_page_load = function (wrapper) {
 	frappe.require(
-		["/assets/restaurant_pos/css/rpos.css", "/assets/restaurant_pos/js/rpos_back.js"],
+		["/assets/restaurant_pos/css/rpos.css", "/assets/restaurant_pos/js/rpos_back.js", "/assets/restaurant_pos/js/rpos_ops.js"],
 		() => {
-			Object.assign(RPOS.prototype, window.RPOSBack || {});
+			Object.assign(RPOS.prototype, window.RPOSBack || {}, window.RPOSOps || {});
 			wrapper.rpos = new RPOS(wrapper);
 		}
 	);
@@ -82,11 +82,10 @@ const RP_NAV = [
 	["floor", __("Floor"), "layout", "order"],
 	["kitchen", __("Kitchen"), "monitor", "kitchen"],
 	["bills", __("Bills"), "receipt", "pay"],
-	["menu", __("Menu"), "book", "manage"],
 	["requests", __("Requests"), "clipboard", "manage"],
 	["purchasing", __("Purchasing"), "truck", "manage"],
 	["reports", __("Reports"), "chart", "manage"],
-	["users", __("Users"), "users", "manage"],
+	["masters", __("Masters"), "grid", "manage"],
 	["settings", __("Settings"), "sliders", "admin"],
 ];
 
@@ -192,6 +191,11 @@ class RPOS {
 			const mine = this.session && d.by === this.session.staff;
 			if (d.event === "menu") return this.load_boot(true);
 			if (d.event === "purchasing") return this.on_purchasing_event && this.on_purchasing_event(d, mine);
+			if (this.screen === "floor" && this.load_panel) {
+				clearTimeout(this._pt);
+				this._pt = setTimeout(() => this.load_panel(), 400);
+			}
+			if (d.event === "waitlist") return;
 			if (this.screen === "floor" && !this.editing) {
 				clearTimeout(this._tt);
 				this._tt = setTimeout(() => this.load_tables(), 300);
@@ -281,7 +285,7 @@ class RPOS {
 	render_side() {
 		const $s = this.$root.find(".rp-side");
 		if (!$s.length) return;
-		const cur = this.screen === "order" ? "floor" : this.screen;
+		const cur = { order: "floor", menu: "masters", users: "masters" }[this.screen] || this.screen;
 		const badge = (s) => (s === "requests" && this.boot.pending_requests ? `<span class="rp-dotn">${this.boot.pending_requests}</span>` : "");
 		$s.html(`<div class="rp-logo">${esc((this.boot.outlet.outlet_name || "R").trim()[0] || "R")}</div>
 			${RP_NAV.filter(([, , , p]) => this.can(p))
@@ -302,6 +306,7 @@ class RPOS {
 			reports: () => this.go_reports(),
 			users: () => this.go_users(),
 			settings: () => this.go_settings(),
+			masters: () => this.go_masters(),
 		}[d.s];
 		if (go) go();
 	}
@@ -487,26 +492,32 @@ class RPOS {
 		this.cart = [];
 		this.dirty = false;
 		const floors = this.boot.floors || [];
-		if (this.floor === null && floors.length) this.floor = floors[0].name;
-		const $c = this.shell("floor", __("Floor"), this.outlet_sub(), `
-			<button class="rp-btn primary" data-a="new_takeaway" data-t="Takeaway">${icon("bag")} ${__("Takeaway")}</button>
-			<button class="rp-btn primary" data-a="new_takeaway" data-t="Delivery">${icon("truck")} ${__("Delivery")}</button>
-			<button class="rp-btn" data-a="active_orders">${icon("list")} ${__("Open orders")}</button>
-			<button class="rp-btn" data-a="merge_tables">${icon("link")} ${__("Merge")}</button>
-			${this.can("pay") ? `<button class="rp-btn" data-a="shift">${this.boot.shift ? `<span class="rp-badge ok">${__("Shift open")}</span>` : `<span class="rp-badge warn">${__("No shift")}</span>`}</button>` : ""}`);
-		$c.html(`<div class="rp-floorbar">
-				<div class="rp-pills rp-floor-tabs"></div>
-				<div class="rp-seg rp-viewseg"><button data-a="view" data-v="plan">${icon("layout")} ${__("Plan")}</button><button data-a="view" data-v="grid">${icon("grid")} ${__("Cards")}</button></div>
-				${this.can("manage") ? `<button class="rp-btn" data-a="edit_layout">${icon("move")} ${__("Edit floor")}</button>` : ""}
-				<div class="rp-stats"></div>
-			</div>
-			<div class="rp-floor-body"><div class="rp-legend" style="margin-bottom:10px">
-				<span><i style="background:var(--rp-free)"></i>${__("Free")}</span><span><i style="background:var(--rp-busy)"></i>${__("Occupied")}</span>
-				<span><i style="background:var(--rp-billed)"></i>${__("Bill printed")}</span><span><i style="background:var(--rp-reserved)"></i>${__("Reserved")}</span>
-				<span><i style="background:var(--rp-cleaning)"></i>${__("Cleaning")}</span></div>
-				<div class="rp-floor-view" style="flex:1;min-height:0;display:flex;flex-direction:column"></div></div>`);
+		if (this.floor === null || (this.floor && !floors.find((f) => f.name === this.floor))) this.floor = floors.length ? floors[0].name : "";
+		const $c = this.shell("floor", __("Floor"), this.outlet_sub(),
+			this.can("pay") ? `<button class="rp-btn sm" data-a="shift">${this.boot.shift ? `<span class="rp-badge ok">${__("Shift open")}</span>` : `<span class="rp-badge warn">${__("No shift")}</span>`}</button>` : "");
+		$c.html(`<div class="rp-floorwrap"><div class="rp-floormain">
+				<div class="rp-floorbar">
+					<div class="rp-pills rp-floor-tabs"></div>
+					<div class="rp-seg rp-viewseg"><button data-a="view" data-v="plan" title="${__("Plan")}">${icon("layout")}</button><button data-a="view" data-v="grid" title="${__("Cards")}">${icon("grid")}</button></div>
+					<div class="rp-seg rp-zoom"><button data-a="zoom" data-z="-1" title="${__("Zoom out")}">${icon("minus")}</button><button data-a="zoom" data-z="0">${__("Fit")}</button><button data-a="zoom" data-z="1" title="${__("Zoom in")}">${icon("plus")}</button></div>
+					${this.can("manage") ? `<button class="rp-btn sm" data-a="edit_layout">${icon("move")} ${__("Edit floor")}</button>` : ""}
+					<div class="rp-stats"></div>
+				</div>
+				<div class="rp-legend rp-legend-bar">
+					<span><i style="background:var(--rp-free)"></i>${__("Free")}</span><span><i style="background:var(--rp-busy)"></i>${__("Occupied")}</span>
+					<span><i style="background:var(--rp-billed)"></i>${__("Bill printed")}</span><span><i style="background:var(--rp-reserved)"></i>${__("Reserved")}</span>
+					<span><i style="background:var(--rp-cleaning)"></i>${__("Cleaning")}</span></div>
+				<div class="rp-floor-view"></div></div>
+			<aside class="rp-fpanel"></aside></div>`);
 		this._tint = setInterval(() => this.screen === "floor" && !this.editing && this.load_tables(), 60000);
+		this.render_panel && this.render_panel();
 		await this.load_tables();
+	}
+	a_zoom(d) {
+		const z = Number(d.z);
+		const cur = this.zoom || (this.$root.find(".rp-plan").outerWidth() || 1000) / 1000;
+		this.zoom = z === 0 ? null : Math.min(2.5, Math.max(0.5, cur + z * 0.2));
+		this.render_floor();
 	}
 	a_view(d) {
 		this.view = d.v;
@@ -530,12 +541,13 @@ class RPOS {
 	render_floor() {
 		if (this.screen !== "floor" || this.editing) return;
 		const floors = this.boot.floors || [];
-		const tabs = [...floors.map((f) => ({ name: f.name, label: f.floor_name, ar: f.floor_name_ar })), { name: "", label: __("All floors") }];
+		const tabs = [...floors.map((f) => ({ name: f.name, label: f.floor_name, ar: f.floor_name_ar })), ...(floors.length > 1 ? [{ name: "", label: __("All floors") }] : [])];
 		this.$root.find(".rp-floor-tabs").html(
 			tabs.map((f) => `<button class="rp-pill ${this.floor === f.name ? "on" : ""}" data-a="floor" data-f="${esc(f.name)}">${esc(f.label)}${f.ar ? `<small class="ar">${esc(f.ar)}</small>` : ""}</button>`).join("")
 		);
 		const plan = this.view === "plan" && this.floor;
 		this.$root.find(".rp-viewseg button").each((i, el) => el.classList.toggle("on", el.dataset.v === (plan ? "plan" : "grid")));
+		this.$root.find(".rp-zoom").toggle(!!plan);
 		const list = this.floor_tables(this.floor);
 		const busy = list.filter((t) => t.current_order);
 		const guests = busy.reduce((s, t) => s + (t.guests || 0), 0);
@@ -548,7 +560,7 @@ class RPOS {
 			return;
 		}
 		if (plan) {
-			$v.html(`<div class="rp-plan-wrap"><div class="rp-plan">${this.plan_tables_html(list)}</div></div>`);
+			$v.html(`<div class="rp-plan-wrap"><div class="rp-plan" style="${this.zoom ? `width:${Math.round(1000 * this.zoom)}px` : ""}">${this.plan_tables_html(list)}</div></div>`);
 		} else {
 			const groups = this.floor ? [[null, list]] : floors.map((f) => [f, list.filter((t) => t.floor === f.name)]).concat([[{ floor_name: __("No floor") }, list.filter((t) => !t.floor)]]);
 			$v.html(`<div class="rp-scroll" style="flex:1">${groups
@@ -1290,12 +1302,10 @@ class RPOS {
 			if (!payments.length) return this.toast(__("Enter the amount received"));
 			const res = await this.call("settle_bill", { token: this.tok(), bill: b.name, payments, idempotency_key: key });
 			m.close(true);
-			this.print_bill(res.bill);
-			this.call("bill_printed", { token: this.tok(), bill: res.bill.name }, false);
-			if (res.change) frappe.msgprint({ title: __("Give change"), message: `<h2 style="text-align:center">${this.fmt(res.change)}</h2>`, indicator: "green" });
-			else this.toast(__("Payment complete"));
-			if (res.order.status === "Paid") this.go_tables();
+			// navigate first: a screen change redraws the app and would remove the receipt dialog
+			if (res.order.status === "Paid") await this.go_tables();
 			else this.show_order(res.order);
+			this.receipt_preview(res.bill, res.change);
 		});
 	}
 	discount_modal(b, apply) {
@@ -1433,7 +1443,7 @@ class RPOS {
 	}
 
 	// ------------------------------------------------------------ printing (browser print: works with any thermal printer driver)
-	print_html(html) {
+	print_html(html, css = "") {
 		const w = this.boot.outlet.print_width === "58mm" ? "58mm" : "80mm";
 		const frame = document.createElement("iframe");
 		frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
@@ -1447,6 +1457,7 @@ class RPOS {
 			table { width: 100%; border-collapse: collapse; } td { vertical-align: top; padding: 1px 0; }
 			hr { border: 0; border-top: 1px dashed #000; margin: 4px 0; } .big { font-size: 15px; font-weight: bold; }
 			.kq { font-size: 16px; font-weight: bold; width: 28px; } .kn { font-size: 15px; font-weight: bold; }
+			${css}
 		</style></head><body>${html}</body></html>`);
 		doc.close();
 		setTimeout(() => {
@@ -1456,32 +1467,8 @@ class RPOS {
 		}, 250);
 	}
 	print_bill(b, reprint) {
-		const o = this.boot.outlet;
-		const paid = b.status === "Paid";
-		const ar_of = (name) => {
-			const it = this.boot.items.find((i) => i.item_name && name && name.startsWith(i.item_name));
-			return it && it.item_name_ar ? `<div class="ar r">${esc(it.item_name_ar)}</div>` : "";
-		};
-		this.print_html(`
-			<h1>${esc(o.outlet_name)}</h1>${o.outlet_name_ar ? `<div class="c ar">${esc(o.outlet_name_ar)}</div>` : ""}
-			${o.address ? `<div class="c">${esc(o.address).replace(/\n/g, "<br>")}</div>` : ""}
-			${o.phone ? `<div class="c">${__("Tel")}: ${esc(o.phone)}</div>` : ""}
-			${o.vat_number ? `<div class="c">${__("VAT No")}: ${esc(o.vat_number)}</div>` : o.gstin ? `<div class="c">GSTIN: ${esc(o.gstin)}</div>` : ""}
-			${o.cr_number ? `<div class="c">${__("CR No")}: ${esc(o.cr_number)}</div>` : ""}
-			<hr><div class="c big">${paid ? __("SIMPLIFIED TAX INVOICE") : __("PRE-BILL (not paid)")}${reprint ? " - " + __("COPY") : ""}</div>
-			${paid ? `<div class="c ar">فاتورة ضريبية مبسطة</div>` : ""}
-			<table><tr><td>${paid ? __("Invoice") : __("Order")}: ${esc(paid ? b.sales_invoice || b.name : b.order || b.name)}</td><td class="r">${esc(frappe.datetime.str_to_user(b.posting_date))} ${esc((b.posting_time || "").slice(0, 5))}</td></tr>
-			<tr><td>${esc(b.table_name || b.order_type)}</td><td class="r">${b.waiter_name ? esc(b.waiter_name) : ""}</td></tr>
-			${b.customer_name && b.customer !== o.customer ? `<tr><td colspan="2">${__("Customer")}: ${esc(b.customer_name)}</td></tr>` : ""}</table><hr>
-			<table>${b.items.map((i) => `<tr><td colspan="3">${esc(i.item_name)}${ar_of(i.item_name)}</td></tr><tr><td>${i.qty} x ${format_number(i.rate, null, 2)}</td><td></td><td class="r">${format_number(i.amount, null, 2)}</td></tr>`).join("")}</table><hr>
-			<table><tr><td>${__("Sub total")}</td><td class="r">${format_number(b.net_total, null, 2)}</td></tr>
-			${b.discount_amount ? `<tr><td>${__("Discount")}</td><td class="r">-${format_number(b.discount_amount, null, 2)}</td></tr>` : ""}
-			${(b.taxes || []).map((t) => `<tr><td>${esc(t.description)}</td><td class="r">${format_number(t.tax_amount, null, 2)}</td></tr>`).join("")}
-			${b.rounding_adjustment ? `<tr><td>${__("Round off")}</td><td class="r">${format_number(b.rounding_adjustment, null, 2)}</td></tr>` : ""}
-			<tr class="big"><td>${__("TOTAL")}</td><td class="r">${this.fmt(b.payable_amount)}</td></tr></table>
-			${paid ? `<hr><table>${(b.payments || []).map((p) => `<tr><td>${esc(p.mode_of_payment)}</td><td class="r">${format_number(p.amount, null, 2)}</td></tr>`).join("")}
-				${b.change_amount ? `<tr><td>${__("Change")}</td><td class="r">${format_number(b.change_amount, null, 2)}</td></tr>` : ""}</table>` : ""}
-			<hr><div class="c">${esc(o.bill_footer || "").replace(/\n/g, "<br>")}</div>`);
+		// same layout as the on-screen receipt (see receipt_html in rpos_ops.js)
+		this.print_html(`<div class="rc">${this.receipt_html(b, reprint)}</div>`, window.RP_RECEIPT_CSS || "");
 	}
 	print_kot(k, reprint) {
 		this.print_html(`

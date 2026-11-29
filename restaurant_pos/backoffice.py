@@ -71,12 +71,22 @@ def get_menu_admin():
 	items = frappe.get_all(
 		"RPOS Menu Item",
 		fields=["name", "item", "item_name", "item_name_ar", "category", "food_type", "available", "disabled", "rate",
-				"image", "station", "course", "calories", "is_signature", "description", "prep_time"],
+				"image", "station", "course", "calories", "is_signature", "description", "prep_time", "outlet"],
 		order_by="disabled asc, category asc, item_name asc",
 		limit=5000,
 	)
+	o = _outlet()
+	items = [i for i in items if not i.outlet or i.outlet == o.name]
+	groups = {}
+	for m in frappe.get_all("RPOS Menu Item Modifier", filters={"parenttype": "RPOS Menu Item"},
+							fields=["parent", "modifier_group"], order_by="idx asc", limit=50000):
+		groups.setdefault(m.parent, []).append(m.modifier_group)
+	for i in items:
+		i.modifier_groups = groups.get(i.name, [])
 	return {
 		"items": items,
+		"modifier_groups": frappe.get_all("RPOS Modifier Group", pluck="name", order_by="name asc"),
+		"outlet": o.name,
 		"categories": frappe.get_all(
 			"RPOS Menu Category",
 			fields=["name", "category_name", "category_name_ar", "color", "sort_order", "default_station"],
@@ -103,9 +113,10 @@ def save_menu_item(data):
 	if d.name:
 		doc = frappe.get_doc("RPOS Menu Item", d.name)
 	else:
-		code = create_item(unique_item_code("MENU", item_name), item_name, "Menu", image=d.image)
+		code = create_item(unique_item_code("MENU", item_name), item_name, "Menu")
 		doc = frappe.new_doc("RPOS Menu Item")
 		doc.item = code
+		doc.outlet = _outlet().name
 	doc.update(
 		{
 			"item_name": item_name,
@@ -124,6 +135,11 @@ def save_menu_item(data):
 			"prep_time": cint(d.prep_time) or None,
 		}
 	)
+	if d.get("all_outlets") is not None:
+		doc.outlet = None if cint(d.all_outlets) else _outlet().name
+	if d.get("modifier_groups") is not None:
+		valid = set(frappe.get_all("RPOS Modifier Group", pluck="name"))
+		doc.set("modifier_groups", [{"modifier_group": g} for g in d.modifier_groups if g in valid])
 	doc.save(ignore_permissions=True)
 	if d.image and frappe.db.get_value("Item", doc.item, "image") != d.image:
 		frappe.db.set_value("Item", doc.item, "image", d.image)
@@ -238,3 +254,165 @@ def run_saudi_setup():
 	from restaurant_pos.saudi_setup import run
 
 	return run()
+
+
+# --------------------------------------------------------------------------- masters (cards screen)
+@frappe.whitelist()
+def get_masters_summary():
+	me = _staff(None, MANAGER)
+	o = _outlet()
+	menu = [r for r in frappe.get_all("RPOS Menu Item", filters={"disabled": 0}, fields=["outlet"], limit=50000)
+			if not r.outlet or r.outlet == o.name]
+	return {
+		"is_admin": me.role_type == "Admin",
+		"counts": {
+			"dishes": len(menu),
+			"categories": frappe.db.count("RPOS Menu Category"),
+			"modifiers": frappe.db.count("RPOS Modifier Group"),
+			"stations": frappe.db.count("RPOS Kitchen Station"),
+			"floors": frappe.db.count("RPOS Floor", {"outlet": o.name}),
+			"tables": frappe.db.count("RPOS Table", {"outlet": o.name, "disabled": 0}),
+			"branches": frappe.db.count("RPOS Outlet", {"disabled": 0}),
+			"suppliers": frappe.db.count("Supplier", {"disabled": 0}),
+			"materials": frappe.db.count("RPOS Raw Material", {"disabled": 0}),
+			"users": frappe.db.count("RPOS Staff", {"enabled": 1}),
+			"reasons": frappe.db.count("RPOS Discount Reason"),
+			"payments": len(o.payment_modes),
+		},
+	}
+
+
+@frappe.whitelist()
+def list_stations():
+	_staff(None, MANAGER)
+	return frappe.get_all("RPOS Kitchen Station", fields=["name", "station_type", "color"], order_by="name asc")
+
+
+@frappe.whitelist()
+def save_station(data):
+	staff = _staff(None, ADMIN)
+	d = frappe._dict(_json(data, {}))
+	name = (d.station_name or d.name or "").strip()
+	if not name:
+		frappe.throw(_("Enter the station name"))
+	doc = frappe.get_doc("RPOS Kitchen Station", d.name) if d.name else frappe.new_doc("RPOS Kitchen Station")
+	if not d.name:
+		if frappe.db.exists("RPOS Kitchen Station", name):
+			frappe.throw(_("Station {0} already exists").format(name))
+		doc.station_name = name
+	types = ("Kitchen", "Bar", "Tandoor", "Dessert", "Other")
+	doc.station_type = d.station_type if d.station_type in types else "Kitchen"
+	doc.color = d.color or None
+	doc.save(ignore_permissions=True)
+	_publish(_outlet().name, "menu", by=staff.name)
+	return doc.name
+
+
+@frappe.whitelist()
+def list_reasons():
+	_staff(None, MANAGER)
+	return frappe.get_all("RPOS Discount Reason", pluck="name", order_by="name asc")
+
+
+@frappe.whitelist()
+def save_reason(reason):
+	_staff(None, ADMIN)
+	reason = (reason or "").strip()
+	if not reason:
+		frappe.throw(_("Enter a reason"))
+	if not frappe.db.exists("RPOS Discount Reason", reason):
+		frappe.get_doc({"doctype": "RPOS Discount Reason", "reason": reason[:140]}).insert(ignore_permissions=True)
+	return True
+
+
+@frappe.whitelist()
+def delete_reason(reason):
+	_staff(None, ADMIN)
+	if frappe.db.exists("RPOS Bill", {"discount_reason": reason}):
+		frappe.throw(_("{0} is used on bills and cannot be deleted").format(reason))
+	frappe.delete_doc("RPOS Discount Reason", reason, ignore_permissions=True)
+	return True
+
+
+@frappe.whitelist()
+def list_modifier_groups():
+	_staff(None, MANAGER)
+	groups = frappe.get_all("RPOS Modifier Group", fields=["name", "min_select", "max_select"], order_by="name asc")
+	opts = {}
+	for m in frappe.get_all("RPOS Modifier", filters={"parenttype": "RPOS Modifier Group"},
+							fields=["parent", "modifier_name", "price"], order_by="idx asc", limit=20000):
+		opts.setdefault(m.parent, []).append({"name": m.modifier_name, "price": m.price})
+	for g in groups:
+		g.options = opts.get(g.name, [])
+	return groups
+
+
+@frappe.whitelist()
+def save_modifier_group(data):
+	staff = _staff(None, ADMIN)
+	d = frappe._dict(_json(data, {}))
+	name = (d.group_name or d.name or "").strip()
+	if not name:
+		frappe.throw(_("Enter the group name"))
+	options = [o for o in (d.options or []) if (o.get("name") or "").strip()]
+	if not options:
+		frappe.throw(_("Add at least one option"))
+	doc = frappe.get_doc("RPOS Modifier Group", d.name) if d.name else frappe.new_doc("RPOS Modifier Group")
+	if not d.name:
+		if frappe.db.exists("RPOS Modifier Group", name):
+			frappe.throw(_("Group {0} already exists").format(name))
+		doc.group_name = name
+	doc.min_select = max(0, cint(d.min_select))
+	doc.max_select = max(0, cint(d.max_select))
+	doc.set("modifiers", [{"modifier_name": o["name"].strip()[:140], "price": flt(o.get("price"))} for o in options])
+	doc.save(ignore_permissions=True)
+	_publish(_outlet().name, "menu", by=staff.name)
+	return doc.name
+
+
+BRANCH_FIELDS = ("outlet_name_ar", "address", "phone", "vat_number", "cr_number", "disabled")
+
+
+@frappe.whitelist()
+def list_branches():
+	_staff(None, ADMIN)
+	rows = frappe.get_all("RPOS Outlet", fields=["name", "outlet_name", "company", "warehouse", *BRANCH_FIELDS],
+						  order_by="disabled asc, outlet_name asc")
+	for r in rows:
+		r.tables = frappe.db.count("RPOS Table", {"outlet": r.name, "disabled": 0})
+	return {"rows": rows, "companies": frappe.get_all("Company", pluck="name"),
+			"default": frappe.db.get_single_value("RPOS Settings", "default_outlet")}
+
+
+@frappe.whitelist()
+def save_branch(data):
+	"""New branch = new RPOS Outlet with the company's defaults (warehouse, price list, VAT, payments)."""
+	_staff(None, ADMIN)
+	from restaurant_pos.api import do_quick_setup
+
+	d = frappe._dict(_json(data, {}))
+	if d.name:
+		doc = frappe.get_doc("RPOS Outlet", d.name)
+		if d.name == frappe.db.get_single_value("RPOS Settings", "default_outlet") and cint(d.disabled):
+			frappe.throw(_("The default outlet cannot be disabled"))
+	else:
+		name = (d.outlet_name or "").strip()
+		if not name or not d.company:
+			frappe.throw(_("Enter the branch name and company"))
+		if frappe.db.exists("RPOS Outlet", name):
+			frappe.throw(_("Branch {0} already exists").format(name))
+		# copy tax template / price list from an outlet of the same company when there is one
+		res = do_quick_setup(company=d.company, outlet_name=name, tables=0, import_items=0)
+		doc = frappe.get_doc("RPOS Outlet", res["outlet"])
+		same = frappe.db.get_value("RPOS Outlet", {"company": d.company, "name": ["!=", doc.name]},
+								  ["price_list", "taxes_and_charges", "disable_rounding"], as_dict=True)
+		if same:
+			doc.price_list = same.price_list or doc.price_list
+			doc.taxes_and_charges = same.taxes_and_charges or doc.taxes_and_charges
+			doc.disable_rounding = same.disable_rounding
+	for f in BRANCH_FIELDS:
+		if f in d:
+			doc.set(f, cint(d[f]) if f == "disabled" else ((d[f] or "").strip() or None))
+	doc.save(ignore_permissions=True)
+	frappe.clear_document_cache("RPOS Outlet", doc.name)
+	return doc.name

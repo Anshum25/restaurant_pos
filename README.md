@@ -134,3 +134,35 @@ has `company` and `outlet` on every transaction, so these can be added without c
 * PIN sessions are random tokens held in Redis for 16 hours. Logging out of the desk does not end them;
   use *Switch user* on the POS.
 * All POS methods require a POS role on the logged-in desk user.
+
+---
+
+## CI/CD (push to `main` = deploy to test2)
+
+`.github/workflows/ci-cd.yml` runs on every push and pull request:
+
+1. **Checks**: ruff lint, Python compile, JSON validation, JS syntax.
+2. **Sync code** (pushes to `main` only, after checks pass): SSH into the server and run
+   `.github/scripts/deploy.sh`, which fast-forwards `apps/restaurant_pos` to the pushed commit.
+   It refuses if the server copy has uncommitted changes.
+
+After a sync, run on the server as needed (or set the repo variable `RUN_BENCH_STEPS=1` to automate):
+
+```bash
+cd /home/skydot/test2
+bench --site test2.itfarmer.in migrate          # DocType / JSON changes
+bench build --app restaurant_pos                 # JS / CSS changes
+bench --site test2.itfarmer.in clear-cache
+bench restart                                    # Python changes
+```
+
+| Where | Name | Value |
+|---|---|---|
+| Secret | `SSH_HOST` | server IP |
+| Secret | `SSH_PRIVATE_KEY` | key GitHub Actions logs in with |
+| Secret | `SSH_USER` / `SSH_PORT` / `SSH_KNOWN_HOSTS` | optional (defaults `skydot` / `22` / keyscan) |
+| Variable | `BENCH_PATH` | `/home/skydot/test2` |
+| Variable | `SITE_NAME` | `test2.itfarmer.in` |
+| Variable | `RUN_BENCH_STEPS` | optional, `1` = also migrate/build/restart |
+
+The server pulls with a read-only deploy key (`git@github-restaurant-pos:...` in `~/.ssh/config`).

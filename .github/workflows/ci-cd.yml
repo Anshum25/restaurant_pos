@@ -1,0 +1,117 @@
+name: CI / CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Lint and checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+
+      - name: Install ruff
+        run: pip install ruff==0.14.10
+
+      - name: Ruff lint
+        run: ruff check .
+
+      - name: Python compiles
+        run: python -m compileall -q restaurant_pos
+
+      - name: JSON files are valid
+        run: |
+          python - <<'EOF'
+          import json, pathlib, sys
+          bad = 0
+          for p in pathlib.Path(".").rglob("*.json"):
+              if ".git" in p.parts or "node_modules" in p.parts:
+                  continue
+              try:
+                  json.loads(p.read_text(encoding="utf-8"))
+              except Exception as e:
+                  bad += 1
+                  print(f"::error file={p}::{e}")
+          sys.exit(1 if bad else 0)
+          EOF
+
+      - name: JavaScript syntax
+        run: |
+          find restaurant_pos -name "*.js" -not -path "*/node_modules/*" -not -path "*/dist/*" -print0 \
+            | xargs -0 -r -n1 node --check
+
+      # restaurant_pos/tests are Frappe integration tests (need a bench + site),
+      # so they run on the server: bench --site <site> run-tests --app restaurant_pos
+
+  deploy:
+    name: Sync code to server
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: deploy-server-restaurant-pos
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check deploy settings
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          BENCH_PATH: ${{ vars.BENCH_PATH }}
+          SITE_NAME: ${{ vars.SITE_NAME }}
+        run: |
+          missing=0
+          for v in SSH_HOST SSH_PRIVATE_KEY BENCH_PATH SITE_NAME; do
+            if [ -z "${!v}" ]; then echo "::error::$v is not configured (see README > CI/CD)"; missing=1; fi
+          done
+          exit $missing
+
+      - name: Set up SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT || '22' }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          if [ -n "$SSH_KNOWN_HOSTS" ]; then
+            printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          else
+            echo "::warning::SSH_KNOWN_HOSTS secret not set, trusting the server key on first use"
+            ssh-keyscan -p "$SSH_PORT" -H "$SSH_HOST" > ~/.ssh/known_hosts 2>/dev/null
+          fi
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Sync code
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT || '22' }}
+          SSH_USER: ${{ secrets.SSH_USER || 'skydot' }}
+          BENCH_PATH: ${{ vars.BENCH_PATH }}
+          SITE_NAME: ${{ vars.SITE_NAME }}
+          RESTART_CMD: ${{ vars.RESTART_CMD || 'bench restart' }}
+          RUN_BENCH_STEPS: ${{ vars.RUN_BENCH_STEPS || '0' }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            "$SSH_USER@$SSH_HOST" \
+            "BENCH_PATH=$(printf %q "$BENCH_PATH") SITE_NAME=$(printf %q "$SITE_NAME") RESTART_CMD=$(printf %q "$RESTART_CMD") RUN_BENCH_STEPS=$(printf %q "$RUN_BENCH_STEPS") BRANCH=main APP_NAME=restaurant_pos bash -s" \
+            < .github/scripts/deploy.sh
+
+      - name: Clean up key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

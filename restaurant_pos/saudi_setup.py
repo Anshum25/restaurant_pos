@@ -92,6 +92,37 @@ TABLES = [  # name, floor, shape, x, y, w, h, seats, zone
 	("H2", 2, "round", 670, 410, 80, 80, 2, "Terrace"), ("H3", 2, "round", 780, 410, 80, 80, 2, "Terrace"),
 	("H4", 2, "round", 860, 250, 80, 80, 2, "Terrace"),
 ]
+# Non-table elements drawn on each floor plan (1000 x 600 plan units), from the Sufra reference.
+FLOOR_DECOR = {
+	"Ground Floor": [
+		{"kind": "wall", "x": 0, "y": 0, "w": 1000, "h": 14, "label": "Street-facing windows"},
+		{"kind": "zone", "x": 520, "y": 430, "w": 330, "h": 140, "label": "Coffee bar"},
+		{"kind": "zone", "x": 880, "y": 430, "w": 110, "h": 160, "label": "Kitchen pass"},
+		{"kind": "door", "x": 450, "y": 586, "w": 90, "h": 14, "label": "Entrance"},
+	],
+	"Family Floor": [
+		{"kind": "screen", "x": 40, "y": 198, "w": 780, "h": 8},
+		{"kind": "screen", "x": 40, "y": 394, "w": 780, "h": 8},
+		{"kind": "zone", "x": 180, "y": 222, "w": 600, "h": 148, "label": "Family hall"},
+		{"kind": "door", "x": 0, "y": 270, "w": 14, "h": 80, "label": "Lift"},
+	],
+	"Rooftop": [
+		{"kind": "zone", "x": 530, "y": 230, "w": 290, "h": 130, "label": "Live grill station"},
+		{"kind": "wall", "x": 0, "y": 586, "w": 1000, "h": 14, "label": "Skyline view"},
+	],
+}
+
+
+def apply_decor(outlet):
+	"""Draw the reference zones (coffee bar, kitchen pass, windows...) on the Sufra floors that have none yet."""
+	import json
+
+	for name, decor in FLOOR_DECOR.items():
+		fl = frappe.db.get_value("RPOS Floor", {"outlet": outlet, "floor_name": name}, ["name", "decor"], as_dict=True)
+		if fl and not (fl.decor or "").strip():
+			frappe.db.set_value("RPOS Floor", fl.name, "decor", json.dumps(decor), update_modified=False)
+
+
 SUPPLIERS = [  # key, name, group, mobile
 	("NAJD", "Najd Livestock Trading", "Meat"), ("QSM", "Al Qassim Poultry Farms", "Poultry"),
 	("JZN", "Jazan Fresh Produce", "Produce"), ("GRN", "Gulf Rice & Grains", "Dry goods"),
@@ -393,6 +424,7 @@ def scope_menus(sufra_outlet):
 # --------------------------------------------------------------------------- floors
 def _floors(ctx):
 	if frappe.db.exists("RPOS Table", {"outlet": ctx.outlet, "disabled": 0}):
+		apply_decor(ctx.outlet)
 		return "outlet already has tables, left as they are"
 	floor_names = []
 	for i, (name, ar, section) in enumerate(FLOORS, 1):
@@ -403,6 +435,7 @@ def _floors(ctx):
 		frappe.get_doc({"doctype": "RPOS Table", "table_name": name, "outlet": ctx.outlet, "floor": floor_names[fl],
 						"capacity": seats, "shape": SHAPES[shape], "zone": zone, "pos_x": x, "pos_y": y, "width": w,
 						"height": h, "sort_order": i, "status": "Available"}).insert(ignore_permissions=True)
+	apply_decor(ctx.outlet)
 	return f"{len(FLOORS)} floors, {len(TABLES)} tables"
 
 

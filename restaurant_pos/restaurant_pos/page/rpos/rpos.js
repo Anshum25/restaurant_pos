@@ -78,15 +78,25 @@ window.rp_icon = icon;
 window.RPOS_V = RPOS_V;
 
 // Sidebar: screen, label, icon, permission
+// Sidebar groups: [group, [[screen, label, icon, permission, badge key]]]
 const RP_NAV = [
-	["floor", __("Floor"), "layout", "order"],
-	["kitchen", __("Kitchen"), "monitor", "kitchen"],
-	["bills", __("Bills"), "receipt", "pay"],
-	["requests", __("Requests"), "clipboard", "manage"],
-	["purchasing", __("Purchasing"), "truck", "manage"],
-	["reports", __("Reports"), "chart", "manage"],
-	["masters", __("Masters"), "grid", "manage"],
-	["settings", __("Settings"), "sliders", "admin"],
+	[__("Service"), [
+		["dashboard", __("Command center"), "grid", "manage"],
+		["floor", __("Floors & tables"), "layout", "order", "waitlist"],
+		["pos", __("Point of sale"), "bag", "order"],
+		["kitchen", __("Kitchen display"), "monitor", "kitchen", "kitchen"],
+		["bills", __("Bills"), "receipt", "pay"],
+	]],
+	[__("Back office"), [
+		["menu", __("Menu"), "book", "manage"],
+		["requests", __("Requests"), "clipboard", "manage", "requests"],
+		["purchasing", __("Purchasing"), "truck", "manage"],
+	]],
+	[__("Insight"), [["reports", __("Reports"), "chart", "manage"]]],
+	[__("Admin"), [
+		["masters", __("Masters"), "layers", "manage"],
+		["settings", __("Settings"), "sliders", "admin"],
+	]],
 ];
 
 class RPOS {
@@ -100,10 +110,15 @@ class RPOS {
 		this.cat = "__all";
 		this.search = "";
 		this.session = null;
+		try {
+			this.collapsed = !!localStorage.getItem("rpos_collapsed");
+		} catch (e) {
+			this.collapsed = false;
+		}
 		this.bind_events();
 		this.bind_realtime();
 		this.load_boot();
-		this._clock = setInterval(() => this.$root.find(".rp-clock").text(moment().format("ddd D MMM · HH:mm")), 20000);
+		this._clock = setInterval(() => this.$root.find(".rp-clock").text(moment().format("dddd D MMMM · HH:mm")), 20000);
 	}
 
 	// ------------------------------------------------------------ infra
@@ -125,6 +140,9 @@ class RPOS {
 	}
 	fmt(v) {
 		return format_currency(v || 0, (this.boot && this.boot.outlet.currency) || frappe.defaults.get_default("currency"));
+	}
+	fmt0(v) {
+		return format_currency(v || 0, (this.boot && this.boot.outlet.currency) || frappe.defaults.get_default("currency"), 0);
 	}
 	num(v, d = 0) {
 		return format_number(v || 0, null, d);
@@ -161,6 +179,7 @@ class RPOS {
 		return (rules[what] || []).includes(this.role());
 	}
 	home() {
+		if (this.can("manage")) return this.go_dashboard();
 		return this.can("order") ? this.go_tables() : this.go_kitchen();
 	}
 	on_show() {
@@ -190,6 +209,12 @@ class RPOS {
 			if (!this.boot || !this.boot.outlet || d.outlet !== this.boot.outlet.name) return;
 			const mine = this.session && d.by === this.session.staff;
 			if (d.event === "menu") return this.load_boot(true);
+			if (d.event === "demo") {
+				this.toast({ loaded: __("Demo data is ready ({0} bills)", [d.bills || 0]), failed: __("Loading demo data failed. See Error Log."), cleared: __("Demo data removed") }[d.status] || "");
+				return this.load_boot(true).then(() => this.screen === "dashboard" && this.go_dashboard());
+			}
+			clearTimeout(this._bt);
+			this._bt = setTimeout(() => this.load_badges && this.load_badges(), 1500);
 			if (d.event === "purchasing") return this.on_purchasing_event && this.on_purchasing_event(d, mine);
 			if (this.screen === "floor" && this.load_panel) {
 				clearTimeout(this._pt);
@@ -263,11 +288,15 @@ class RPOS {
 		this.stop_timers();
 		this.screen = screen;
 		this.editing = false;
+		const t = this.boot.today || {};
+		this.$root.toggleClass("rp-collapsed", !!this.collapsed);
 		this.$root.html(`<nav class="rp-side"></nav><div class="rp-main">
-			<header class="rp-head"><div class="titles"><h1>${esc(title)}</h1><div class="sub">${sub || ""}</div></div>
+			<header class="rp-head"><button class="rp-btn ghost icon rp-burger" data-a="collapse" title="${__("Menu")}">${icon("list")}</button>
+				<div class="titles"><h1>${esc(title)}</h1><div class="sub">${sub || ""}</div></div>
 				<div class="acts">${acts}</div>
-				<span class="rp-clock">${moment().format("ddd D MMM · HH:mm")}</span>
-				${this.me_chip()}</header>
+				<span class="rp-today"><b class="rp-clock">${moment().format("dddd D MMMM · HH:mm")}</b><small>${esc(t.hijri || "")}</small></span>
+				${t.prayer ? `<span class="rp-today rp-prayer">${icon("moon")}<span><b>${esc(__(t.prayer))} ${esc(t.prayer_at)}</b><small>${__("Next prayer")} · ${__("in {0} min", [Math.max(0, t.prayer_in)])}</small></span></span>` : ""}
+</header>
 			<section class="rp-content"></section></div>`);
 		this.render_side();
 		return this.$root.find(".rp-content");
@@ -285,14 +314,42 @@ class RPOS {
 	render_side() {
 		const $s = this.$root.find(".rp-side");
 		if (!$s.length) return;
-		const cur = { order: "floor", menu: "masters", users: "masters" }[this.screen] || this.screen;
-		const badge = (s) => (s === "requests" && this.boot.pending_requests ? `<span class="rp-dotn">${this.boot.pending_requests}</span>` : "");
-		$s.html(`<div class="rp-logo">${esc((this.boot.outlet.outlet_name || "R").trim()[0] || "R")}</div>
-			${RP_NAV.filter(([, , , p]) => this.can(p))
-				.map(([s, l, ic]) => `<button class="rp-nav ${cur === s ? "on" : ""}" data-a="nav" data-s="${s}">${icon(ic)}<span class="t">${l}</span>${badge(s)}</button>`)
-				.join("")}
+		const cur = { order: "floor", users: "masters" }[this.screen] || this.screen;
+		const b = this.badges || {};
+		const badge = (k) => {
+			const v = k === "requests" ? b.requests ?? this.boot.pending_requests : b[k];
+			return v ? `<span class="rp-dotn ${k === "kitchen" && b.late ? "bad" : ""}">${v}</span>` : "";
+		};
+		const o = this.boot.outlet;
+		$s.html(`<div class="rp-brand"><div class="rp-logo">${esc((o.outlet_name || "R").trim()[0] || "R")}</div>
+				<div class="bt"><b>${esc((o.outlet_name || "").split(" - ")[0])}</b><small>${esc((o.outlet_name || "").split(" - ")[1] || o.outlet_name_ar || "")}</small></div></div>
+			${RP_NAV.map(([g, items]) => {
+				const vis = items.filter(([, , , p]) => this.can(p));
+				return vis.length ? `<div class="rp-nav-g">${esc(g)}</div>${vis.map(([sc, l, ic, , bk]) => `<button class="rp-nav ${cur === sc ? "on" : ""}" data-a="nav" data-s="${sc}" title="${esc(l)}">${icon(ic)}<span class="t">${l}</span>${bk ? badge(bk) : ""}</button>`).join("")}` : "";
+			}).join("")}
 			<div class="grow"></div>
-			<button class="rp-nav" data-a="logout">${icon("logout")}<span class="t">${__("Log out")}</span></button>`);
+			<div class="rp-side-me">${this.me_chip()}<button class="rp-btn ghost icon" data-a="logout" title="${__("Log out")}">${icon("logout")}</button></div>`);
+		if (!this._badge_timer) {
+			this._badge_timer = setInterval(() => this.load_badges(), 60000);
+			this.load_badges();
+		}
+	}
+	async load_badges() {
+		try {
+			this.badges = await this.call("dashboard.get_badges", {}, false);
+			this.render_side();
+		} catch (e) {
+			/* offline or no access: keep the old numbers */
+		}
+	}
+	a_collapse() {
+		this.collapsed = !this.collapsed;
+		this.$root.toggleClass("rp-collapsed", this.collapsed);
+		try {
+			localStorage.setItem("rpos_collapsed", this.collapsed ? "1" : "");
+		} catch (e) {
+			/* private mode */
+		}
 	}
 	async a_nav(d) {
 		if (this.screen === "order" && this.dirty && this.cart.length) await this.save(false);
@@ -307,6 +364,8 @@ class RPOS {
 			users: () => this.go_users(),
 			settings: () => this.go_settings(),
 			masters: () => this.go_masters(),
+			dashboard: () => this.go_dashboard(),
+			pos: () => this.a_new_takeaway({ t: "Takeaway" }),
 		}[d.s];
 		if (go) go();
 	}
@@ -504,14 +563,15 @@ class RPOS {
 					<div class="rp-stats"></div>
 				</div>
 				<div class="rp-legend rp-legend-bar">
-					<span><i style="background:var(--rp-free)"></i>${__("Free")}</span><span><i style="background:var(--rp-busy)"></i>${__("Occupied")}</span>
-					<span><i style="background:var(--rp-billed)"></i>${__("Bill printed")}</span><span><i style="background:var(--rp-reserved)"></i>${__("Reserved")}</span>
-					<span><i style="background:var(--rp-cleaning)"></i>${__("Cleaning")}</span></div>
+					<span><i class="lg Available"></i>${__("Available")}</span><span><i class="lg Seated"></i>${__("Seated")}</span>
+					<span><i class="lg Dining"></i>${__("Dining")}</span><span><i class="lg Billed"></i>${__("Bill requested")}</span>
+					<span><i class="lg Cleaning"></i>${__("Needs clearing")}</span><span><i class="lg Reserved"></i>${__("Reserved")}</span>
+					<span><i class="lg late"></i>${__("Waiting too long")}</span></div>
 				<div class="rp-floor-view"></div></div>
 			<aside class="rp-fpanel"></aside></div>`);
 		this._tint = setInterval(() => this.screen === "floor" && !this.editing && this.load_tables(), 60000);
-		this.render_panel && this.render_panel();
 		await this.load_tables();
+		this.render_panel && this.render_panel();
 	}
 	a_zoom(d) {
 		const z = Number(d.z);
@@ -526,6 +586,7 @@ class RPOS {
 	a_floor(d) {
 		this.floor = d.f || "";
 		this.render_floor();
+		this.load_panel && this.load_panel();
 	}
 	async load_tables() {
 		if (this.screen !== "floor") return;
@@ -535,15 +596,29 @@ class RPOS {
 	floor_tables(floor) {
 		return (this.tables || []).filter((t) => (floor ? t.floor === floor : true));
 	}
+	// Available, Seated (no food sent yet), Dining, Billed (pre-bill printed / bill open), Cleaning, Reserved
 	table_state(t) {
-		return t.status === "Occupied" && t.order_status === "Billed" ? "Billed" : t.status;
+		if (!t.current_order) return t.status === "Occupied" ? "Available" : t.status;
+		if (t.order_status === "Billed" || t.prebill) return "Billed";
+		return t.sent ? "Dining" : "Seated";
 	}
 	render_floor() {
 		if (this.screen !== "floor" || this.editing) return;
 		const floors = this.boot.floors || [];
-		const tabs = [...floors.map((f) => ({ name: f.name, label: f.floor_name, ar: f.floor_name_ar })), ...(floors.length > 1 ? [{ name: "", label: __("All floors") }] : [])];
+		// one card per floor: occupancy ring (seats in use), tables and seats
+		const card = (name, label, list) => {
+			const seats = list.reduce((a, t) => a + (t.capacity || 0), 0);
+			const used = list.reduce((a, t) => a + (t.current_order ? t.guests || 1 : 0), 0);
+			const busy = list.filter((t) => t.current_order).length;
+			const pct = seats ? Math.min(100, Math.round((used / seats) * 100)) : 0;
+			const c = 2 * Math.PI * 16;
+			return `<button class="rp-fcard ${this.floor === name ? "on" : ""}" data-a="floor" data-f="${esc(name)}">
+				<svg class="ring" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" class="bg"/><circle cx="20" cy="20" r="16" class="fg" stroke-dasharray="${(pct / 100) * c} ${c}"/><text x="20" y="23.5">${pct}%</text></svg>
+				<span><b>${esc(label)}</b><small>${busy}/${list.length} ${__("tables")} · ${used}/${seats} ${__("seats")}</small></span></button>`;
+		};
 		this.$root.find(".rp-floor-tabs").html(
-			tabs.map((f) => `<button class="rp-pill ${this.floor === f.name ? "on" : ""}" data-a="floor" data-f="${esc(f.name)}">${esc(f.label)}${f.ar ? `<small class="ar">${esc(f.ar)}</small>` : ""}</button>`).join("")
+			floors.map((f) => card(f.name, f.floor_name, this.floor_tables(f.name))).join("") +
+				(floors.length > 1 ? card("", __("All floors"), this.tables || []) : "")
 		);
 		const plan = this.view === "plan" && this.floor;
 		this.$root.find(".rp-viewseg button").each((i, el) => el.classList.toggle("on", el.dataset.v === (plan ? "plan" : "grid")));
@@ -560,7 +635,7 @@ class RPOS {
 			return;
 		}
 		if (plan) {
-			$v.html(`<div class="rp-plan-wrap"><div class="rp-plan" style="${this.zoom ? `width:${Math.round(1000 * this.zoom)}px` : ""}">${this.plan_tables_html(list)}</div></div>`);
+			$v.html(`<div class="rp-plan-wrap"><div class="rp-plan" style="${this.zoom ? `width:${Math.round(1000 * this.zoom)}px` : ""}">${this.decor_html(this.floor)}${this.plan_tables_html(list)}</div></div>`);
 		} else {
 			const groups = this.floor ? [[null, list]] : floors.map((f) => [f, list.filter((t) => t.floor === f.name)]).concat([[{ floor_name: __("No floor") }, list.filter((t) => !t.floor)]]);
 			$v.html(`<div class="rp-scroll" style="flex:1">${groups
@@ -572,7 +647,7 @@ class RPOS {
 	table_meta(t) {
 		const now = frappe.datetime.now_datetime();
 		const mins = t.order_since ? Math.max(0, Math.round(frappe.datetime.get_minute_diff(now, t.order_since))) : null;
-		return { mins, late: mins != null && mins > 90 };
+		return { mins, late: mins != null && mins > 90 && t.status !== "Cleaning" };
 	}
 	table_card_html(t) {
 		const st = this.table_state(t);
@@ -600,6 +675,19 @@ class RPOS {
 		}
 		return out;
 	}
+	// walls, windows, zones (coffee bar, kitchen pass...) stored as JSON on the floor
+	decor_html(floor) {
+		const f = (this.boot.floors || []).find((x) => x.name === floor);
+		let items = [];
+		try {
+			items = JSON.parse((f && f.decor) || "[]") || [];
+		} catch (e) {
+			items = [];
+		}
+		return items
+			.map((d) => `<div class="rp-decor ${esc(d.kind || "zone")}" style="left:${(d.x || 0) / 10}%;top:${(d.y || 0) / 6}%;width:${(d.w || 0) / 10}%;height:${(d.h || 0) / 6}%">${d.label && d.kind === "zone" ? `<span>${esc(d.label)}</span>` : ""}</div>`)
+			.join("");
+	}
 	plan_tables_html(list, editing) {
 		const pos = this.layout_of(list);
 		this._plan_pos = pos;
@@ -609,9 +697,16 @@ class RPOS {
 				const st = this.table_state(t);
 				const { mins, late } = this.table_meta(t);
 				const style = `left:${p.x / 10}%;top:${p.y / 6}%;width:${p.w / 10}%;height:${p.h / 6}%`;
-				return `<button class="rp-pt ${esc(t.shape || "Square")} ${st} ${late && !editing ? "late" : ""}" style="${style}" data-pt="${esc(t.name)}" ${editing ? "" : `data-a="table" data-t="${esc(t.name)}"`}>
-					<b>${esc(t.table_name)}</b>
-					${t.current_order && !editing ? `<span class="m">${t.guests || 1}/${t.capacity} · ${mins}m</span><span class="a">${this.fmt(t.order_total)}</span>` : `<span class="m">${t.capacity} ${__("seats")}</span>`}
+				const amt = format_number(t.order_total || 0, null, 0);
+				const line = editing ? `${t.capacity} ${__("seats")}`
+					: st === "Dining" ? `${mins}m · ${amt}`
+					: st === "Seated" ? `${t.guests || 1}p · ${mins}m`
+					: st === "Billed" ? `${__("Bill")} ${amt}`
+					: st === "Cleaning" ? __("Clear")
+					: st === "Reserved" ? __("Reserved")
+					: `${t.capacity} ${t.capacity === 1 ? __("seat") : __("seats")}`;
+				return `<button class="rp-pt ${esc(t.shape || "Square")} ${editing ? "Available" : st} ${late && !editing ? "late" : ""}" style="${style}" data-pt="${esc(t.name)}" ${editing ? "" : `data-a="table" data-t="${esc(t.name)}"`}>
+					<b>${esc(t.table_name)}</b><span class="m">${line}</span>
 					${editing ? `<span class="rp-handle" data-h="${esc(t.name)}"></span>` : ""}</button>`;
 			})
 			.join("");

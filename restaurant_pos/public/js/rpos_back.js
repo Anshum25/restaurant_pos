@@ -205,6 +205,7 @@ window.RPOSBack = {
 			this.boot.floors = await this.call("save_floor", { token: this.tok(), floor: f ? f.name : null, floor_name: name, floor_name_ar: m.$.find(".f-ar").val(), section: m.$.find(".f-s").val() });
 			m.close(true);
 			if (!f) this.floor = (this.boot.floors.find((x) => x.floor_name === name) || {}).name || this.floor;
+			if (this.screen === "masters") return this.open_master("floors");
 			await this.reload_editor();
 		});
 	},
@@ -216,10 +217,10 @@ window.RPOSBack = {
 	},
 
 	// ================================================================== users (Manager: staff only, Admin: everyone)
-	async go_users() {
-		const $c = this.shell("users", __("Users"), __("Admin, Manager and Staff logins for this POS"),
-			`<button class="rp-btn primary" data-u="new">${icon("plus")} ${__("Add user")}</button>`);
-		$c.html(`<div class="rp-scroll rp-pad" style="flex:1"><div class="rp-users"></div></div>`);
+	async go_users($target) {
+		const acts = `<button class="rp-btn primary" data-u="new">${icon("plus")} ${__("Add user")}</button>`;
+		const $c = $target || this.shell("users", __("Users"), __("Admin, Manager and Staff logins for this POS"), acts);
+		$c.html(`<div class="rp-scroll rp-pad" style="flex:1">${$target ? `<div class="rp-toolbar"><span class="grow"></span>${acts}</div>` : ""}<div class="rp-users"></div></div>`);
 		this.$root.find("[data-u=new]").on("click", () => this.user_form({ enabled: 1, role_type: "Waiter" }));
 		const rows = await this.call("list_staff", { token: this.tok() }, false);
 		this._users = rows;
@@ -300,17 +301,17 @@ window.RPOSBack = {
 			});
 			m.close(true);
 			this.toast(__("Saved. They can log in at {0}", [window.location.origin + "/login"]));
-			this.go_users();
+			this.back_to("users", () => this.go_users());
 		});
 	},
 
 	// ================================================================== menu (Admin edits, Manager toggles availability)
-	async go_menu() {
+	async go_menu($target) {
 		const admin = this.is_admin();
-		const $c = this.shell("menu", __("Menu"), __("{0} dishes", [this.boot.items.length]),
-			admin ? `<button class="rp-btn" data-mn="cats">${icon("layers")} ${__("Categories")}</button><button class="rp-btn primary" data-mn="new">${icon("plus")} ${__("Add dish")}</button>` : "");
+		const acts = admin ? `<button class="rp-btn" data-mn="cats">${icon("layers")} ${__("Categories")}</button><button class="rp-btn primary" data-mn="new">${icon("plus")} ${__("Add dish")}</button>` : "";
+		const $c = $target || this.shell("menu", __("Menu"), __("{0} dishes", [this.boot.items.length]), acts);
 		$c.html(`<div class="rp-scroll rp-pad" style="flex:1">
-			<div class="rp-toolbar"><div class="rp-searchbox" style="width:280px">${icon("search")}<input class="rp-input rp-mq" placeholder="${__("Search dishes")}"></div>
+			<div class="rp-toolbar">${$target ? acts : ""}<div class="rp-searchbox" style="width:280px">${icon("search")}<input class="rp-input rp-mq" placeholder="${__("Search dishes")}"></div>
 			<div class="rp-pills rp-mcats" style="flex:1"></div></div>
 			<div class="rp-card"><div class="rp-mlist"></div></div></div>`);
 		const data = await this.call("backoffice.get_menu_admin", {}, false);
@@ -410,7 +411,7 @@ window.RPOSBack = {
 			m.close(true);
 			this.toast(__("Dish saved"));
 			await this.load_boot(true);
-			this.go_menu();
+			this.back_to("dishes", () => this.go_menu());
 		});
 	},
 	categories_form() {
@@ -438,7 +439,7 @@ window.RPOSBack = {
 			if (!name) return;
 			await this.call("backoffice.save_category", { data: { category_name: name, category_name_ar: m.$.find(".c-new-ar").val(), sort_order: data.categories.length + 1 } });
 			m.close(true);
-			this.go_menu();
+			this.back_to("dishes", () => this.go_menu());
 		});
 	},
 
@@ -717,7 +718,7 @@ window.RPOSBack = {
 			await this.call("purchasing.save_material", { data: { name: d.name || null, item_name: m.$.find(".f-name").val(), item_name_ar: m.$.find(".f-ar").val(), category: m.$.find(".f-cat").val(), uom: m.$.find(".f-uom").val(), par_level: m.$.find(".f-par").val(), last_rate: m.$.find(".f-rate").val(), default_supplier: m.$.find(".f-sup").val() } });
 			m.close(true);
 			this.toast(__("Material saved"));
-			this.load_purchasing();
+			this.back_to("materials", () => this.load_purchasing());
 		});
 	},
 	supplier_form(d) {
@@ -733,7 +734,7 @@ window.RPOSBack = {
 			await this.call("purchasing.save_supplier", { data: { name: d.name || null, supplier_name: m.$.find(".f-name").val(), mobile_no: m.$.find(".f-mob").val(), email_id: m.$.find(".f-mail").val(), tax_id: m.$.find(".f-vat").val(), supplier_group: d.supplier_group } });
 			m.close(true);
 			this.toast(__("Supplier saved"));
-			this.load_purchasing();
+			this.back_to("suppliers", () => this.load_purchasing());
 		});
 	},
 	async purchase_form(rows, material_request) {
@@ -1232,6 +1233,12 @@ window.RPOSBack = {
 				<p>${s.demo_setup_done ? `<span class="rp-badge ok">${__("Done")}</span>` : `<span class="rp-badge warn">${__("Not run yet")}</span>`}</p>
 				<button class="rp-btn" data-st="saudi">${icon("refresh")} ${__("Run Saudi setup")}</button><pre class="rp-log s-log" style="display:none;margin-top:12px"></pre>
 			</div></div>
+			<div class="rp-card"><div class="rp-card-h"><h3>${icon("chart")} ${__("Demo data")}</h3></div><div class="rp-card-b">
+				<p class="rp-muted">${__("Fills this outlet with 30 days of realistic sales, busy tables, kitchen tickets, a waiting list and purchases, so every screen and report has numbers for a client demo. Demo bills are POS records only: no invoices or accounting entries. Remove them in one click.")}</p>
+				<p class="s-demo-st rp-muted"></p>
+				<div class="rp-toolbar"><button class="rp-btn primary" data-st="demo-load">${icon("download")} ${__("Load demo data")}</button>
+				<button class="rp-btn danger" data-st="demo-clear">${icon("trash")} ${__("Remove demo data")}</button></div>
+			</div></div>
 		</div><div style="position:sticky;bottom:0;padding:14px 0;text-align:right"><button class="rp-btn primary big" data-st="save">${icon("check")} ${__("Save settings")}</button></div></div>`);
 		const v = (cls) => $c.find(cls).val();
 		const c = (cls) => ($c.find(cls).is(":checked") ? 1 : 0);
@@ -1267,6 +1274,18 @@ window.RPOSBack = {
 			});
 			await this.load_boot(true);
 			this.toast(__("Settings saved"));
+		});
+		this.call("demo_data.demo_status", {}, false).then((r) => $c.find(".s-demo-st").text(r.bills ? __("{0} demo bills and {1} open demo orders are loaded.", [r.bills, r.orders]) : __("No demo data loaded."))).catch(() => {});
+		$c.on("click", "[data-st=demo-load]", async () => {
+			if (!(await this.confirm(__("Load 30 days of demo data into {0}? It runs in the background and takes 2-4 minutes.", [this.boot.outlet.outlet_name])))) return;
+			await this.call("demo_data.start_load", { days: 30 });
+			this.toast(__("Loading demo data in the background. You will get a message when it is ready."));
+		});
+		$c.on("click", "[data-st=demo-clear]", async () => {
+			if (!(await this.confirm(__("Remove all demo data? Real orders and bills are not touched.")))) return;
+			const n = await this.call("demo_data.start_clear", {});
+			this.toast(__("Removed {0} demo records", [n]));
+			this.go_settings();
 		});
 		$c.on("click", "[data-st=saudi]", async () => {
 			if (!(await this.confirm(__("Run the Saudi restaurant setup now? It adds a SAR company, menu, floors and purchasing data where missing.")))) return;

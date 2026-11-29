@@ -125,7 +125,9 @@ window.RPOSOps = {
 					<div class="rp-wl-row"><button class="rp-btn sm" data-wl="cancel">${__("Cancel")}</button><button class="rp-btn sm primary" data-wl="save" style="flex:1">${__("Add to list")}</button></div>
 				</div>
 				<div class="rp-wl-list"></div></div>
-			<div class="rp-psec"><div class="rp-psec-h">${icon("bag")} ${__("Takeaway & delivery")} <span class="rp-badge rp-tq-n">0</span></div><div class="rp-tq-list"></div></div>`);
+			<div class="rp-psec"><div class="rp-psec-h">${icon("bag")} ${__("Takeaway & delivery")} <span class="rp-badge rp-tq-n">0</span></div><div class="rp-tq-list"></div></div>
+			<div class="rp-psec"><div class="rp-psec-h">${icon("chart")} <span class="rp-ft-t">${__("Floor today")}</span></div><div class="rp-ft"></div></div>
+			<div class="rp-psec"><div class="rp-psec-h">${icon("clock")} ${__("Reserved tables")}</div><div class="rp-res"></div></div>`);
 		const $p = this.$root.find(".rp-fpanel");
 		let size = 2;
 		$p.on("click", "[data-wl]", async (e) => {
@@ -159,7 +161,8 @@ window.RPOSOps = {
 	},
 	async load_panel() {
 		if (this.screen !== "floor") return;
-		const [wl, orders] = await Promise.all([this.call("get_waitlist", {}, false), this.call("get_active_orders", {}, false)]);
+		const [wl, orders, ft] = await Promise.all([this.call("get_waitlist", {}, false), this.call("get_active_orders", {}, false),
+			this.call("dashboard.floor_today", { floor: this.floor || null }, false)]);
 		this._waitlist = wl.rows;
 		const off = moment(wl.server_time).diff(moment());
 		const now = moment().add(off, "ms");
@@ -181,6 +184,18 @@ window.RPOSOps = {
 				<small>${frappe.datetime.prettyDate(r.creation)}${r.customer && r.customer !== this.boot.outlet.customer ? " · " + esc(r.customer) : ""}</small></div>
 				<span class="rp-badge ${r.status === "On Hold" ? "warn" : ""}">${__(r.status)}</span><b class="rp-num">${this.fmt(r.net_total)}</b></button>`).join("")
 			: `<p class="rp-muted rp-pempty">${__("No open takeaway or delivery orders")}</p>`);
+		const fl = (this.boot.floors || []).find((f) => f.name === this.floor);
+		$p.find(".rp-ft-t").text(fl ? __("{0} today", [fl.floor_name]) : __("All floors today"));
+		$p.find(".rp-ft").html([
+			[__("Revenue per seat-hour"), this.fmt(ft.revenue_seat_hour)],
+			[__("Average dwell time"), `${ft.dwell} ${__("min")}`],
+			[__("Table turns"), `${format_number(ft.turns, null, 1)}x`],
+			[__("Average check"), this.fmt(ft.avg_check)],
+			[__("Floor revenue today"), this.fmt(ft.revenue)],
+		].map(([k, v]) => `<div class="rp-kvrow"><span>${k}</span><b>${v}</b></div>`).join(""));
+		$p.find(".rp-res").html(ft.reserved.length
+			? ft.reserved.map((t) => `<div class="rp-wl"><span class="rp-resic">${icon("clock")}</span><div class="grow"><b>${esc(t.table_name)} · ${esc(t.floor_name || "")}</b><small>${t.capacity} ${__("seats")}</small></div><span class="rp-badge info">${__("Reserved")}</span></div>`).join("")
+			: `<p class="rp-muted rp-pempty">${__("No reserved tables")}</p>`);
 	},
 	best_table(size) {
 		const free = (this.tables || []).filter((t) => !t.current_order && t.status === "Available" && (t.capacity || 0) >= size);
@@ -199,52 +214,292 @@ window.RPOSOps = {
 		this.show_order(o);
 	},
 
-	// ================================================================== masters
-	async go_masters() {
+	// ================================================================== command center (dashboard)
+	async go_dashboard() {
+		if (!this.can("manage")) return this.home();
+		const $c = this.shell("dashboard", __("Command center"), this.outlet_sub(),
+			`<button class="rp-btn sm" data-a="dash_refresh">${icon("refresh")} ${__("Refresh")}</button>`);
+		$c.html(`<div class="rp-scroll rp-pad rp-dash" style="flex:1"><div class="rp-empty">${__("Loading...")}</div></div>`);
+		this._tint = setInterval(() => this.screen === "dashboard" && this.load_dashboard(), 120000);
+		await this.load_dashboard();
+	},
+	a_dash_refresh() {
+		this.load_dashboard();
+	},
+	async load_dashboard() {
+		const d = await this.call("dashboard.get_dashboard", {}, false);
+		if (this.screen !== "dashboard") return;
+		const k = d.kpis;
+		const pct = (v) => (v == null ? "-" : `${format_number(v, null, 1)}%`);
+		const sign = (v) => (v == null ? "" : `${v >= 0 ? "+" : ""}${format_number(v, null, 1)}%`);
+		const tiles = [
+			[__("Net sales · Today"), this.fmt0(k.net), k.vs_forecast == null ? __("{0} bills", [k.bills]) : `${sign(k.vs_forecast)} ${__("vs forecast")}`, k.vs_forecast == null ? "" : k.vs_forecast >= 0 ? "up" : "down"],
+			[__("Full-day forecast"), this.fmt0(k.forecast), __("same weekday, last 4 weeks"), ""],
+			[__("Covers"), format_number(k.covers, null, 0), __("{0} in now", [k.in_now]), ""],
+			[__("Average check"), this.fmt0(k.avg_check), __("dine-in"), ""],
+			[__("Food cost · 28d"), pct(k.food_pct), __("target {0}%", [k.food_target]), k.food_pct != null && k.food_pct > k.food_target ? "down" : "up"],
+			[__("Labor · 28d"), pct(k.labor_pct), k.prime_pct != null ? __("Prime cost {0}", [pct(k.prime_pct)]) : __("add wages in Users"), ""],
+		];
+		const max_floor = Math.max(1, ...d.floors.map((f) => f.seats));
+		const ch_max = Math.max(1, ...d.channels.map((c) => c.net));
+		const ch_col = { "Dine-in": "var(--rp-brand)", Takeaway: "var(--rp-gold)", Delivery: "var(--rp-reserved)" };
+		this.$root.find(".rp-dash").html(`
+			<p class="rp-muted" style="margin:0 0 4px">${esc(d.outlet)} · ${__("updated {0}", [d.updated])}</p>
+			<h2 class="rp-headline">${esc(d.headline)}</h2>
+			<div class="rp-kstrip">${tiles.map(([l, v, sub, tone]) => `<div><small>${l}</small><b>${v}</b><span class="${tone}">${esc(sub)}</span></div>`).join("")}</div>
+			<div class="rp-dgrid">
+				<div class="rp-card"><div class="rp-card-h"><div><h3>${__("Sales by hour")}</h3><small class="rp-muted">${__("Net sales excluding VAT")}</small></div></div>
+					<div class="rp-card-b">${this.hour_chart(d.hourly)}
+					<div class="rp-legend" style="margin-top:8px"><span><i style="background:var(--rp-brand)"></i>${__("Actual")}</span><span><i style="background:var(--rp-gold)"></i>${__("Forecast")}</span><span><i style="background:#9aa39f"></i>${__("Same day last week")}</span></div></div></div>
+				<div class="rp-card"><div class="rp-card-h"><h3>${__("Floors right now")}</h3><div class="acts"><button class="rp-btn sm" data-a="nav" data-s="floor">${icon("layout")} ${__("Open")}</button></div></div>
+					<div class="rp-card-b">${d.floors.map((f) => `<div class="rp-fbar"><div><b>${esc(f.label)}</b><span>${f.bills ? `<span class="rp-badge warn">${f.bills} ${__("bill")}</span>` : ""} ${f.seated}/${f.seats}</span></div>
+						<i><em style="width:${Math.min(100, (f.seated / Math.max(1, f.seats)) * 100)}%"></em></i></div>`).join("") || `<p class="rp-muted">${__("No floors yet")}</p>`}
+						<div class="rp-kvrow" style="margin-top:12px"><span>${icon("monitor")} ${__("Kitchen tickets")}</span><b>${d.kitchen.open} ${d.kitchen.late ? `<span class="rp-badge bad">${d.kitchen.late} ${__("late")}</span>` : ""}</b></div>
+						<div class="rp-kvrow"><span>${icon("users")} ${__("Waiting list")}</span><b>${d.waitlist}</b></div></div></div>
+				<div class="rp-card"><div class="rp-card-h"><div><h3>${__("Decisions for today")}</h3><small class="rp-muted">${__("What needs attention now")}</small></div></div>
+					<div>${d.decisions.length ? d.decisions.map((x) => `<div class="rp-dec"><span class="ic ${x.tone}">${icon(x.icon)}</span><div class="grow"><b>${esc(x.title)}</b><small>${esc(x.detail)}</small></div>
+						<button class="rp-btn sm" data-a="nav" data-s="${esc(x.action)}">${esc(x.label)} ${icon("chevron")}</button></div>`).join("")
+						: `<div class="rp-empty">${icon("check")}${__("All good. Nothing needs your attention right now.")}</div>`}</div></div>
+				<div class="rp-dcol">
+					<div class="rp-card"><div class="rp-card-h"><div><h3>${__("Sales by channel")}</h3><small class="rp-muted">${__("Today so far")}</small></div></div>
+						<div class="rp-card-b">${d.channels.map((c) => `<div class="rp-hbar"><span class="l">${esc(__(c.label))}</span><span class="t"><i style="width:${(c.net / ch_max) * 100}%;background:${ch_col[c.label] || "var(--rp-brand)"}"></i></span><b class="rp-num">${this.fmt(c.net)}</b></div>`).join("") || `<p class="rp-muted">${__("No sales yet today")}</p>`}</div></div>
+					<div class="rp-card"><div class="rp-card-h"><h3>${__("Top dishes today")}</h3></div>
+						<div class="rp-card-b">${d.top.map((t) => `<div class="rp-kvrow"><span>${esc(t.name)}</span><b>${format_number(t.qty, null, 0)}</b></div>`).join("") || `<p class="rp-muted">${__("No sales yet today")}</p>`}</div></div>
+					<div class="rp-card"><div class="rp-card-h"><h3>${__("Coming up on the Saudi calendar")}</h3></div>
+						<div>${d.events.map((e) => `<div class="rp-dec"><span class="ic info">${icon("clock")}</span><div class="grow"><b>${esc(e.title)} · ${esc(frappe.datetime.str_to_user(e.date))}</b><small>${esc(e.action)}</small></div><span class="rp-badge">${e.days} d</span></div>`).join("") || `<div class="rp-empty">${__("Nothing in the next 120 days")}</div>`}</div></div>
+				</div>
+			</div>`);
+	},
+	hour_chart(h) {
+		const W = 720, H = 220, L = 44, B = 24, T = 10;
+		const hours = [];
+		for (let i = 10; i < 24; i++) hours.push(i);
+		hours.push(0, 1);
+		const val = (arr, hr) => arr[hr] || 0;
+		const max = Math.max(1, ...hours.map((x) => Math.max(val(h.actual, x), val(h.forecast, x), val(h.last_week, x)))) * 1.15;
+		const X = (i) => L + (i / (hours.length - 1)) * (W - L - 8);
+		const Y = (v) => T + (1 - v / max) * (H - T - B);
+		const now_idx = hours.indexOf(Math.floor(h.now));
+		const path = (arr, upto) => hours.map((x, i) => (upto == null || i <= upto ? `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(val(arr, x)).toFixed(1)}` : "")).join(" ");
+		const upto = now_idx < 0 ? hours.length - 1 : now_idx;
+		const area = `${path(h.actual, upto)} L${X(upto).toFixed(1)},${Y(0)} L${X(0)},${Y(0)} Z`;
+		const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => max * f / 1.15);
+		return `<svg class="rp-chart" viewBox="0 0 ${W} ${H}">
+			${ticks.map((v) => `<line x1="${L}" x2="${W - 8}" y1="${Y(v)}" y2="${Y(v)}" class="grid"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${format_number(v, null, 0)}</text>`).join("")}
+			${hours.map((x, i) => (i % 2 === 0 ? `<text x="${X(i)}" y="${H - 6}" text-anchor="middle">${String(x).padStart(2, "0")}:00</text>` : "")).join("")}
+			<path d="${area}" class="area"/>
+			<path d="${path(h.last_week)}" class="lw"/>
+			<path d="${path(h.forecast)}" class="fc"/>
+			<path d="${path(h.actual, upto)}" class="ac"/>
+			${now_idx >= 0 ? `<line x1="${X(now_idx)}" x2="${X(now_idx)}" y1="${T}" y2="${H - B}" class="now"/>` : ""}
+		</svg>`;
+	},
+
+	// ================================================================== masters (second sidebar + inline lists)
+	masters_nav() {
+		const admin = this.is_admin();
+		return [
+			[__("Menu"), [
+				["dishes", "book", __("Dishes"), __("Items, prices, photos")],
+				["categories", "layers", __("Categories"), __("Groups, order, colours")],
+				["modifiers", "sliders", __("Modifiers"), __("Rice choice, spice, sides")],
+				["stations", "monitor", __("Kitchen stations"), __("Where dishes are cooked")],
+			]],
+			[__("Floor & service"), [
+				["floors", "layout", __("Floors & tables"), __("Floor plans and seats")],
+				["reasons", "percent", __("Discount reasons"), __("Picked on discounts")],
+				["payments", "card", __("Payment methods"), __("Cash, Mada, cards")],
+			]],
+			[__("Organisation"), [
+				admin ? ["branches", "home", __("Branches"), __("Restaurants / outlets")] : null,
+				["users", "users", __("Users"), __("Admin, Manager, Staff")],
+			].filter(Boolean)],
+			[__("Purchasing"), [
+				["suppliers", "truck", __("Suppliers"), __("Who you buy from")],
+				["materials", "package", __("Raw materials"), __("Stock items and par levels")],
+			]],
+		];
+	},
+	async go_masters(key) {
 		const $c = this.shell("masters", __("Masters"), __("Master data for {0}", [this.boot.outlet.outlet_name]));
-		$c.html(`<div class="rp-scroll rp-pad" style="flex:1"><div class="rp-mgrid"></div></div>`);
-		const s = await this.call("backoffice.get_masters_summary", {}, false);
-		const n = s.counts;
-		const admin = s.is_admin;
-		const cards = [
-			["dishes", "book", __("Dishes"), __("Menu items, prices, photos, Arabic names"), n.dishes, () => this.go_menu()],
-			["categories", "layers", __("Categories"), __("Menu groups, order and colours"), n.categories, () => this.master_categories()],
-			["modifiers", "sliders", __("Modifiers"), __("Options like rice choice, spice level, sides"), n.modifiers, () => this.master_modifiers()],
-			["stations", "monitor", __("Kitchen stations"), __("Where each dish is cooked"), n.stations, () => this.master_stations()],
-			["floors", "layout", __("Floors & tables"), __("{0} floors · {1} tables", [n.floors, n.tables]), n.tables, () => { this.go_tables().then(() => this.a_edit_layout()); }],
-			["branches", "home", __("Branches"), __("Restaurants / outlets"), n.branches, () => this.master_branches(), true],
-			["users", "users", __("Users"), __("Admin, Manager and Staff logins"), n.users, () => this.go_users()],
-			["suppliers", "truck", __("Suppliers"), __("Who you buy from"), n.suppliers, () => this.go_purchasing("suppliers")],
-			["materials", "package", __("Raw materials"), __("Stock items, par levels, last rates"), n.materials, () => this.go_purchasing("stock")],
-			["reasons", "percent", __("Discount reasons"), __("Reasons cashiers pick for discounts"), n.reasons, () => this.master_reasons()],
-			["payments", "card", __("Payment methods"), __("Cash, Mada, cards for this branch"), n.payments, () => this.master_payments()],
-		].filter((c) => admin || !c[6]);
-		this._mcards = cards;
-		$c.find(".rp-mgrid").html(cards.map(([k, ic, t, d, cnt]) => `<button class="rp-mcard" data-mk="${k}"><span class="ic">${icon(ic)}</span>
-			<span class="grow"><b>${t}</b><small>${esc(d)}</small></span><span class="cnt">${cnt}</span></button>`).join(""));
-		$c.on("click", "[data-mk]", (e) => {
-			const c = this._mcards.find((x) => x[0] === e.currentTarget.dataset.mk);
-			if (c) c[5]();
+		const nav = this.masters_nav();
+		$c.html(`<div class="rp-msplit"><aside class="rp-msub">
+			<div class="rp-msub-h"><span class="ic">${icon("grid")}</span><span><b>${__("Master data")}</b><small>${__("Configuration & staff")}</small></span></div>
+			${nav.map(([g, items]) => `<div class="rp-msub-g">${esc(g)}</div>${items.map(([k, ic, t, d]) => `<button class="rp-msub-i" data-mk="${k}"><span class="ic">${icon(ic)}</span>
+				<span class="grow"><b>${t}</b><small>${esc(d)}</small></span><span class="cnt" data-cnt="${k}"></span>${icon("chevron", "chev")}</button>`).join("")}`).join("")}
+			</aside><section class="rp-mpane"></section></div>`);
+		$c.on("click", "[data-mk]", (e) => this.open_master(e.currentTarget.dataset.mk));
+		this.open_master(key || this._mkey || "dishes");
+		this.call("backoffice.get_masters_summary", {}, false).then((r) => {
+			const n = r.counts;
+			const map = { dishes: n.dishes, categories: n.categories, modifiers: n.modifiers, stations: n.stations, floors: n.tables,
+				reasons: n.reasons, payments: n.payments, branches: n.branches, users: n.users, suppliers: n.suppliers, materials: n.materials };
+			Object.entries(map).forEach(([k, v]) => $c.find(`[data-cnt="${k}"]`).text(v));
 		});
 	},
-	async master_categories() {
-		this._menu = await this.call("backoffice.get_menu_admin", {}, false);
-		this.categories_form();
+	back_to(key, fallback) {
+		if (this.screen === "masters") this.open_master(key);
+		else fallback();
 	},
-	async master_modifiers() {
+	open_master(key) {
+		this._mkey = key;
+		const item = this.masters_nav().flatMap(([, items]) => items).find((x) => x[0] === key);
+		if (!item) return;
+		this.$root.find(".rp-msub-i").each((i, el) => el.classList.toggle("on", el.dataset.mk === key));
+		// a fresh element every time, so handlers from the previous list never stack up
+		const $pane = this.$root.find(".rp-mpane");
+		$pane.html(`<div class="rp-mpane-h"><b>${item[2]}</b><small>${esc(item[3])}</small></div>`);
+		const $body = $(`<div class="rp-mpane-b"></div>`).appendTo($pane);
+		const fn = {
+			dishes: () => this.go_menu($body),
+			users: () => this.go_users($body),
+			categories: () => this.master_categories($body),
+			modifiers: () => this.master_modifiers($body),
+			stations: () => this.master_stations($body),
+			floors: () => this.master_floors($body),
+			reasons: () => this.master_reasons($body),
+			payments: () => this.master_payments($body),
+			branches: () => this.master_branches($body),
+			suppliers: () => this.master_suppliers($body),
+			materials: () => this.master_materials($body),
+		}[key];
+		fn && fn();
+	},
+	m_wrap($b, tools, body) {
+		$b.html(`<div class="rp-scroll rp-pad" style="flex:1"><div class="rp-toolbar">${tools || ""}</div><div class="rp-card">${body}</div></div>`);
+	},
+	async master_categories($b) {
+		const data = (this._menu = await this.call("backoffice.get_menu_admin", {}, false));
+		const admin = this.is_admin();
+		this.m_wrap($b, admin ? `<input class="rp-input c-new" placeholder="${__("New category name")}" style="max-width:240px"><input class="rp-input c-new-ar ar" placeholder="${__("Arabic name")}" style="max-width:200px"><button class="rp-btn primary" data-add>${icon("plus")} ${__("Add")}</button>` : "",
+			`<table class="rp-tbl"><thead><tr><th>${__("Order")}</th><th>${__("Name")}</th><th>${__("Arabic")}</th><th>${__("Station")}</th><th>${__("Colour")}</th><th></th></tr></thead><tbody>
+			${data.categories.map((c) => `<tr data-c="${esc(c.name)}"><td><input class="c-ord" type="number" value="${esc(c.sort_order || 0)}" style="width:64px" ${admin ? "" : "disabled"}></td><td><b>${esc(c.category_name)}</b></td>
+				<td><input class="c-ar ar" value="${esc(c.category_name_ar || "")}" style="width:150px;text-align:right" ${admin ? "" : "disabled"}></td>
+				<td><select class="c-st" ${admin ? "" : "disabled"}>${["", ...data.stations].map((st) => `<option value="${esc(st)}" ${c.default_station === st ? "selected" : ""}>${esc(st || "-")}</option>`).join("")}</select></td>
+				<td><input class="c-col" type="color" value="${esc(c.color || "#0e5a4a")}" style="width:48px;padding:2px" ${admin ? "" : "disabled"}></td>
+				<td class="r">${admin ? `<button class="rp-btn sm" data-save="${esc(c.name)}">${__("Save")}</button>` : ""}</td></tr>`).join("")}</tbody></table>`);
+		$b.on("click", "[data-save]", async (e) => {
+			const $r = $(e.currentTarget).closest("tr");
+			const c = data.categories.find((x) => x.name === e.currentTarget.dataset.save);
+			await this.call("backoffice.save_category", { data: { name: c.name, category_name: c.category_name, category_name_ar: $r.find(".c-ar").val(), sort_order: $r.find(".c-ord").val(), default_station: $r.find(".c-st").val(), color: $r.find(".c-col").val() } });
+			this.toast(__("Saved"));
+		});
+		$b.on("click", "[data-add]", async () => {
+			const name = $b.find(".c-new").val().trim();
+			if (!name) return;
+			await this.call("backoffice.save_category", { data: { category_name: name, category_name_ar: $b.find(".c-new-ar").val(), sort_order: data.categories.length + 1 } });
+			this.open_master("categories");
+		});
+	},
+	async master_modifiers($b) {
 		const rows = await this.call("backoffice.list_modifier_groups", {}, false);
 		const admin = this.is_admin();
-		const m = this.modal({
-			title: __("Modifiers"),
-			wide: true,
-			body: rows.length ? `<table class="rp-tbl"><thead><tr><th>${__("Group")}</th><th>${__("Choose")}</th><th>${__("Options")}</th></tr></thead><tbody>
+		this.m_wrap($b, admin ? `<span class="grow"></span><button class="rp-btn primary" data-new>${icon("plus")} ${__("New group")}</button>` : "",
+			rows.length ? `<table class="rp-tbl"><thead><tr><th>${__("Group")}</th><th>${__("Choose")}</th><th>${__("Options")}</th></tr></thead><tbody>
 				${rows.map((g) => `<tr class="${admin ? "click" : ""}" data-g="${esc(g.name)}"><td><b>${esc(g.name)}</b></td><td>${g.min_select ? __("required") : __("optional")}${g.max_select ? " · " + __("max {0}", [g.max_select]) : ""}</td>
 					<td>${g.options.map((o) => esc(o.name) + (o.price ? ` (${o.price > 0 ? "+" : ""}${this.fmt(o.price)})` : "")).join(", ")}</td></tr>`).join("")}</tbody></table>`
-				: `<div class="rp-empty">${__("No modifier groups yet")}</div>`,
-			footer: admin ? `<button class="rp-btn primary" data-new>${icon("plus")} ${__("New group")}</button>` : "",
+				: `<div class="rp-empty">${__("No modifier groups yet")}</div>`);
+		$b.on("click", "[data-new]", () => this.modifier_form({ options: [{ name: "", price: 0 }] }));
+		if (admin) $b.on("click", "tr[data-g]", (e) => this.modifier_form(rows.find((g) => g.name === e.currentTarget.dataset.g)));
+	},
+	async master_stations($b) {
+		const rows = await this.call("backoffice.list_stations", {}, false);
+		const admin = this.is_admin();
+		const types = ["Kitchen", "Bar", "Tandoor", "Dessert", "Other"];
+		this.m_wrap($b, admin ? `<input class="rp-input s-new" placeholder="${__("New station name")}" style="max-width:240px">
+				<select class="rp-input s-newt" style="width:auto">${types.map((t) => `<option>${t}</option>`).join("")}</select><button class="rp-btn primary" data-add>${icon("plus")} ${__("Add")}</button>` : "",
+			`<table class="rp-tbl"><thead><tr><th>${__("Station")}</th><th>${__("Type")}</th><th>${__("Colour")}</th><th></th></tr></thead><tbody>
+			${rows.map((r) => `<tr><td><b>${esc(r.name)}</b></td><td><select class="s-t" ${admin ? "" : "disabled"}>${types.map((t) => `<option ${r.station_type === t ? "selected" : ""}>${t}</option>`).join("")}</select></td>
+				<td><input type="color" class="s-c" value="${esc(r.color || "#0e5a4a")}" ${admin ? "" : "disabled"} style="width:48px;padding:2px"></td>
+				<td class="r">${admin ? `<button class="rp-btn sm" data-save="${esc(r.name)}">${__("Save")}</button>` : ""}</td></tr>`).join("")}</tbody></table>`);
+		$b.on("click", "[data-save]", async (e) => {
+			const $r = $(e.currentTarget).closest("tr");
+			await this.call("backoffice.save_station", { data: { name: e.currentTarget.dataset.save, station_type: $r.find(".s-t").val(), color: $r.find(".s-c").val() } });
+			this.toast(__("Saved"));
 		});
-		m.$.on("click", "[data-new]", () => (m.close(true), this.modifier_form({ options: [{ name: "", price: 0 }] })));
-		m.$.on("click", "tr[data-g]", (e) => (m.close(true), this.modifier_form(rows.find((g) => g.name === e.currentTarget.dataset.g))));
+		$b.on("click", "[data-add]", async () => {
+			const name = $b.find(".s-new").val().trim();
+			if (!name) return;
+			await this.call("backoffice.save_station", { data: { station_name: name, station_type: $b.find(".s-newt").val() } });
+			this.open_master("stations");
+		});
+	},
+	async master_floors($b) {
+		const tables = await this.call("get_tables", {}, false);
+		const floors = this.boot.floors || [];
+		this.m_wrap($b, `<span class="grow"></span><button class="rp-btn" data-newf>${icon("layers")} ${__("New floor")}</button><button class="rp-btn primary" data-plan>${icon("move")} ${__("Open floor editor")}</button>`,
+			`<table class="rp-tbl"><thead><tr><th>${__("Floor")}</th><th>${__("Section")}</th><th class="r">${__("Tables")}</th><th class="r">${__("Seats")}</th><th>${__("Tables on this floor")}</th><th></th></tr></thead><tbody>
+			${floors.map((f) => {
+				const t = tables.filter((x) => x.floor === f.name);
+				return `<tr><td><b>${esc(f.floor_name)}</b>${f.floor_name_ar ? ` <span class="ar rp-muted">${esc(f.floor_name_ar)}</span>` : ""}</td><td class="rp-muted">${esc(f.section || "")}</td>
+					<td class="r">${t.length}</td><td class="r">${t.reduce((s, x) => s + (x.capacity || 0), 0)}</td>
+					<td class="rp-muted">${t.slice(0, 18).map((x) => esc(x.table_name)).join(", ")}${t.length > 18 ? " ..." : ""}</td>
+					<td class="r"><button class="rp-btn sm" data-ef="${esc(f.name)}">${icon("edit")}</button> <button class="rp-btn sm" data-lay="${esc(f.name)}">${icon("move")} ${__("Layout")}</button></td></tr>`;
+			}).join("") || `<tr><td colspan="6" class="rp-empty">${__("No floors yet")}</td></tr>`}</tbody></table>`);
+		$b.on("click", "[data-newf]", () => this.floor_form(null));
+		$b.on("click", "[data-ef]", (e) => this.floor_form(floors.find((f) => f.name === e.currentTarget.dataset.ef)));
+		$b.on("click", "[data-plan], [data-lay]", (e) => {
+			if (e.currentTarget.dataset.lay) this.floor = e.currentTarget.dataset.lay;
+			this.go_tables().then(() => this.a_edit_layout());
+		});
+	},
+	async master_reasons($b) {
+		const rows = await this.call("backoffice.list_reasons", {}, false);
+		const admin = this.is_admin();
+		this.m_wrap($b, admin ? `<input class="rp-input r-new" placeholder="${__("New reason")}" style="max-width:320px"><button class="rp-btn primary" data-add>${icon("plus")} ${__("Add")}</button>` : "",
+			rows.map((r) => `<div class="rp-list-row"><span class="grow">${esc(r)}</span>${admin ? `<button class="rp-btn sm ghost" data-del="${esc(r)}">${icon("trash")}</button>` : ""}</div>`).join("") || `<div class="rp-empty">${__("No reasons yet")}</div>`);
+		$b.on("click", "[data-add]", async () => {
+			const v = $b.find(".r-new").val().trim();
+			if (!v) return;
+			await this.call("backoffice.save_reason", { reason: v });
+			await this.load_boot(true);
+			this.open_master("reasons");
+		});
+		$b.on("click", "[data-del]", async (e) => {
+			if (!(await this.confirm(__("Delete reason {0}?", [e.currentTarget.dataset.del])))) return;
+			await this.call("backoffice.delete_reason", { reason: e.currentTarget.dataset.del });
+			await this.load_boot(true);
+			this.open_master("reasons");
+		});
+	},
+	master_payments($b) {
+		const modes = this.boot.outlet.payment_modes || [];
+		this.m_wrap($b, `<span class="rp-muted">${__("Payment methods are linked to accounts. Ask your accountant to add a new method; it then appears here.")}</span>`,
+			modes.map((p) => `<div class="rp-list-row">${icon(p.is_cash ? "package" : "card")}<span class="grow"><b>${esc(p.mode)}</b></span>
+				${p.is_cash ? `<span class="rp-badge ok">${__("Cash")}</span>` : p.is_credit ? `<span class="rp-badge warn">${__("Credit")}</span>` : `<span class="rp-badge info">${__("Card / bank")}</span>`}</div>`).join(""));
+	},
+	async master_branches($b) {
+		const res = await this.call("backoffice.list_branches", {}, false);
+		this.m_wrap($b, `<span class="grow"></span><button class="rp-btn primary" data-new>${icon("plus")} ${__("New branch")}</button>`,
+			`<table class="rp-tbl"><thead><tr><th>${__("Branch")}</th><th>${__("Company")}</th><th>${__("Address")}</th><th>${__("VAT No")}</th><th class="r">${__("Tables")}</th><th>${__("Status")}</th></tr></thead><tbody>
+			${res.rows.map((r) => `<tr class="click" data-b="${esc(r.name)}"><td><b>${esc(r.outlet_name)}</b>${r.outlet_name_ar ? `<div class="ar rp-muted" style="text-align:left">${esc(r.outlet_name_ar)}</div>` : ""}</td>
+				<td>${esc(r.company)}</td><td class="rp-muted">${esc(r.address || "")}</td><td>${esc(r.vat_number || "")}</td><td class="r">${r.tables}</td>
+				<td>${r.disabled ? `<span class="rp-badge">${__("Closed")}</span>` : `<span class="rp-badge ok">${__("Open")}</span>`}${r.name === res.default ? ` <span class="rp-badge info">${__("Default")}</span>` : ""}</td></tr>`).join("")}</tbody></table>`);
+		$b.on("click", "[data-new]", () => this.branch_form({}, res.companies));
+		$b.on("click", "tr[data-b]", (e) => this.branch_form(res.rows.find((r) => r.name === e.currentTarget.dataset.b), res.companies));
+	},
+	async master_suppliers($b) {
+		const rows = await this.call("purchasing.list_suppliers", {}, false);
+		const admin = this.is_admin();
+		this.m_wrap($b, `<div class="rp-searchbox" style="width:260px">${icon("search")}<input class="rp-input m-q" placeholder="${__("Search suppliers")}"></div><span class="grow"></span>${admin ? `<button class="rp-btn primary" data-new>${icon("plus")} ${__("Add supplier")}</button>` : ""}`, `<div class="m-list"></div>`);
+		const draw = (q = "") => $b.find(".m-list").html(`<table class="rp-tbl"><thead><tr><th>${__("Supplier")}</th><th>${__("Group")}</th><th>${__("Mobile")}</th><th>${__("Email")}</th><th>${__("VAT number")}</th></tr></thead><tbody>
+			${rows.filter((r) => !q || r.supplier_name.toLowerCase().includes(q.toLowerCase())).map((r) => `<tr class="${admin ? "click" : ""}" data-sup="${esc(r.name)}"><td><b>${esc(r.supplier_name)}</b></td><td>${esc(r.supplier_group || "")}</td><td>${esc(r.mobile_no || "")}</td><td>${esc(r.email_id || "")}</td><td>${esc(r.tax_id || "")}</td></tr>`).join("")}</tbody></table>`);
+		draw();
+		$b.on("input", ".m-q", (e) => draw(e.target.value));
+		$b.on("click", "[data-new]", () => this.supplier_form({}));
+		if (admin) $b.on("click", "tr[data-sup]", (e) => this.supplier_form(rows.find((r) => r.name === e.currentTarget.dataset.sup)));
+	},
+	async master_materials($b) {
+		const rows = await this.call("purchasing.list_materials", {}, false);
+		const admin = this.is_admin();
+		this.m_wrap($b, `<div class="rp-searchbox" style="width:260px">${icon("search")}<input class="rp-input m-q" placeholder="${__("Search materials")}"></div><span class="grow"></span>${admin ? `<button class="rp-btn primary" data-new>${icon("plus")} ${__("Add material")}</button>` : ""}`, `<div class="m-list"></div>`);
+		const draw = (q = "") => $b.find(".m-list").html(`<table class="rp-tbl"><thead><tr><th>${__("Material")}</th><th>${__("Category")}</th><th>${__("Unit")}</th><th class="r">${__("On hand")}</th><th class="r">${__("Par level")}</th><th class="r">${__("Last rate")}</th><th>${__("Supplier")}</th></tr></thead><tbody>
+			${rows.filter((r) => !q || `${r.item_name} ${r.item_name_ar || ""} ${r.category || ""}`.toLowerCase().includes(q.toLowerCase())).map((r) => `<tr class="${admin ? "click" : ""}" data-mat="${esc(r.name)}"><td><b>${esc(r.item_name)}</b>${r.item_name_ar ? ` <span class="ar rp-muted">${esc(r.item_name_ar)}</span>` : ""}</td>
+				<td>${esc(r.category || "")}</td><td>${esc(r.uom || "")}</td><td class="r">${r.low ? `<span class="rp-badge bad">${this.num(r.on_hand, 2)}</span>` : this.num(r.on_hand, 2)}</td><td class="r">${this.num(r.par_level, 2)}</td><td class="r">${this.fmt(r.last_rate)}</td><td class="rp-muted">${esc(r.supplier_name || "")}</td></tr>`).join("")}</tbody></table>`);
+		draw();
+		$b.on("input", ".m-q", (e) => draw(e.target.value));
+		$b.on("click", "[data-new]", () => this.material_form({}));
+		if (admin) $b.on("click", "tr[data-mat]", (e) => this.material_form(rows.find((r) => r.name === e.currentTarget.dataset.mat)));
 	},
 	modifier_form(g) {
 		const opts = g.options.map((o) => ({ ...o }));
@@ -269,82 +524,8 @@ window.RPOSOps = {
 			await this.call("backoffice.save_modifier_group", { data: { name: g.name || null, group_name: m.$.find(".f-n").val(), min_select: m.$.find(".f-min").val(), max_select: m.$.find(".f-max").val(), options: opts } });
 			m.close(true);
 			this.toast(__("Saved"));
-			this.master_modifiers();
+			this.back_to("modifiers", () => this.go_masters("modifiers"));
 		});
-	},
-	async master_stations() {
-		const rows = await this.call("backoffice.list_stations", {}, false);
-		const admin = this.is_admin();
-		const types = ["Kitchen", "Bar", "Tandoor", "Dessert", "Other"];
-		const m = this.modal({
-			title: __("Kitchen stations"),
-			wide: true,
-			body: `<table class="rp-tbl"><thead><tr><th>${__("Station")}</th><th>${__("Type")}</th><th>${__("Colour")}</th><th></th></tr></thead><tbody>
-				${rows.map((r) => `<tr data-s="${esc(r.name)}"><td><b>${esc(r.name)}</b></td><td><select class="s-t" ${admin ? "" : "disabled"}>${types.map((t) => `<option ${r.station_type === t ? "selected" : ""}>${t}</option>`).join("")}</select></td>
-					<td><input type="color" class="s-c" value="${esc(r.color || "#0e5a4a")}" ${admin ? "" : "disabled"} style="width:48px;padding:2px"></td>
-					<td class="r">${admin ? `<button class="rp-btn sm" data-save="${esc(r.name)}">${__("Save")}</button>` : ""}</td></tr>`).join("")}</tbody></table>
-				${admin ? `<div class="rp-toolbar" style="margin-top:12px"><input class="rp-input s-new" placeholder="${__("New station name")}" style="max-width:260px">
-				<select class="rp-input s-newt" style="width:auto">${types.map((t) => `<option>${t}</option>`).join("")}</select><button class="rp-btn primary" data-add>${icon("plus")} ${__("Add")}</button></div>` : ""}`,
-		});
-		m.$.on("click", "[data-save]", async (e) => {
-			const $r = $(e.currentTarget).closest("tr");
-			await this.call("backoffice.save_station", { data: { name: e.currentTarget.dataset.save, station_type: $r.find(".s-t").val(), color: $r.find(".s-c").val() } });
-			this.toast(__("Saved"));
-		});
-		m.$.on("click", "[data-add]", async () => {
-			const name = m.$.find(".s-new").val().trim();
-			if (!name) return;
-			await this.call("backoffice.save_station", { data: { station_name: name, station_type: m.$.find(".s-newt").val() } });
-			m.close(true);
-			this.master_stations();
-		});
-	},
-	async master_reasons() {
-		const rows = await this.call("backoffice.list_reasons", {}, false);
-		const admin = this.is_admin();
-		const m = this.modal({
-			title: __("Discount reasons"),
-			body: `${rows.map((r) => `<div class="rp-list-row"><span class="grow">${esc(r)}</span>${admin ? `<button class="rp-btn sm ghost" data-del="${esc(r)}">${icon("trash")}</button>` : ""}</div>`).join("")}
-				${admin ? `<div class="rp-toolbar" style="margin-top:12px"><input class="rp-input r-new" placeholder="${__("New reason")}" style="flex:1"><button class="rp-btn primary" data-add>${icon("plus")} ${__("Add")}</button></div>` : ""}`,
-		});
-		m.$.on("click", "[data-add]", async () => {
-			const v = m.$.find(".r-new").val().trim();
-			if (!v) return;
-			await this.call("backoffice.save_reason", { reason: v });
-			m.close(true);
-			await this.load_boot(true);
-			this.master_reasons();
-		});
-		m.$.on("click", "[data-del]", async (e) => {
-			if (!(await this.confirm(__("Delete reason {0}?", [e.currentTarget.dataset.del])))) return;
-			await this.call("backoffice.delete_reason", { reason: e.currentTarget.dataset.del });
-			m.close(true);
-			await this.load_boot(true);
-			this.master_reasons();
-		});
-	},
-	master_payments() {
-		const modes = this.boot.outlet.payment_modes || [];
-		this.modal({
-			title: __("Payment methods"),
-			body: `${modes.map((p) => `<div class="rp-list-row">${icon(p.is_cash ? "package" : "card")}<span class="grow">${esc(p.mode)}</span>
-				${p.is_cash ? `<span class="rp-badge ok">${__("Cash")}</span>` : p.is_credit ? `<span class="rp-badge warn">${__("Credit")}</span>` : `<span class="rp-badge info">${__("Card / bank")}</span>`}</div>`).join("")}
-				<p class="rp-muted" style="margin-top:12px">${__("Payment methods are linked to accounts. Ask your accountant to add a new method, then it appears here.")}</p>`,
-		});
-	},
-	async master_branches() {
-		const res = await this.call("backoffice.list_branches", {}, false);
-		const m = this.modal({
-			title: __("Branches"),
-			xwide: true,
-			body: `<table class="rp-tbl"><thead><tr><th>${__("Branch")}</th><th>${__("Company")}</th><th>${__("Address")}</th><th>${__("VAT No")}</th><th class="r">${__("Tables")}</th><th>${__("Status")}</th></tr></thead><tbody>
-				${res.rows.map((r) => `<tr class="click" data-b="${esc(r.name)}"><td><b>${esc(r.outlet_name)}</b>${r.outlet_name_ar ? `<div class="ar rp-muted" style="text-align:left">${esc(r.outlet_name_ar)}</div>` : ""}</td>
-					<td>${esc(r.company)}</td><td class="rp-muted">${esc(r.address || "")}</td><td>${esc(r.vat_number || "")}</td><td class="r">${r.tables}</td>
-					<td>${r.disabled ? `<span class="rp-badge">${__("Closed")}</span>` : `<span class="rp-badge ok">${__("Open")}</span>`}${r.name === res.default ? ` <span class="rp-badge info">${__("Default")}</span>` : ""}</td></tr>`).join("")}</tbody></table>`,
-			footer: `<button class="rp-btn primary" data-new>${icon("plus")} ${__("New branch")}</button>`,
-		});
-		m.$.on("click", "[data-new]", () => (m.close(true), this.branch_form({}, res.companies)));
-		m.$.on("click", "tr[data-b]", (e) => (m.close(true), this.branch_form(res.rows.find((r) => r.name === e.currentTarget.dataset.b), res.companies)));
 	},
 	branch_form(b, companies) {
 		const m = this.modal({
@@ -371,7 +552,7 @@ window.RPOSOps = {
 			m.close(true);
 			this.toast(__("Branch saved"));
 			await this.load_boot(true);
-			this.master_branches();
+			this.back_to("branches", () => this.go_masters("branches"));
 		});
 	},
 };

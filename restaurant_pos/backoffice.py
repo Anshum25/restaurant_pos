@@ -60,7 +60,8 @@ def create_item(item_code, item_name, item_group, stock_uom="Nos", is_stock=0, i
 	)
 	if standard_rate is not None and not is_stock:
 		doc.standard_rate = flt(standard_rate)
-	doc.insert(ignore_permissions=True)
+	# keep our code even when the site names Items by naming series
+	doc.insert(ignore_permissions=True, set_name=item_code)
 	return doc.name
 
 

@@ -12,7 +12,8 @@
   "floor_name_ar",
   "section",
   "outlet",
-  "sort_order"
+  "sort_order",
+  "decor"
  ],
  "fields": [
   {
@@ -45,13 +46,19 @@
    "fieldname": "sort_order",
    "fieldtype": "Int",
    "label": "Sort Order"
+  },
+  {
+   "fieldname": "decor",
+   "fieldtype": "Long Text",
+   "label": "Floor plan decor (JSON)",
+   "description": "Zones, walls and doors drawn on the floor plan: [{kind, x, y, w, h, label}] on a 1000 x 600 plan."
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 0,
  "istable": 0,
  "links": [],
- "modified": "2026-11-29 12:30:00.000000",
+ "modified": "2026-11-30 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Floor",

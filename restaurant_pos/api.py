@@ -7,6 +7,7 @@ logic is changed. Each request runs in one DB transaction, so a failure rolls ev
 
 import json
 from collections import defaultdict
+from datetime import timedelta
 
 import frappe
 from frappe import _
@@ -333,14 +334,33 @@ def get_boot():
 		"shift": _open_shift(o.name),
 		"pending_requests": frappe.db.count("RPOS Material Request", {"outlet": o.name, "status": "Pending"})
 		if me.role_type in MANAGER else 0,
+		"today": _today_info(o),
 	}
+
+
+def _today_info(o):
+	"""Hijri date and the next prayer for the header (prayer times matter for service in Saudi Arabia)."""
+	try:
+		from restaurant_pos import saudi_time as st
+
+		now = now_datetime()
+		lat, lng = flt(o.get("latitude")) or None, flt(o.get("longitude")) or None
+		times = st.prayer_times(now.date(), lat, lng)
+		hours = now.hour + now.minute / 60
+		nxt = next(((k, v) for k, v in times.items() if v > hours), None)
+		if not nxt:
+			nxt = ("fajr", st.prayer_times(now.date() + timedelta(days=1), lat, lng)["fajr"] + 24)
+		return {"hijri": st.hijri_label(now.date()), "prayer": nxt[0].title(), "prayer_at": st.clock(nxt[1]),
+				"prayer_in": round((nxt[1] - hours) * 60)}
+	except Exception:
+		return {}
 
 
 def _floors(outlet, staff=None):
 	rows = frappe.get_all(
 		"RPOS Floor",
 		filters={"outlet": outlet},
-		fields=["name", "floor_name", "floor_name_ar", "section", "sort_order"],
+		fields=["name", "floor_name", "floor_name_ar", "section", "sort_order", "decor"],
 		order_by="sort_order asc, floor_name asc",
 	)
 	allowed = _allowed_floors(staff)
@@ -544,9 +564,14 @@ def get_tables(outlet=None):
 		for r in frappe.get_all(
 			"RPOS Order",
 			filters={"name": ["in", orders]},
-			fields=["name", "net_total", "creation", "guests", "status", "waiter"],
+			fields=["name", "net_total", "creation", "guests", "status", "waiter", "prebill_printed"],
 		):
 			info[r.name] = r
+	sent = set()
+	if orders:
+		sent = set(frappe.db.sql_list(
+			"""select distinct parent from `tabRPOS Order Item` where parenttype='RPOS Order' and parent in %(o)s
+			and kot_status != 'Pending' and voided=0""", {"o": tuple(orders)}))
 	staff_names = dict(frappe.get_all("RPOS Staff", fields=["name", "staff_name"], as_list=True))
 	for t in tables:
 		r = info.get(t.current_order)
@@ -556,6 +581,8 @@ def get_tables(outlet=None):
 			t.guests = r.guests
 			t.order_status = r.status
 			t.waiter_name = staff_names.get(r.waiter)
+			t.sent = r.name in sent  # food already with the kitchen = "dining", else just "seated"
+			t.prebill = cint(r.prebill_printed)
 	return tables
 
 
@@ -847,6 +874,12 @@ def open_order(token, order_type="Dine-in", table=None, guests=1, customer=None)
 	if order_type not in ("Dine-in", "Takeaway", "Delivery"):
 		frappe.throw(_("Invalid order type"))
 	t = None
+	if order_type == "Takeaway" and not customer:
+		# "Point of sale" button: reuse this person's empty takeaway order instead of piling up blank ones
+		for name in frappe.get_all("RPOS Order", filters={"outlet": o.name, "order_type": "Takeaway", "status": "Open",
+														   "waiter": staff.name, "net_total": 0}, pluck="name", limit=5):
+			if not frappe.db.exists("RPOS Order Item", {"parent": name, "parenttype": "RPOS Order"}):
+				return _order_dict(frappe.get_doc("RPOS Order", name))
 	if order_type == "Dine-in":
 		if not table:
 			frappe.throw(_("Please choose a table"))
@@ -910,6 +943,8 @@ def save_order(token, order, version, lines=None, send_kot=0, guests=None, custo
 		doc.status = "Open"
 	if lines and doc.status == "Billed":
 		doc.status = "Open"  # new items after pre-bill: bill needs to be refreshed
+	if lines:
+		doc.prebill_printed = 0
 	_recalc(doc)
 	doc.save(ignore_permissions=True)
 	kots = []
@@ -1201,13 +1236,34 @@ def kot_printed(token, kot, reprint=0):
 
 
 # --------------------------------------------------------------------------- billing
+def _selling_price_list(preferred, currency):
+	"""A selling price list in `currency` (the outlet's own when it matches; created once if none exists)."""
+	if preferred and frappe.db.get_value("Price List", preferred, "currency") == currency:
+		return preferred
+	name = frappe.db.get_value("Price List", {"selling": 1, "enabled": 1, "currency": currency}, "name")
+	if not name and frappe.db.exists("Price List", f"POS Selling {currency}"):
+		name = f"POS Selling {currency}"
+		frappe.db.set_value("Price List", name, {"selling": 1, "enabled": 1})
+	if not name:
+		name = frappe.get_doc({"doctype": "Price List", "price_list_name": f"POS Selling {currency}", "currency": currency,
+							   "selling": 1, "enabled": 1}).insert(ignore_permissions=True).name
+	return name
+
+
 def build_invoice(bill, o):
 	"""Build an (unsaved) standard Sales Invoice for a bill. ERPNext computes all taxes/totals."""
 	si = frappe.new_doc("Sales Invoice")
 	si.company = o.company
 	si.customer = bill.customer
 	si.posting_date = nowdate()
-	si.selling_price_list = o.price_list
+	# Everything in the company currency, set BEFORE ERPNext fills defaults: otherwise a price list or customer
+	# in another currency (e.g. INR on a SAR company) asks for an exchange rate and the bill cannot be paid.
+	currency = frappe.get_cached_value("Company", o.company, "default_currency")
+	si.currency = currency
+	si.conversion_rate = 1
+	si.selling_price_list = _selling_price_list(o.price_list, currency)
+	si.price_list_currency = currency
+	si.plc_conversion_rate = 1
 	si.ignore_pricing_rule = 1
 	if cint(o.get("disable_rounding")):
 		si.disable_rounded_total = 1
@@ -1280,9 +1336,6 @@ def build_invoice(bill, o):
 		else:
 			si.discount_amount = flt(bill.discount_value)
 	si.set_missing_values()
-	# Bills are always in the company currency (avoids "Exchange Rate is mandatory" when the customer or
-	# price list carries another currency, e.g. a shared Walk-in Customer).
-	currency = frappe.get_cached_value("Company", o.company, "default_currency")
 	si.currency = currency
 	si.conversion_rate = 1
 	if si.get("price_list_currency") != currency:
@@ -1413,6 +1466,10 @@ def preview_bill(token, order):
 	_staff(token, WAITER)
 	o = _outlet()
 	doc = frappe.get_doc("RPOS Order", order)
+	if not cint(doc.get("prebill_printed")):
+		# the table shows "bill requested" on the floor plan
+		frappe.db.set_value("RPOS Order", doc.name, "prebill_printed", 1, update_modified=False)
+		_publish(o.name, "tables")
 	billed = _billed_qty(doc.name)
 	b = frappe.new_doc("RPOS Bill")
 	b.update({"order": doc.name, "outlet": o.name, "company": o.company, "customer": doc.customer or o.customer,
@@ -1860,6 +1917,8 @@ def seat_waitlist(name, table):
 	if w.outlet != _outlet().name or w.status != "Waiting":
 		frappe.throw(_("This guest is no longer waiting"))
 	t = frappe.get_doc("RPOS Table", table)
+	if t.outlet != w.outlet:
+		frappe.throw(_("Table belongs to another outlet"))
 	if t.current_order and frappe.db.get_value("RPOS Order", t.current_order, "status") in ACTIVE_ORDER:
 		frappe.throw(_("Table {0} is occupied").format(t.table_name))
 	order = open_order(None, "Dine-in", table, w.party_size)

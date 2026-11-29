@@ -60,9 +60,52 @@ def create_item(item_code, item_name, item_group, stock_uom="Nos", is_stock=0, i
 	)
 	if standard_rate is not None and not is_stock:
 		doc.standard_rate = flt(standard_rate)
+	_fill_required_fields(doc)
 	# keep our code even when the site names Items by naming series
 	doc.insert(ignore_permissions=True, set_name=item_code)
 	return doc.name
+
+
+def _fill_required_fields(doc):
+	"""Fill fields other apps make mandatory on Item (e.g. India Compliance's HSN/SAC code for sales items)
+	by copying them from an existing Item of the same kind, so creating dishes / materials never fails on them."""
+	missing = [f for f in doc.meta.fields if (f.reqd or f.fieldname == "gst_hsn_code")
+			   and f.fieldtype not in ("Table", "Table MultiSelect", "Section Break", "Column Break", "Tab Break")
+			   and not doc.get(f.fieldname)]
+	if not missing:
+		return
+	template = frappe.db.get_value("Item", {"is_sales_item": doc.is_sales_item, "is_stock_item": doc.is_stock_item,
+											"disabled": 0}, "name", order_by="modified desc") \
+		or frappe.db.get_value("Item", {"disabled": 0}, "name", order_by="modified desc")
+	for f in missing:
+		value = None
+		if f.fieldname == "gst_hsn_code" and frappe.db.table_exists("GST HSN Code"):
+			# 996331 = restaurant services (SAC): right for dishes, valid length for India Compliance
+			if not frappe.db.exists("GST HSN Code", "996331"):
+				try:
+					frappe.get_doc({"doctype": "GST HSN Code", "hsn_code": "996331",
+									"description": "Restaurant and food serving services"}).insert(ignore_permissions=True)
+				except Exception:
+					frappe.clear_messages()
+			value = "996331" if frappe.db.exists("GST HSN Code", "996331") else None
+		if not value and template:
+			value = frappe.db.get_value("Item", template, f.fieldname)
+		if not value and f.default:
+			value = f.default
+		if value:
+			doc.set(f.fieldname, value)
+
+
+@frappe.whitelist()
+def create_sufra_dishes():
+	"""Masters > Dishes button: (re)create the Sufra dishes and report exactly which ones fail and why."""
+	_staff(None, ADMIN)
+	from restaurant_pos.saudi_setup import _menu
+
+	o = _outlet()
+	result = _menu(False, frappe._dict(outlet=o.name))
+	_publish(o.name, "menu")
+	return result
 
 
 # --------------------------------------------------------------------------- menu
@@ -181,6 +224,8 @@ OUTLET_FIELDS = (
 SETTINGS_FIELDS = (
 	"require_shift", "void_needs_manager_pin", "max_discount_without_pin", "reprint_needs_manager_pin", "kot_delay_minutes",
 	"gosi_saudi_percent", "gosi_expat_percent", "expat_levy",
+	"prayer_automation", "pre_prayer_minutes", "prayer_window_minutes", "bounce_minutes", "hold_delivery_in_prayer",
+	"fire_batch_size", "fire_stagger_minutes",
 )
 PLATFORM_FIELDS = ("customer", "commission_percent", "promo_percent", "cost_per_order")
 
@@ -236,8 +281,12 @@ def save_settings_admin(outlet=None, settings=None):
 		o.set("delivery_platforms", rows)
 	if abs(flt(o.latitude)) > 90 or abs(flt(o.longitude)) > 180:
 		frappe.throw(_("Latitude must be between -90 and 90, and longitude between -180 and 180."))
+	old = frappe.db.get_value("RPOS Outlet", o.name, ["latitude", "longitude"]) or (0, 0)
+	moved = (flt(old[0]), flt(old[1])) != (flt(o.get("latitude")), flt(o.get("longitude")))
 	o.save(ignore_permissions=True)
 	frappe.clear_document_cache("RPOS Outlet", o.name)
+	if moved:
+		frappe.enqueue("restaurant_pos.prayer.refresh_schedule", queue="short", outlet=o.name, enqueue_after_commit=True)
 	s = frappe.get_single("RPOS Settings")
 	for k, v in (_json(settings, {}) or {}).items():
 		if k in SETTINGS_FIELDS:

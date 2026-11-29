@@ -7,7 +7,6 @@ logic is changed. Each request runs in one DB transaction, so a failure rolls ev
 
 import json
 from collections import defaultdict
-from datetime import timedelta
 
 import frappe
 from frappe import _
@@ -335,7 +334,18 @@ def get_boot():
 		"pending_requests": frappe.db.count("RPOS Material Request", {"outlet": o.name, "status": "Pending"})
 		if me.role_type in MANAGER else 0,
 		"today": _today_info(o),
+		"prayer": _prayer_boot(o),
 	}
+
+
+def _prayer_boot(o):
+	try:
+		from restaurant_pos.prayer import boot_info
+
+		return boot_info(o.name)
+	except Exception:
+		frappe.log_error(title="Restaurant POS: prayer boot")
+		return {"enabled": 0}
 
 
 def _today_info(o):
@@ -343,15 +353,16 @@ def _today_info(o):
 	try:
 		from restaurant_pos import saudi_time as st
 
-		now = now_datetime()
-		lat, lng = flt(o.get("latitude")) or None, flt(o.get("longitude")) or None
-		times = st.prayer_times(now.date(), lat, lng)
-		hours = now.hour + now.minute / 60
-		nxt = next(((k, v) for k, v in times.items() if v > hours), None)
-		if not nxt:
-			nxt = ("fajr", st.prayer_times(now.date() + timedelta(days=1), lat, lng)["fajr"] + 24)
-		return {"hijri": st.hijri_label(now.date()), "prayer": nxt[0].title(), "prayer_at": st.clock(nxt[1]),
-				"prayer_in": round((nxt[1] - hours) * 60)}
+		from datetime import datetime
+
+		from restaurant_pos.prayer import _tz, windows
+
+		wins, _cfg = windows(o.name)
+		now = datetime.now(_tz(wins[0].tz)) if wins else now_datetime()
+		nxt = next((w for w in wins if w.adhan > now), None)
+		return {"hijri": st.hijri_label(now.date()), "prayer": nxt.prayer.title() if nxt else "",
+				"prayer_at": nxt.adhan.strftime("%H:%M") if nxt else "",
+				"prayer_in": round((nxt.adhan - now).total_seconds() / 60) if nxt else 0}
 	except Exception:
 		return {}
 
@@ -957,7 +968,8 @@ def save_order(token, order, version, lines=None, send_kot=0, guests=None, custo
 	if kots:
 		_publish(doc.outlet, "kot", kots=kots)
 	res = _order_dict(doc)
-	res["new_kots"] = [get_kot(k) for k in kots]
+	# held tickets (prayer) are printed by the kitchen screen when they fire, not now
+	res["new_kots"] = [d for d in (get_kot(k) for k in kots) if d.get("status") != "Held"]
 	return res
 
 
@@ -1000,6 +1012,13 @@ def _make_kots(order, staff):
 		for r in rows:
 			r.kot_status = "Sent"
 			r.kot = kot.name
+		try:
+			# delivery tickets created during a prayer window wait and fire in batches after it
+			from restaurant_pos.prayer import maybe_hold
+
+			maybe_hold(kot.name, order, order.outlet)
+		except Exception:
+			frappe.log_error(title="Restaurant POS: prayer hold")
 		names.append(kot.name)
 	return names
 
@@ -1177,13 +1196,20 @@ def get_kot(kot):
 def get_kds(token, outlet=None, station=None):
 	_staff(token, KITCHEN)
 	o = _outlet(outlet)
-	filters = {"outlet": o.name, "status": ["in", ["New", "Preparing", "Ready"]]}
+	try:
+		from restaurant_pos.prayer import fire_due
+
+		fire_due(o.name)  # works even when the site scheduler is off
+	except Exception:
+		frappe.log_error(title="Restaurant POS: fire held tickets")
+	filters = {"outlet": o.name, "status": ["in", ["New", "Preparing", "Ready", "Held"]]}
 	if station:
 		filters["station"] = station
 	kots = frappe.get_all(
 		"RPOS KOT",
 		filters=filters,
-		fields=["name", "order", "order_type", "table_name", "station", "round_no", "waiter_name", "status", "creation"],
+		fields=["name", "order", "order_type", "table_name", "station", "round_no", "waiter_name", "status", "creation",
+				"fire_at", "held_for"],
 		order_by="creation asc",
 		limit=200,
 	)
@@ -1196,8 +1222,11 @@ def get_kds(token, outlet=None, station=None):
 			order_by="idx asc",
 		):
 			rows[r.parent].append(r)
+		from restaurant_pos.prayer import to_ms
+
 		for k in kots:
 			k["items"] = rows.get(k.name, [])
+			k["fire_at_ms"] = to_ms(k.fire_at) if k.status == "Held" else None
 	return {"kots": kots, "server_time": now_datetime(), "delay": _settings().kot_delay_minutes or 15}
 
 

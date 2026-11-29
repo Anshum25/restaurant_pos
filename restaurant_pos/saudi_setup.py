@@ -405,7 +405,8 @@ def _menu(first_run, ctx=None):
 			frappe.clear_messages()
 			frappe.log_error(title=f"Restaurant POS Saudi setup: dish {code}")
 			failed.append(f"{code} ({strip_html(str(e))[:120]})")
-	scope_menus(outlet)
+	if frappe.db.get_value("RPOS Outlet", outlet, "outlet_name") == OUTLET:
+		scope_menus(outlet)
 	return f"{done} dishes" + (f"; failed: {', '.join(failed)}" if failed else "")
 
 

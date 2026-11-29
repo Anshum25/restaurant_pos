@@ -331,7 +331,7 @@ window.RPOSBack = {
 						<td>${esc(catname(i.category))}</td><td class="rp-muted">${esc(i.station || "")}</td><td class="r">${i.calories || ""}</td>
 						<td class="r"><b>${this.fmt(i.rate)}</b></td>
 						<td>${i.disabled ? `<span class="rp-badge">${__("Hidden")}</span>` : `<button class="rp-btn sm" data-av="${esc(i.name)}">${i.available ? `<span class="rp-badge ok">${__("Available")}</span>` : `<span class="rp-badge bad">${__("Sold out")}</span>`}</button>`}</td></tr>`).join("")}</tbody></table>`
-				: `<div class="rp-empty">${icon("book")}${__("No dishes found")}</div>`);
+				: `<div class="rp-empty">${icon("book")}${__("No dishes found")}${!data.items.length && admin ? `<p>${__("Create the 26 Sufra dishes with photos, Arabic names and calories.")}</p><button class="rp-btn primary" data-mn="sufra">${icon("download")} ${__("Create Sufra dishes")}</button>` : ""}</div>`);
 		};
 		draw();
 		$c.on("input", ".rp-mq", (e) => ((q = e.target.value), draw()));
@@ -347,6 +347,12 @@ window.RPOSBack = {
 			$c.on("click", "tr[data-mi]", (e) => this.dish_form(data.items.find((i) => i.name === e.currentTarget.dataset.mi)));
 			this.$root.find("[data-mn=new]").on("click", () => this.dish_form({ available: 1, category: cat || (data.categories[0] || {}).name }));
 			this.$root.find("[data-mn=cats]").on("click", () => this.categories_form());
+			$c.on("click", "[data-mn=sufra]", async () => {
+				const res = await this.call("backoffice.create_sufra_dishes", {});
+				await this.load_boot(true);
+				frappe.msgprint({ title: __("Sufra dishes"), message: esc(res || ""), indicator: /failed/.test(res || "") ? "orange" : "green" });
+				this.back_to("dishes", () => this.go_menu());
+			});
 		}
 	},
 	dish_form(d) {
@@ -1239,6 +1245,14 @@ window.RPOSBack = {
 				<div class="rp-toolbar"><button class="rp-btn primary" data-st="demo-load">${icon("download")} ${__("Load demo data")}</button>
 				<button class="rp-btn danger" data-st="demo-clear">${icon("trash")} ${__("Remove demo data")}</button></div>
 			</div></div>
+			<div class="rp-card"><div class="rp-card-h"><h3>${icon("moon")} ${__("Prayer times: dip and bounce")}</h3></div><div class="rp-card-b">
+				<p class="rp-muted">${__("Prayer times come from AlAdhan (Umm al-Qura, method 4) for this outlet's location and are cached for 30 days, so the POS keeps working offline.")}</p>
+				${chk("s-pa", st.prayer_automation == null ? 1 : st.prayer_automation, __("Prayer-time automation"))}
+				<div class="rp-grid3">${inp("s-ppre", st.pre_prayer_minutes || 15, __("Prep mode before adhan (min)"), "number", 'min="0"')}${inp("s-pwin", st.prayer_window_minutes || 20, __("Prayer window after adhan (min)"), "number", 'min="5"')}${inp("s-pbn", st.bounce_minutes || 25, __("Rush after prayer (min)"), "number", 'min="0"')}</div>
+				${chk("s-phold", st.hold_delivery_in_prayer == null ? 1 : st.hold_delivery_in_prayer, __("Hold new delivery tickets during prayer, fire them after"))}
+				<div class="rp-grid2">${inp("s-pbat", st.fire_batch_size || 3, __("Tickets per batch"), "number", 'min="1"')}${inp("s-pstg", st.fire_stagger_minutes || 2, __("Minutes between batches"), "number", 'min="1"')}</div>
+				<button class="rp-btn" data-st="prayer-refresh">${icon("refresh")} ${__("Refresh prayer times now")}</button><pre class="rp-log s-plog" style="display:none;margin-top:12px"></pre>
+			</div></div>
 		</div><div style="position:sticky;bottom:0;padding:14px 0;text-align:right"><button class="rp-btn primary big" data-st="save">${icon("check")} ${__("Save settings")}</button></div></div>`);
 		const v = (cls) => $c.find(cls).val();
 		const c = (cls) => ($c.find(cls).is(":checked") ? 1 : 0);
@@ -1270,12 +1284,19 @@ window.RPOSBack = {
 					})).filter((p) => (p.customer || "").trim()),
 				},
 				settings: { require_shift: c(".s-shift"), void_needs_manager_pin: c(".s-void"), reprint_needs_manager_pin: c(".s-reprint"), max_discount_without_pin: v(".s-maxd"), kot_delay_minutes: v(".s-late"),
-					gosi_saudi_percent: v(".s-gsa"), gosi_expat_percent: v(".s-gex"), expat_levy: v(".s-levy") },
+					gosi_saudi_percent: v(".s-gsa"), gosi_expat_percent: v(".s-gex"), expat_levy: v(".s-levy"),
+					prayer_automation: c(".s-pa"), pre_prayer_minutes: v(".s-ppre"), prayer_window_minutes: v(".s-pwin"), bounce_minutes: v(".s-pbn"),
+					hold_delivery_in_prayer: c(".s-phold"), fire_batch_size: v(".s-pbat"), fire_stagger_minutes: v(".s-pstg") },
 			});
 			await this.load_boot(true);
 			this.toast(__("Settings saved"));
 		});
 		this.call("demo_data.demo_status", {}, false).then((r) => $c.find(".s-demo-st").text(r.bills ? __("{0} demo bills and {1} open demo orders are loaded.", [r.bills, r.orders]) : __("No demo data loaded."))).catch(() => {});
+		$c.on("click", "[data-st=prayer-refresh]", async () => {
+			const log = await this.call("prayer.refresh_now", {});
+			$c.find(".s-plog").show().text((log || []).join("\n"));
+			await this.load_boot(true);
+		});
 		$c.on("click", "[data-st=demo-load]", async () => {
 			if (!(await this.confirm(__("Load 30 days of demo data into {0}? It runs in the background and takes 2-4 minutes.", [this.boot.outlet.outlet_name])))) return;
 			await this.call("demo_data.start_load", { days: 30 });

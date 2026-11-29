@@ -229,7 +229,10 @@ window.RPOSOps = {
 	async load_dashboard() {
 		const d = await this.call("dashboard.get_dashboard", {}, false);
 		if (this.screen !== "dashboard") return;
+		if (d.prayer) this.boot.prayer = d.prayer;
 		const k = d.kpis;
+		const m = d.more || { stats: {}, trend: [], payments: [], staff: [], kitchen: [], low_stock: [] };
+		const st = m.stats || {};
 		const pct = (v) => (v == null ? "-" : `${format_number(v, null, 1)}%`);
 		const sign = (v) => (v == null ? "" : `${v >= 0 ? "+" : ""}${format_number(v, null, 1)}%`);
 		const tiles = [
@@ -240,52 +243,90 @@ window.RPOSOps = {
 			[__("Food cost · 28d"), pct(k.food_pct), __("target {0}%", [k.food_target]), k.food_pct != null && k.food_pct > k.food_target ? "down" : "up"],
 			[__("Labor · 28d"), pct(k.labor_pct), k.prime_pct != null ? __("Prime cost {0}", [pct(k.prime_pct)]) : __("add wages in Users"), ""],
 		];
-		const max_floor = Math.max(1, ...d.floors.map((f) => f.seats));
+		const minis = [
+			["receipt", __("Bills today"), format_number(st.bills || 0, null, 0)],
+			["refresh", __("Table turns"), `${format_number(st.turns || 0, null, 1)}x`],
+			["clock", __("Avg ticket time"), st.ticket_min ? `${format_number(st.ticket_min, null, 0)} ${__("min")}` : "-"],
+			["truck", __("Delivery share"), pct(st.delivery_pct || 0)],
+			["percent", __("Discounts"), this.fmt0(st.discount)],
+			["slash", __("Voids"), `${st.voids || 0} · ${this.fmt0(st.void_amount)}`],
+		];
 		const ch_max = Math.max(1, ...d.channels.map((c) => c.net));
 		const ch_col = { "Dine-in": "var(--rp-brand)", Takeaway: "var(--rp-gold)", Delivery: "var(--rp-reserved)" };
+		const pay_total = m.payments.reduce((a, x) => a + x.amount, 0) || 1;
+		const pay_cols = ["#0e5a4a", "#c8962e", "#2f4a86", "#a3241c", "#7d4f27", "#5c6b3a"];
+		const card = (title, sub, body, extra = "") => `<div class="rp-card"><div class="rp-card-h"><div><h3>${title}</h3>${sub ? `<small class="rp-muted">${sub}</small>` : ""}</div>${extra}</div>${body}</div>`;
+		const empty = (t) => `<p class="rp-muted" style="margin:0">${t}</p>`;
 		this.$root.find(".rp-dash").html(`
-			<p class="rp-muted" style="margin:0 0 4px">${esc(d.outlet)} · ${__("updated {0}", [d.updated])}</p>
-			<h2 class="rp-headline">${esc(d.headline)}</h2>
+			<div class="rp-dash-top"><div><p class="rp-muted" style="margin:0 0 4px">${esc(d.outlet)} · ${__("updated {0}", [d.updated])}</p>
+				<h2 class="rp-headline">${esc(d.headline)}</h2></div>${this.prayer_chip()}</div>
 			<div class="rp-kstrip">${tiles.map(([l, v, sub, tone]) => `<div><small>${l}</small><b>${v}</b><span class="${tone}">${esc(sub)}</span></div>`).join("")}</div>
+			<div class="rp-minis">${minis.map(([ic, l, v]) => `<div><span class="ic">${icon(ic)}</span><span><small>${l}</small><b>${v}</b></span></div>`).join("")}</div>
 			<div class="rp-dgrid">
-				<div class="rp-card"><div class="rp-card-h"><div><h3>${__("Sales by hour")}</h3><small class="rp-muted">${__("Net sales excluding VAT")}</small></div></div>
-					<div class="rp-card-b">${this.hour_chart(d.hourly)}
-					<div class="rp-legend" style="margin-top:8px"><span><i style="background:var(--rp-brand)"></i>${__("Actual")}</span><span><i style="background:var(--rp-gold)"></i>${__("Forecast")}</span><span><i style="background:#9aa39f"></i>${__("Same day last week")}</span></div></div></div>
-				<div class="rp-card"><div class="rp-card-h"><h3>${__("Floors right now")}</h3><div class="acts"><button class="rp-btn sm" data-a="nav" data-s="floor">${icon("layout")} ${__("Open")}</button></div></div>
-					<div class="rp-card-b">${d.floors.map((f) => `<div class="rp-fbar"><div><b>${esc(f.label)}</b><span>${f.bills ? `<span class="rp-badge warn">${f.bills} ${__("bill")}</span>` : ""} ${f.seated}/${f.seats}</span></div>
-						<i><em style="width:${Math.min(100, (f.seated / Math.max(1, f.seats)) * 100)}%"></em></i></div>`).join("") || `<p class="rp-muted">${__("No floors yet")}</p>`}
+				${card(__("Sales by hour"), __("Net sales excluding VAT"), `<div class="rp-card-b">${this.hour_chart(d.hourly)}
+					<div class="rp-legend" style="margin-top:8px"><span><i style="background:var(--rp-brand)"></i>${__("Actual")}</span><span><i style="background:var(--rp-gold)"></i>${__("Forecast")}</span><span><i style="background:#9aa39f"></i>${__("Same day last week")}</span><span><i style="background:color-mix(in srgb,var(--rp-reserved) 25%,white)"></i>${__("Prayer windows")}</span></div></div>`)}
+				${card(__("Prayer rhythm today"), __("Dip before each adhan, bounce after"), this.prayer_rhythm(d.prayer))}
+				${card(__("Last 14 days"), __("Net sales per day"), `<div class="rp-card-b">${this.trend_chart(m.trend)}</div>`)}
+				${card(__("Floors right now"), "", `<div class="rp-card-b">${d.floors.map((f) => `<div class="rp-fbar"><div><b>${esc(f.label)}</b><span>${f.bills ? `<span class="rp-badge warn">${f.bills} ${__("bill")}</span>` : ""} ${f.seated}/${f.seats}</span></div>
+						<i><em style="width:${Math.min(100, (f.seated / Math.max(1, f.seats)) * 100)}%"></em></i></div>`).join("") || empty(__("No floors yet"))}
 						<div class="rp-kvrow" style="margin-top:12px"><span>${icon("monitor")} ${__("Kitchen tickets")}</span><b>${d.kitchen.open} ${d.kitchen.late ? `<span class="rp-badge bad">${d.kitchen.late} ${__("late")}</span>` : ""}</b></div>
-						<div class="rp-kvrow"><span>${icon("users")} ${__("Waiting list")}</span><b>${d.waitlist}</b></div></div></div>
-				<div class="rp-card"><div class="rp-card-h"><div><h3>${__("Decisions for today")}</h3><small class="rp-muted">${__("What needs attention now")}</small></div></div>
-					<div>${d.decisions.length ? d.decisions.map((x) => `<div class="rp-dec"><span class="ic ${x.tone}">${icon(x.icon)}</span><div class="grow"><b>${esc(x.title)}</b><small>${esc(x.detail)}</small></div>
-						<button class="rp-btn sm" data-a="nav" data-s="${esc(x.action)}">${esc(x.label)} ${icon("chevron")}</button></div>`).join("")
-						: `<div class="rp-empty">${icon("check")}${__("All good. Nothing needs your attention right now.")}</div>`}</div></div>
+						<div class="rp-kvrow"><span>${icon("users")} ${__("Waiting list")}</span><b>${d.waitlist}</b></div></div>`,
+					`<div class="acts"><button class="rp-btn sm" data-a="nav" data-s="floor">${icon("layout")} ${__("Open")}</button></div>`)}
+				${card(__("Decisions for today"), __("What needs attention now"), d.decisions.length ? d.decisions.map((x) => `<div class="rp-dec"><span class="ic ${x.tone}">${icon(x.icon)}</span><div class="grow"><b>${esc(x.title)}</b><small>${esc(x.detail)}</small></div>
+					<button class="rp-btn sm" data-a="nav" data-s="${esc(x.action)}">${esc(x.label)} ${icon("chevron")}</button></div>`).join("") : `<div class="rp-empty">${icon("check")}${__("All good. Nothing needs your attention right now.")}</div>`)}
 				<div class="rp-dcol">
-					<div class="rp-card"><div class="rp-card-h"><div><h3>${__("Sales by channel")}</h3><small class="rp-muted">${__("Today so far")}</small></div></div>
-						<div class="rp-card-b">${d.channels.map((c) => `<div class="rp-hbar"><span class="l">${esc(__(c.label))}</span><span class="t"><i style="width:${(c.net / ch_max) * 100}%;background:${ch_col[c.label] || "var(--rp-brand)"}"></i></span><b class="rp-num">${this.fmt(c.net)}</b></div>`).join("") || `<p class="rp-muted">${__("No sales yet today")}</p>`}</div></div>
-					<div class="rp-card"><div class="rp-card-h"><h3>${__("Top dishes today")}</h3></div>
-						<div class="rp-card-b">${d.top.map((t) => `<div class="rp-kvrow"><span>${esc(t.name)}</span><b>${format_number(t.qty, null, 0)}</b></div>`).join("") || `<p class="rp-muted">${__("No sales yet today")}</p>`}</div></div>
-					<div class="rp-card"><div class="rp-card-h"><h3>${__("Coming up on the Saudi calendar")}</h3></div>
-						<div>${d.events.map((e) => `<div class="rp-dec"><span class="ic info">${icon("clock")}</span><div class="grow"><b>${esc(e.title)} · ${esc(frappe.datetime.str_to_user(e.date))}</b><small>${esc(e.action)}</small></div><span class="rp-badge">${e.days} d</span></div>`).join("") || `<div class="rp-empty">${__("Nothing in the next 120 days")}</div>`}</div></div>
+					${card(__("Sales by channel"), __("Today so far"), `<div class="rp-card-b">${d.channels.map((c) => `<div class="rp-hbar"><span class="l">${esc(__(c.label))}</span><span class="t"><i style="width:${(c.net / ch_max) * 100}%;background:${ch_col[c.label] || "var(--rp-brand)"}"></i></span><b class="rp-num">${this.fmt0(c.net)}</b></div>`).join("") || empty(__("No sales yet today"))}</div>`)}
+					${card(__("Payment mix"), __("Today so far"), `<div class="rp-card-b">${m.payments.length ? `<div class="rp-stack">${m.payments.map((x, i) => `<i style="width:${(x.amount / pay_total) * 100}%;background:${pay_cols[i % pay_cols.length]}" title="${esc(x.label)}"></i>`).join("")}</div>
+						${m.payments.map((x, i) => `<div class="rp-kvrow"><span><i class="rp-sw" style="background:${pay_cols[i % pay_cols.length]}"></i>${esc(x.label)}</span><b>${this.fmt0(x.amount)} <small class="rp-muted">${format_number((x.amount / pay_total) * 100, null, 0)}%</small></b></div>`).join("")}` : empty(__("No payments yet today"))}</div>`)}
 				</div>
-			</div>`);
+			</div>
+			<div class="rp-dgrid4">
+				${card(__("Top dishes today"), "", `<div class="rp-card-b">${d.top.map((t, i) => `<div class="rp-kvrow"><span><span class="rp-rank">${i + 1}</span>${esc(t.name)}</span><b>${format_number(t.qty, null, 0)}</b></div>`).join("") || empty(__("No sales yet today"))}</div>`)}
+				${card(__("Staff today"), __("Sales by waiter"), `<div class="rp-card-b">${m.staff.map((x, i) => `<div class="rp-kvrow"><span><span class="rp-rank">${i + 1}</span>${esc(x.name)}</span><b>${this.fmt0(x.net)} <small class="rp-muted">${x.bills}</small></b></div>`).join("") || empty(__("No sales yet today"))}</div>`)}
+				${card(__("Kitchen speed"), __("Average minutes to ready, today"), `<div class="rp-card-b">${m.kitchen.map((x) => `<div class="rp-kvrow"><span>${esc(x.station)}</span><b class="${x.mins > (this.boot.settings.kot_delay_minutes || 15) ? "rp-bad" : ""}">${format_number(x.mins || 0, null, 0)} ${__("min")} <small class="rp-muted">${x.n}</small></b></div>`).join("") || empty(__("No tickets ready yet today"))}</div>`)}
+				${card(__("Low stock"), __("Below 60% of par level"), `<div class="rp-card-b">${m.low_stock.map((x) => `<div class="rp-lowrow"><div><span>${esc(x.name)}</span><b>${format_number(x.on_hand, null, 1)} / ${format_number(x.par, null, 0)} ${esc(x.uom || "")}</b></div><i><em style="width:${Math.min(100, x.pct)}%"></em></i></div>`).join("") || empty(__("Stock is above par"))}</div>`,
+					m.low_stock.length && this.can("manage") ? `<div class="acts"><button class="rp-btn sm" data-a="nav" data-s="requests">${__("Request")}</button></div>` : "")}
+			</div>
+			${card(__("Coming up on the Saudi calendar"), __("Plan menus, staff and stock ahead"), `<div class="rp-events">${d.events.map((e) => `<div class="rp-dec"><span class="ic info">${icon("clock")}</span><div class="grow"><b>${esc(e.title)} · ${esc(frappe.datetime.str_to_user(e.date))}</b><small>${esc(e.impact || "")} · ${esc(e.action)}</small></div><span class="rp-badge">${e.days} d</span></div>`).join("") || `<div class="rp-empty">${__("Nothing in the next 120 days")}</div>`}</div>`)}`);
+	},
+	nice_max(v) {
+		if (!(v > 0)) return 100;
+		const p = Math.pow(10, Math.floor(Math.log10(v)));
+		for (const f of [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) if (f * p >= v) return f * p;
+		return 10 * p;
 	},
 	hour_chart(h) {
-		const W = 720, H = 220, L = 44, B = 24, T = 10;
+		const W = 720, H = 230, L = 50, B = 24, T = 10;
 		const hours = [];
 		for (let i = 10; i < 24; i++) hours.push(i);
 		hours.push(0, 1);
 		const val = (arr, hr) => arr[hr] || 0;
-		const max = Math.max(1, ...hours.map((x) => Math.max(val(h.actual, x), val(h.forecast, x), val(h.last_week, x)))) * 1.15;
+		const max = this.nice_max(Math.max(...hours.map((x) => Math.max(val(h.actual, x), val(h.forecast, x), val(h.last_week, x)))) * 1.08);
 		const X = (i) => L + (i / (hours.length - 1)) * (W - L - 8);
 		const Y = (v) => T + (1 - v / max) * (H - T - B);
+		const xh = (hr) => { // fractional hour -> x (10:00 .. 01:00 next day)
+			const idx = hr >= 10 ? hr - 10 : hr + 14;
+			return L + (Math.max(0, Math.min(hours.length - 1, idx)) / (hours.length - 1)) * (W - L - 8);
+		};
 		const now_idx = hours.indexOf(Math.floor(h.now));
 		const path = (arr, upto) => hours.map((x, i) => (upto == null || i <= upto ? `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(val(arr, x)).toFixed(1)}` : "")).join(" ");
 		const upto = now_idx < 0 ? hours.length - 1 : now_idx;
 		const area = `${path(h.actual, upto)} L${X(upto).toFixed(1)},${Y(0)} L${X(0)},${Y(0)} Z`;
-		const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => max * f / 1.15);
-		return `<svg class="rp-chart" viewBox="0 0 ${W} ${H}">
-			${ticks.map((v) => `<line x1="${L}" x2="${W - 8}" y1="${Y(v)}" y2="${Y(v)}" class="grid"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${format_number(v, null, 0)}</text>`).join("")}
+		const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => max * f);
+		// shade prayer windows (adhan -> end of prayer) behind the lines: the dip and the bounce become visible
+		const P = this.boot.prayer || {};
+		const shour = (ms) => { // hour of day on the server clock (the clock bills are recorded in)
+			const d = moment.utc(ms + (P.server_offset || 0) * 60000);
+			return d.hours() + d.minutes() / 60;
+		};
+		const pr = (P.windows || []).filter((w) => w.today).map((w) => {
+			const ha = shour(w.at), he = shour(w.end);
+			if ((ha < 10 && ha > 1.5) || (he < ha)) return "";
+			return `<rect x="${xh(ha)}" y="${T}" width="${Math.max(2, xh(he) - xh(ha))}" height="${H - T - B}" class="pr"/><text x="${xh(ha) + 3}" y="${T + 11}" class="prt">${esc(w.label)}</text>`;
+		}).join("");
+		const lbl = (v) => (v >= 1000 ? `${format_number(v / 1000, null, v % 1000 ? 1 : 0)}k` : format_number(v, null, 0));
+		return `<svg class="rp-chart" viewBox="0 0 ${W} ${H}">${pr}
+			${ticks.map((v) => `<line x1="${L}" x2="${W - 8}" y1="${Y(v)}" y2="${Y(v)}" class="grid"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${lbl(v)}</text>`).join("")}
 			${hours.map((x, i) => (i % 2 === 0 ? `<text x="${X(i)}" y="${H - 6}" text-anchor="middle">${String(x).padStart(2, "0")}:00</text>` : "")).join("")}
 			<path d="${area}" class="area"/>
 			<path d="${path(h.last_week)}" class="lw"/>
@@ -293,6 +334,84 @@ window.RPOSOps = {
 			<path d="${path(h.actual, upto)}" class="ac"/>
 			${now_idx >= 0 ? `<line x1="${X(now_idx)}" x2="${X(now_idx)}" y1="${T}" y2="${H - B}" class="now"/>` : ""}
 		</svg>`;
+	},
+	trend_chart(rows) {
+		if (!rows.length) return "";
+		const max = this.nice_max(Math.max(...rows.map((r) => r.net)) * 1.05);
+		return `<div class="rp-trend">${rows.map((r, i) => {
+			const d = moment(r.d);
+			return `<div class="c ${i === rows.length - 1 ? "today" : ""} ${[5, 6].includes(d.day()) ? "wk" : ""}" title="${esc(d.format("ddd D MMM"))}: ${esc(this.fmt0(r.net))}">
+				<span class="v">${r.net >= 1000 ? format_number(r.net / 1000, null, 1) + "k" : format_number(r.net, null, 0)}</span><i style="height:${(r.net / max) * 100}%"></i><span class="d">${esc(d.format("dd D"))}</span></div>`;
+		}).join("")}</div>`;
+	},
+	prayer_chip() {
+		const p = this.prayer_now ? this.prayer_now() : {};
+		if (!p.w && !p.next) return "";
+		const w = p.w || p.next;
+		const txt = { pre: __("Prep mode"), prayer: __("Prayer time"), bounce: __("Post-prayer rush") }[p.phase] || __("Next prayer");
+		return `<div class="rp-pchip ${p.phase || ""}">${icon("moon")}<span><small>${txt}</small><b>${esc(w.label)} ${esc(w.adhan)}</b></span></div>`;
+	},
+	prayer_rhythm(info) {
+		const p = info || this.boot.prayer || {};
+		const wins = (p.windows || []).filter((w) => w.today);
+		if (!wins.length) return `<div class="rp-empty">${__("Prayer times are not available yet")}</div>`;
+		const now = Date.now();
+		const t = (ms) => this.ptime(ms);
+		return `<div class="rp-prhythm">${wins.map((w) => {
+			const state = now >= w.bounce_end ? ["done", __("Done")] : now >= w.end ? ["bounce", __("Rush now")] : now >= w.at ? ["prayer", __("Prayer now")]
+				: now >= w.pre ? ["pre", __("Prep now")] : ["next", __("in {0}", [moment(w.at).fromNow(true)])];
+			return `<div class="r ${state[0]}"><span class="n"><b>${esc(w.label)}</b><small>${esc(w.adhan)}</small></span>
+				<span class="ph"><i class="a" title="${__("Prep")}">${t(w.pre)}</i><i class="b" title="${__("Prayer")}">${t(w.at)}-${t(w.end)}</i><i class="c" title="${__("Rush")}">${__("to")} ${t(w.bounce_end)}</i></span>
+				<span class="rp-badge ${{ prayer: "info", pre: "warn", bounce: "bad", done: "" }[state[0]] || "ok"}">${state[1]}</span></div>`;
+		}).join("")}
+		<div class="rp-kvrow" style="padding:10px 16px 0"><span>${icon("truck")} ${__("Delivery tickets held now")}</span><b>${p.held || 0}</b></div>
+		<p class="rp-muted" style="margin:6px 16px 12px;font-size:12px">${__("Source")}: ${esc(p.source || "-")} · ${p.enabled ? __("automation on") : __("automation off")}${p.hold ? " · " + __("holding delivery in prayer") : ""}</p></div>`;
+	},
+	// time on the outlet's clock (prayer times are local to the restaurant, whatever the browser's time zone)
+	ptime(ms) {
+		const off = (this.boot.prayer || {}).outlet_offset;
+		return off == null ? moment(ms).format("HH:mm") : moment.utc(ms + off * 60000).format("HH:mm");
+	},
+	prayer_now() {
+		const p = (this.boot && this.boot.prayer) || {};
+		const wins = p.windows || [];
+		const now = Date.now();
+		if (p.enabled) {
+			for (const w of wins) {
+				if (now >= w.pre && now < w.at) return { phase: "pre", w };
+				if (now >= w.at && now < w.end) return { phase: "prayer", w };
+				if (now >= w.end && now < w.bounce_end) return { phase: "bounce", w };
+			}
+		}
+		return { phase: null, next: wins.find((w) => w.at > now) };
+	},
+	render_prayer_bar() {
+		const $b = this.$root.find(".rp-prayerbar");
+		if (!$b.length || !this.boot) return;
+		const p = this.boot.prayer || {};
+		if (p.loaded_at == null) p.loaded_at = Date.now();
+		if (Date.now() - p.loaded_at > 30 * 60000 && !this._prayer_loading) {
+			this._prayer_loading = true;
+			this.call("prayer.get_prayer_info", {}, false).then((r) => ((this.boot.prayer = Object.assign(r, { loaded_at: Date.now() })), (this._prayer_loading = false))).catch(() => (this._prayer_loading = false));
+		}
+		const ph = this.prayer_now();
+		const prev = this._last_phase;
+		this._last_phase = ph.phase;
+		if (!ph.phase) return $b.removeClass("pre prayer bounce").html("");
+		const w = ph.w;
+		const mins = (ms) => Math.max(0, Math.round((ms - Date.now()) / 60000));
+		const t = (ms) => this.ptime(ms);
+		const msg = {
+			pre: [__("Prep mode"), __("{0} at {1}, in {2} min", [w.label, w.adhan, mins(w.at)]), __("Restock stations, pre-portion sides, clear pending tickets.")],
+			prayer: [__("{0} prayer", [w.label]), __("until {0}", [t(w.end)]), p.hold ? __("Kitchen timers paused. New delivery tickets are held and fire in batches after the prayer.") : __("Kitchen timers paused.")],
+			bounce: [__("Post-prayer rush"), __("until {0}", [t(w.bounce_end)]), __("Held delivery tickets are firing in batches. Expect a dine-in and pickup surge.")],
+		}[ph.phase];
+		$b.attr("class", `rp-prayerbar ${ph.phase}`).html(`${icon("moon")}<b>${esc(msg[0])}</b><span>${esc(msg[1])}</span><small>${esc(msg[2])}</small>`);
+		if (prev !== undefined && prev !== ph.phase) {
+			this.toast(`${msg[0]}: ${msg[2]}`);
+			if (ph.phase === "bounce" && frappe.utils.play_sound) frappe.utils.play_sound("alert");
+			if (this.screen === "kitchen") this.load_kitchen(true);
+		}
 	},
 
 	// ================================================================== masters (second sidebar + inline lists)

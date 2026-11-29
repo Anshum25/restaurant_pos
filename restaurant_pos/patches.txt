@@ -9,3 +9,4 @@ restaurant_pos.patches.create_pos_users
 restaurant_pos.patches.saudi_demo_setup
 restaurant_pos.patches.saudi_menu_per_outlet
 restaurant_pos.patches.saudi_menu_retry
+restaurant_pos.patches.prayer_schedule

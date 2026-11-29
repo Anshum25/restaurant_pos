@@ -297,8 +297,10 @@ class RPOS {
 				<span class="rp-today"><b class="rp-clock">${moment().format("dddd D MMMM · HH:mm")}</b><small>${esc(t.hijri || "")}</small></span>
 				${t.prayer ? `<span class="rp-today rp-prayer">${icon("moon")}<span><b>${esc(__(t.prayer))} ${esc(t.prayer_at)}</b><small>${__("Next prayer")} · ${__("in {0} min", [Math.max(0, t.prayer_in)])}</small></span></span>` : ""}
 </header>
-			<section class="rp-content"></section></div>`);
+			<div class="rp-prayerbar"></div><section class="rp-content"></section></div>`);
 		this.render_side();
+		this.render_prayer_bar && this.render_prayer_bar();
+		if (!this._prayer_timer && this.render_prayer_bar) this._prayer_timer = setInterval(() => this.render_prayer_bar(), 30000);
 		return this.$root.find(".rp-content");
 	}
 	outlet_sub() {
@@ -489,6 +491,10 @@ class RPOS {
 			}
 			this.load_kitchen();
 		});
+		$c.on("click", "[data-fire]", async (e) => {
+			await this.call("prayer.fire_now", { kot: e.currentTarget.dataset.fire });
+			this.load_kitchen();
+		});
 		$c.on("click", "[data-k]", async (e) => {
 			const d = e.currentTarget.dataset;
 			await this.call("set_kot_status", { token: this.tok(), kot: d.k, status: d.next });
@@ -503,19 +509,35 @@ class RPOS {
 		const data = await this.call("get_kds", { token: this.tok(), station: this.station || null }, false);
 		this.k_delay = data.delay;
 		this.k_offset = moment(data.server_time).diff(moment());
-		const before = new Set((this.kots || []).map((k) => k.name));
+		const before = new Map((this.kots || []).map((k) => [k.name, k.status]));
 		this.kots = data.kots;
-		if (from_event && this.kots.some((k) => !before.has(k.name) && k.status === "New")) {
+		// new tickets, and held (prayer) tickets that just fired, beep; fired ones print if auto-print is on
+		const fired = this.kots.filter((k) => k.status === "New" && before.get(k.name) === "Held");
+		if (from_event && this.kots.some((k) => k.status === "New" && (!before.has(k.name) || before.get(k.name) === "Held"))) {
 			frappe.utils.play_sound && frappe.utils.play_sound("incoming-call");
+		}
+		if (fired.length && this.boot.outlet.auto_print_kot) {
+			fired.forEach((k) => this.call("get_kot", { kot: k.name }, false).then((full) => this.print_kot(full)));
 		}
 		const stations = (this.boot.stations || []).map((s) => s.name);
 		this.$root.find(".rp-st").html(
 			["", ...stations].map((s) => `<button class="${this.station === s ? "on" : ""}" data-st="${esc(s)}">${esc(s || __("All stations"))}</button>`).join("")
 		);
 		const next = { New: ["Preparing", __("Start cooking")], Preparing: ["Ready", __("Mark ready")], Ready: ["Served", __("Served")] };
+		const held = this.kots.filter((k) => k.status === "Held");
+		const live = this.kots.filter((k) => k.status !== "Held");
+		this.$root.find(".rp-heldlane").remove();
+		if (held.length) {
+			// delivery tickets held during prayer: they fire by themselves in batches after the prayer window
+			this.$root.find(".rp-kds").before(`<div class="rp-heldlane"><div class="h">${icon("moon")} <b>${__("Held for prayer")}</b>
+				<span class="rp-muted">${__("Delivery tickets fire automatically in batches after the prayer window")}</span></div>
+				<div class="l">${held.map((k) => `<div class="rp-held"><b>${esc(k.table_name || k.order_type)}</b><small>${esc(k.name)} · ${k.items.length} ${__("items")}</small>
+				<small>${esc(k.held_for || "")} · ${__("fires")} ${esc(k.fire_at_ms ? this.ptime(k.fire_at_ms) : String(k.fire_at || "").slice(11, 16))}</small>
+				<button class="rp-btn sm" data-fire="${esc(k.name)}">${__("Fire now")}</button></div>`).join("")}</div></div>`);
+		}
 		this.$root.find(".rp-kds").html(
-			this.kots.length
-				? this.kots
+			live.length
+				? live
 						.map((k) => {
 							const [n, label] = next[k.status];
 							return `<div class="rp-kot ${k.status}" data-created="${esc(k.creation)}">
@@ -537,10 +559,18 @@ class RPOS {
 	kitchen_tick() {
 		if (this.screen !== "kitchen") return;
 		const now = moment().add(this.k_offset || 0, "ms");
+		// during the prayer window non-urgent timers are paused: no ticket turns "late"
+		const paused = this.prayer_now && this.prayer_now().phase === "prayer";
+		const wins = ((this.boot.prayer || {}).enabled && (this.boot.prayer || {}).windows) || [];
+		const real_now = Date.now();
 		this.$root.find(".rp-kot").each((i, el) => {
-			const mins = Math.floor(now.diff(moment(el.dataset.created), "seconds") / 60);
-			$(el).find(".timer").text(`${mins} ${__("min")}`);
-			el.classList.toggle("late", mins >= (this.k_delay || 15) && !el.classList.contains("Ready"));
+			let mins = Math.floor(now.diff(moment(el.dataset.created), "seconds") / 60);
+			// prayer time does not count towards a ticket's age (timers are paused, not just hidden)
+			const created = real_now - mins * 60000;
+			const off = wins.reduce((a, w) => a + Math.max(0, Math.min(real_now, w.end) - Math.max(created, w.at)), 0);
+			mins = Math.max(0, mins - Math.floor(off / 60000));
+			$(el).find(".timer").text(paused ? __("Paused · prayer") : `${mins} ${__("min")}`);
+			el.classList.toggle("late", !paused && mins >= (this.k_delay || 15) && !el.classList.contains("Ready"));
 		});
 	}
 

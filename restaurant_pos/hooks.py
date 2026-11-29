@@ -36,3 +36,9 @@ doc_events = {
 		"on_cancel": "restaurant_pos.api.on_sales_invoice_cancel",
 	}
 }
+
+# Prayer-time automation: release held delivery tickets after each prayer; keep 30 days of prayer times cached
+scheduler_events = {
+	"cron": {"* * * * *": ["restaurant_pos.prayer.fire_due_all"]},
+	"daily": ["restaurant_pos.prayer.refresh_schedule"],
+}

@@ -149,6 +149,13 @@ def get_dashboard():
 		on i.parent=b.name and i.parenttype='RPOS Bill' where b.outlet=%(outlet)s and b.status='Paid' and b.posting_date=%(today)s
 		group by i.item_code order by qty desc limit 6""", p, as_dict=True)
 
+	more = _more(o, today, p)
+	try:
+		from restaurant_pos.prayer import boot_info
+
+		prayer = boot_info(o.name)
+	except Exception:
+		prayer = {"enabled": 0}
 	decisions = _decisions(o, me, now, open_orders, cint(kot[1]), waiting, food_pct, p)
 	events = [{"date": str(d), "days": (d - today).days, "title": t, "impact": imp, "action": act}
 			  for d, t, imp, act in st.calendar_events(today, 120)][:4]
@@ -174,6 +181,65 @@ def get_dashboard():
 		"decisions": decisions,
 		"events": events,
 		"is_admin": me.role_type in ADMIN,
+		"more": more,
+		"prayer": prayer,
+	}
+
+
+def _more(o, today, p):
+	"""Second row of numbers and the extra panels: 14-day trend, payment mix, staff, kitchen speed, stock."""
+	q = lambda sql, params=p: frappe.db.sql(sql, params, as_dict=True)  # noqa: E731
+	f14 = add_days(today, -13)
+	daily = {str(r.d): flt(r.net) for r in q(f"""select b.posting_date d, sum({NET}) net from `tabRPOS Bill` b
+		where b.outlet=%(outlet)s and b.status='Paid' and b.posting_date between %(f)s and %(today)s group by b.posting_date""",
+		dict(p, f=f14))}
+	trend = [{"d": str(add_days(f14, i)), "net": daily.get(str(add_days(f14, i)), 0)} for i in range(14)]
+	pay = q("""select pm.mode_of_payment label, sum(pm.amount) amount from `tabRPOS Bill` b join `tabRPOS Bill Payment` pm
+		on pm.parent=b.name and pm.parenttype='RPOS Bill' where b.outlet=%(outlet)s and b.status='Paid' and b.posting_date=%(today)s
+		group by pm.mode_of_payment order by amount desc""")
+	staff = q(f"""select coalesce(s.staff_name,'-') name, count(*) bills, sum({NET}) net from `tabRPOS Bill` b
+		left join `tabRPOS Staff` s on s.name=b.waiter where b.outlet=%(outlet)s and b.status='Paid' and b.posting_date=%(today)s
+		group by b.waiter order by net desc limit 5""")
+	kitchen = q("""select coalesce(station,'-') station, count(*) n, avg(timestampdiff(minute, creation, ready_time)) mins
+		from `tabRPOS KOT` where outlet=%(outlet)s and date(creation)=%(today)s and ready_time is not null
+		group by station order by n desc""")
+	counts = q(f"""select count(*) bills, sum(b.order_type='Delivery') delivery, sum(b.order_type='Dine-in') dine,
+		coalesce(sum(b.discount_amount),0) discount, coalesce(sum({NET}),0) net from `tabRPOS Bill` b
+		where b.outlet=%(outlet)s and b.status='Paid' and b.posting_date=%(today)s""")[0]
+	voids = frappe.db.sql("""select count(*), coalesce(sum(amount),0) from `tabRPOS Audit Log` where outlet=%(outlet)s
+		and log_type='Item Void' and date(creation)=%(today)s""", p)[0]
+	tables = frappe.db.count("RPOS Table", {"outlet": o.name, "disabled": 0}) or 1
+	ticket = flt(frappe.db.sql("""select avg(timestampdiff(minute, creation, ready_time)) from `tabRPOS KOT`
+		where outlet=%(outlet)s and date(creation)=%(today)s and ready_time is not null""", p)[0][0])
+	low = []
+	try:
+		from restaurant_pos.purchasing import _stock_map
+
+		mats = frappe.get_all("RPOS Raw Material", filters={"disabled": 0, "par_level": [">", 0]},
+							  fields=["item", "item_name", "uom", "par_level"])
+		stock = _stock_map([m.item for m in mats], o.warehouse)
+		for m in mats:
+			m.on_hand = flt(stock.get(m.item))
+			m.pct = m.on_hand / flt(m.par_level) * 100
+		low = sorted([m for m in mats if m.pct < 60], key=lambda m: m.pct)[:6]
+	except Exception:
+		pass
+	bills = cint(counts.bills)
+	return {
+		"trend": trend,
+		"payments": pay,
+		"staff": staff,
+		"kitchen": kitchen,
+		"low_stock": [{"name": m.item_name, "on_hand": m.on_hand, "par": m.par_level, "uom": m.uom, "pct": m.pct} for m in low],
+		"stats": {
+			"bills": bills,
+			"turns": cint(counts.dine) / tables,
+			"ticket_min": ticket,
+			"delivery_pct": cint(counts.delivery) / bills * 100 if bills else 0,
+			"discount": flt(counts.discount),
+			"voids": cint(voids[0]),
+			"void_amount": flt(voids[1]),
+		},
 	}
 
 

@@ -208,7 +208,8 @@ window.RPOSOps = {
 		const t = await this.pick_table(__("Seat {0} ({1} guests) at", [w.guest_name, w.party_size]),
 			(x) => !x.current_order && x.status !== "Cleaning" && x.status !== "Occupied");
 		if (!t) return;
-		if ((t.capacity || 0) < w.party_size && !(await this.confirm(__("{0} has {1} seats for {2} guests. Seat them anyway?", [t.table_name, t.capacity, w.party_size])))) return;
+		if ((t.capacity || 0) < w.party_size)
+			return this.toast(__("{0} has only {1} seats for {2} guests. Choose a bigger table or merge tables.", [t.table_name, t.capacity, w.party_size]));
 		const o = await this.call("seat_waitlist", { name, table: t.name });
 		this.toast(__("{0} seated at {1}", [w.guest_name, t.table_name]));
 		this.show_order(o);

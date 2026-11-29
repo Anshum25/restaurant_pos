@@ -785,6 +785,7 @@ def _order_dict(order):
 	d = order.as_dict(no_default_fields=False)
 	d["table_name"] = frappe.db.get_value("RPOS Table", order.table, "table_name") if order.table else None
 	d["waiter_name"] = frappe.db.get_value("RPOS Staff", order.waiter, "staff_name") if order.waiter else None
+	d["seats"] = _order_seats(order)
 	d["billed_qty"] = _billed_qty(order.name)
 	d["bills"] = frappe.get_all(
 		"RPOS Bill",
@@ -805,6 +806,22 @@ def _billed_qty(order_name):
 		):
 			out[r.order_item] += flt(r.qty)
 	return out
+
+
+def _order_seats(order):
+	"""Seats available to a dine-in order: its table plus any tables merged into it."""
+	if order.order_type != "Dine-in":
+		return 0
+	seats = cint(frappe.db.sql("select coalesce(sum(capacity), 0) from `tabRPOS Table` where current_order=%s", order.name)[0][0])
+	if not seats and order.table:
+		seats = cint(frappe.db.get_value("RPOS Table", order.table, "capacity"))
+	return seats
+
+
+def _check_guests(guests, seats, label):
+	if seats and cint(guests) > seats:
+		frappe.throw(_("{0} has {1} seats, so it cannot take {2} guests. Merge tables or choose a bigger table.").format(
+			label, seats, cint(guests)))
 
 
 def _get_order_locked(name, version=None):
@@ -898,6 +915,7 @@ def open_order(token, order_type="Dine-in", table=None, guests=1, customer=None)
 		_check_floor(t)
 		if t.current_order and frappe.db.get_value("RPOS Order", t.current_order, "status") in ACTIVE_ORDER:
 			return _order_dict(frappe.get_doc("RPOS Order", t.current_order))
+		_check_guests(guests, cint(t.capacity), t.table_name)
 	order = frappe.get_doc(
 		{
 			"doctype": "RPOS Order",
@@ -945,6 +963,8 @@ def save_order(token, order, version, lines=None, send_kot=0, guests=None, custo
 		priced.pop("modifier_ids", None)
 		doc.append("items", priced)
 	if guests is not None:
+		if cint(guests) != cint(doc.guests):
+			_check_guests(guests, _order_seats(doc), _("This table"))
 		doc.guests = cint(guests) or 1
 	if customer:
 		doc.customer = customer
@@ -1124,6 +1144,7 @@ def transfer_table(token, order, version, to_table):
 	_check_floor(t)
 	if t.current_order and frappe.db.get_value("RPOS Order", t.current_order, "status") in ACTIVE_ORDER:
 		frappe.throw(_("Table {0} is occupied. Use Merge instead.").format(t.table_name))
+	_check_guests(doc.guests, cint(t.capacity), t.table_name)
 	old = doc.table
 	for name in frappe.get_all("RPOS Table", filters={"current_order": doc.name}, pluck="name"):
 		frappe.db.set_value("RPOS Table", name, {"status": "Available", "current_order": None})

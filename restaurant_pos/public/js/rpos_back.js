@@ -326,7 +326,7 @@ window.RPOSBack = {
 			$c.find(".rp-mlist").html(list.length
 				? `<table class="rp-tbl"><thead><tr><th></th><th>${__("Dish")}</th><th>${__("Category")}</th><th>${__("Station")}</th><th class="r">${__("kcal")}</th><th class="r">${__("Price")}</th><th>${__("Status")}</th></tr></thead><tbody>
 					${list.map((i) => `<tr class="${admin ? "click" : ""}" data-mi="${esc(i.name)}">
-						<td>${i.image ? `<img class="thumb" src="${esc(i.image)}" loading="lazy" alt="">` : `<span class="thumb"></span>`}</td>
+						<td>${i.image ? `<img class="thumb" src="${esc(window.rp_img_url(i.image))}" decoding="async" alt="" onerror="this.style.visibility='hidden'">` : `<span class="thumb"></span>`}</td>
 						<td><b>${esc(i.item_name)}</b>${i.is_signature ? ` <span class="rp-badge warn">${__("Signature")}</span>` : ""}${i.item_name_ar ? `<div class="ar rp-muted" style="text-align:left">${esc(i.item_name_ar)}</div>` : ""}</td>
 						<td>${esc(catname(i.category))}</td><td class="rp-muted">${esc(i.station || "")}</td><td class="r">${i.calories || ""}</td>
 						<td class="r"><b>${this.fmt(i.rate)}</b></td>
@@ -361,7 +361,7 @@ window.RPOSBack = {
 		const m = this.modal({
 			title: d.name ? __("Edit dish") : __("Add dish"),
 			wide: true,
-			body: `<div class="rp-photo" style="margin-bottom:14px"><span class="f-ph">${image ? `<img src="${esc(image)}" alt="">` : `<span class="none">${icon("image")}</span>`}</span>
+			body: `<div class="rp-photo" style="margin-bottom:14px"><span class="f-ph">${image ? `<img src="${esc(window.rp_img_url(image))}" alt="">` : `<span class="none">${icon("image")}</span>`}</span>
 					<div><label class="rp-btn">${icon("upload")} ${__("Upload photo")}<input type="file" accept="image/*" class="f-file" style="display:none"></label>
 					${image ? `<button class="rp-btn ghost f-rmph">${__("Remove")}</button>` : ""}
 					<p class="rp-muted" style="font-size:12px;margin:8px 0 0">${__("Landscape photo, at least 640 x 480. Shown on the POS and bills.")}</p></div></div>
@@ -382,7 +382,7 @@ window.RPOSBack = {
 				<div class="rp-opts">${data.modifier_groups.map((g) => `<label class="rp-opt" style="flex-direction:row;gap:6px"><input type="checkbox" class="f-mod" value="${esc(g)}" ${(d.modifier_groups || []).includes(g) ? "checked" : ""}> ${esc(g)}</label>`).join("")}</div>` : ""}`,
 			footer: `<button class="rp-btn primary big" data-ok>${__("Save dish")}</button>`,
 		});
-		const show = () => m.$.find(".f-ph").html(image ? `<img src="${esc(image)}" alt="">` : `<span class="none">${icon("image")}</span>`);
+		const show = () => m.$.find(".f-ph").html(image ? `<img src="${esc(window.rp_img_url(image))}" alt="">` : `<span class="none">${icon("image")}</span>`);
 		m.$.on("change", ".f-file", async (e) => {
 			try {
 				image = await this.upload_image(e.target.files[0]);

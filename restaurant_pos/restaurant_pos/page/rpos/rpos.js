@@ -1,11 +1,11 @@
 // Restaurant POS portal (/app/rpos). Full-screen app for Admin, Manager and Staff. Vanilla JS, no build step.
 // Back-office screens (floor editor, menu, purchasing, requests, reports, users, settings) live in
 // /assets/restaurant_pos/js/rpos_back.js and are mixed into the RPOS class.
-const RPOS_V = "2.0.0";
+const RPOS_V = "2.0.1"; // bump on every release: /assets is cached for a year, ?v= makes browsers fetch the new files
 
 frappe.pages["rpos"].on_page_load = function (wrapper) {
 	frappe.require(
-		["/assets/restaurant_pos/css/rpos.css", "/assets/restaurant_pos/js/rpos_back.js", "/assets/restaurant_pos/js/rpos_ops.js"],
+		["/assets/restaurant_pos/css/rpos.css", "/assets/restaurant_pos/js/rpos_back.js", "/assets/restaurant_pos/js/rpos_ops.js"].map((u) => `${u}?v=${RPOS_V}`),
 		() => {
 			Object.assign(RPOS.prototype, window.RPOSBack || {}, window.RPOSOps || {});
 			wrapper.rpos = new RPOS(wrapper);
@@ -17,6 +17,29 @@ frappe.pages["rpos"].on_page_show = function (wrapper) {
 };
 
 const esc = (s) => frappe.utils.escape_html(s == null ? "" : String(s));
+// Photo URL that loads in every browser: Brave and Safari refuse http:// photos on an https page and are
+// stricter than Chrome about raw spaces or Arabic letters in uploaded file names.
+const rp_img_url = (u) => {
+	u = String(u || "").trim();
+	if (!u) return "";
+	if (location.protocol === "https:" && u.startsWith("http://")) u = "https://" + u.slice(7);
+	try {
+		u = encodeURI(decodeURI(u));
+	} catch (e) {
+		/* already encoded oddly: leave it */
+	}
+	return u;
+};
+// A photo that cannot load (blocked by a browser shield, deleted, offline) becomes the coloured letter tile
+// instead of an empty grey box.
+window.rp_img_fail = (img) => {
+	const s = document.createElement("span");
+	s.className = img.className + " ini";
+	s.style.setProperty("--c", img.dataset.c || "#0e5a4a");
+	s.textContent = img.dataset.l || "";
+	img.replaceWith(s);
+};
+window.rp_img_url = rp_img_url;
 const RP_COLORS = ["#0e5a4a", "#a3241c", "#2f4a86", "#c8962e", "#7d4f27", "#5c6b3a", "#6a3d7a", "#1f7a8c"];
 
 // Feather-style line icons (MIT), drawn with currentColor.
@@ -781,17 +804,30 @@ class RPOS {
 		this.start_dine_in(t);
 	}
 	start_dine_in(t) {
-		const counts = [1, 2, 3, 4, 5, 6, 8, 10, 12, 14].filter((n) => n <= Math.max(t.capacity || 4, 4) + 2);
+		// never offer more guests than the table has seats; big tables get a "more" button instead of 30 buttons
+		const seats = Math.max(1, t.capacity || 1);
+		const counts = Array.from({ length: Math.min(seats, 12) }, (_, i) => i + 1);
 		const m = this.modal({
 			title: __("Table {0}: how many guests?", [t.table_name]),
-			body: `<p class="rp-muted">${t.capacity} ${__("seats")}${t.zone ? " · " + esc(t.zone) : ""}</p>
-				<div class="rp-opts">${counts.map((n) => `<button class="rp-opt" data-g="${n}" style="min-width:64px">${n}</button>`).join("")}</div>
+			body: `<p class="rp-muted">${seats} ${__("seats")}${t.zone ? " · " + esc(t.zone) : ""}</p>
+				<div class="rp-opts">${counts.map((n) => `<button class="rp-opt" data-g="${n}" style="min-width:64px">${n}</button>`).join("")}
+				${seats > 12 ? `<button class="rp-opt" data-more style="min-width:64px">13–${seats}</button>` : ""}</div>
 				<button class="rp-btn block" data-res>${__("Mark as reserved instead")}</button>`,
 		});
-		m.$.on("click", "[data-g]", async (e) => {
-			m.close(true);
-			const o = await this.call("open_order", { token: this.tok(), order_type: "Dine-in", table: t.name, guests: e.currentTarget.dataset.g });
+		const open = async (g) => {
+			const o = await this.call("open_order", { token: this.tok(), order_type: "Dine-in", table: t.name, guests: g });
 			this.show_order(o);
+		};
+		m.$.on("click", "[data-g]", (e) => {
+			m.close(true);
+			open(e.currentTarget.dataset.g);
+		});
+		m.$.on("click", "[data-more]", async () => {
+			m.close(true);
+			const g = await this.number_prompt(__("Number of guests (max {0})", [seats]), 13);
+			if (g == null) return;
+			if (g < 1 || g > seats || g % 1) return this.toast(__("{0} has {1} seats. Enter 1 to {1} guests.", [t.table_name, seats]));
+			open(g);
 		});
 		m.$.on("click", "[data-res]", async () => {
 			m.close(true);
@@ -904,7 +940,9 @@ class RPOS {
 						.map((i) => {
 							const price = i.variants.length ? __("from") + " " + this.fmt(Math.min(...i.variants.map((v) => v.rate))) : this.fmt(i.price);
 							return `<button class="rp-item ${i.available ? "" : "na"}" data-a="add" data-i="${esc(i.name)}">
-							${i.image ? `<img class="ph" src="${esc(i.image)}" loading="lazy" alt="">` : `<span class="ph ini" style="--c:${esc(this.item_color(i))}">${esc((i.item_name || "?")[0])}</span>`}
+							${i.image
+								? `<img class="ph" src="${esc(rp_img_url(i.image))}" decoding="async" alt="" data-c="${esc(this.item_color(i))}" data-l="${esc((i.item_name || "?")[0])}" onerror="rp_img_fail(this)">`
+								: `<span class="ph ini" style="--c:${esc(this.item_color(i))}">${esc((i.item_name || "?")[0])}</span>`}
 							${i.is_signature ? `<span class="sig">${__("Signature")}</span>` : ""}
 							${counts[i.name] ? `<span class="qtyb">${counts[i.name]}</span>` : ""}
 							<span class="bd"><span class="nm">${dot(i.food_type)}${esc(i.item_name)}</span>
@@ -935,7 +973,7 @@ class RPOS {
 		const mods = new Set(line ? line.modifiers : []);
 		let qty = line ? line.qty : 1;
 		const body = () => `
-			${it.image ? `<img src="${esc(it.image)}" alt="" style="width:100%;aspect-ratio:16/7;object-fit:cover;border-radius:10px;margin-bottom:12px">` : ""}
+			${it.image ? `<img src="${esc(rp_img_url(it.image))}" alt="" onerror="this.remove()" style="width:100%;aspect-ratio:16/7;object-fit:cover;border-radius:10px;margin-bottom:12px">` : ""}
 			${it.item_name_ar ? `<p class="ar" style="margin:-4px 0 10px;text-align:right">${esc(it.item_name_ar)}</p>` : ""}
 			${it.variants.length ? `<div class="rp-label">${__("Portion")}</div><div class="rp-opts">${it.variants.map((v) => `<button class="rp-opt ${variant === v.name ? "on" : ""}" data-v="${esc(v.name)}">${esc(v.name)}<small>${this.fmt(v.rate)}</small></button>`).join("")}</div>` : ""}
 			${groups
@@ -1084,8 +1122,11 @@ class RPOS {
 		this.go_tables();
 	}
 	async a_guests() {
-		const g = await this.number_prompt(__("Number of guests"), this.order.guests);
+		const seats = this.order.seats || 0;
+		const g = await this.number_prompt(seats ? __("Number of guests (max {0})", [seats]) : __("Number of guests"), this.order.guests);
 		if (g == null) return;
+		if (g < 1 || g % 1) return this.toast(__("Enter a whole number of guests"));
+		if (seats && g > seats) return this.toast(__("This table has {0} seats. Merge tables to seat more guests.", [seats]));
 		const o = await this.call("save_order", { token: this.tok(), order: this.order.name, version: this.order.version, lines: this.cart_payload(), guests: g });
 		this.show_order(o);
 	}

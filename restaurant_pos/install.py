@@ -72,8 +72,9 @@ def ensure_roles():
 
 def ensure_workforce_defaults():
 	"""GOSI / levy defaults on sites that had RPOS Settings before these fields existed (never overwrites a value)."""
+	# tabSingles has no creation column, so query it directly (frappe.db.get_value would order by creation)
 	for field, value in (("gosi_saudi_percent", 12), ("gosi_expat_percent", 2), ("expat_levy", 800)):
-		if frappe.db.get_value("Singles", {"doctype": "RPOS Settings", "field": field}, "value") is None:
+		if not frappe.db.sql("select 1 from `tabSingles` where doctype=%s and field=%s", ("RPOS Settings", field)):
 			frappe.db.set_single_value("RPOS Settings", field, value)
 
 

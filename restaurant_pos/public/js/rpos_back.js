@@ -824,11 +824,13 @@ window.RPOSBack = {
 	},
 
 	// ================================================================== reports
-	// Server-driven (reports.get_report). Blocks, in the order drawn: finding, insights, kpis, scatter, heatmaps,
+	// Server-driven (reports.get_report). Insights go behind the header bell (report_drawer).
+	// Blocks, in the order drawn: finding, kpis, scatter, heatmaps,
 	// columns, lines, charts, tables, actions ("What to do"), note. Chart styles follow the Sufra RMS report screen.
 	async go_reports() {
 		const $c = this.shell("reports", __("Reports"), this.outlet_sub(),
-			`<button class="rp-btn" data-rp="csv">${icon("download")} ${__("Export CSV")}</button><button class="rp-btn" data-rp="print">${icon("printer")} ${__("Print")}</button>`);
+			`<button class="rp-btn icon rp-rbell" data-rp="insights" title="${__("Insights")}" aria-label="${__("Insights")}">${icon("bell")}<span class="rp-belln"></span></button>
+			<button class="rp-btn" data-rp="csv">${icon("download")} ${__("Export CSV")}</button><button class="rp-btn" data-rp="print">${icon("printer")} ${__("Print")}</button>`);
 		const list = await this.call("reports.report_list", {}, false);
 		this._rp_list = list;
 		this._rp = this._rp || { key: null, period: "7", from: null, to: null };
@@ -882,6 +884,8 @@ window.RPOSBack = {
 			$(e.currentTarget).find("circle").attr("r", 9);
 			$w.find(".rp-pick").html(e.currentTarget.dataset.pick).show();
 		});
+		this.$root.find("[data-rp=insights]").on("click", () => this.report_drawer(true));
+		$c.on("click", "[data-rp=retry]", () => this.load_report());
 		this.$root.find("[data-rp=csv]").on("click", () => this.export_report());
 		this.$root.find("[data-rp=print]").on("click", () => this.print_report());
 		// charts are drawn at the real width: redraw (without refetching) when the screen size changes
@@ -1124,12 +1128,68 @@ window.RPOSBack = {
 		const args = { report: this._rp.key, from_date, to_date };
 		const fv = this._rp.fv[this._rp.key];
 		if (fv && Object.keys(fv).length) args.filters = JSON.stringify(fv);
-		// filters can change quickly: only the latest request is drawn
+		// filters can change quickly: only the latest request is drawn. The old report is dropped right away so a
+		// window resize cannot redraw it over "Loading..." (the screen would show one period with another selected).
 		const seq = (this._rp_seq = (this._rp_seq || 0) + 1);
-		const r = await this.call("reports.get_report", args, false);
+		this._report = null;
+		this.report_bell([]);
+		let r;
+		try {
+			r = await this.call("reports.get_report", args, false);
+		} catch (e) {
+			if (seq !== this._rp_seq) return;
+			$b.html(`<div class="rp-empty" style="padding:32px;text-align:center"><p><b>${__("This report could not be loaded.")}</b></p>
+				<p class="rp-muted">${esc(this.server_error(e))}</p><button class="rp-btn" data-rp="retry">${__("Try again")}</button></div>`);
+			return;
+		}
 		if (seq !== this._rp_seq) return;
 		this._report = r;
 		this.render_report(r);
+	},
+	// readable message from a failed frappe.call (server exception, timeout, no connection)
+	server_error(e) {
+		try {
+			const msgs = JSON.parse((e && e._server_messages) || "[]").map((m) => {
+				const x = JSON.parse(m);
+				return $("<div>").html(x.message || x).text();
+			});
+			if (msgs.length) return msgs.join(" ");
+		} catch (err) {
+			/* not JSON: fall through */
+		}
+		if (e && e.exc_type) return e.exc_type;
+		if (e && e.status) return __("Server error {0}. Please try a shorter period or try again.", [e.status]);
+		return __("Check the connection and try again.");
+	},
+	// header bell: how many insights the open report has
+	report_bell(list) {
+		const n = (list || []).length;
+		this.$root.find(".rp-rbell").toggleClass("has", n > 0).find(".rp-belln").text(n || "");
+		if (this.$root.find(".rp-drawer").length) this.report_drawer(false);
+	},
+	// insights of the open report in a panel that slides in from the right
+	report_drawer(open) {
+		let $d = this.$root.find(".rp-drawer");
+		if (!$d.length && !open) return;
+		if (!$d.length) {
+			this.$root.append(`<div class="rp-drawer-bg"></div><aside class="rp-drawer" role="dialog" aria-label="${__("Insights")}">
+				<div class="rp-drawer-h"><b>${icon("bell")} ${__("Insights")}</b><button class="rp-btn ghost icon" data-dx title="${__("Close")}">${icon("x")}</button></div>
+				<div class="rp-drawer-b"></div></aside>`);
+			$d = this.$root.find(".rp-drawer");
+			const close = () => {
+				$(document).off("keydown.rpdrawer");
+				this.$root.find(".rp-drawer, .rp-drawer-bg").remove();
+			};
+			this.$root.find(".rp-drawer-bg").on("click", close);
+			$d.on("click", "[data-dx]", close);
+			$(document).off("keydown.rpdrawer").on("keydown.rpdrawer", (e) => e.key === "Escape" && close());
+			requestAnimationFrame(() => this.$root.find(".rp-drawer, .rp-drawer-bg").addClass("open"));
+		}
+		const r = this._report;
+		const list = (r && r.insights) || [];
+		$d.find(".rp-drawer-b").html(r ? `<p class="rp-muted" style="margin:0 0 12px">${esc(r.title)} · ${esc(frappe.datetime.str_to_user(r.from_date))} - ${esc(frappe.datetime.str_to_user(r.to_date))}</p>
+			${list.length ? list.map((x) => `<div class="rp-insight">${icon("bell")}<span>${esc(x)}</span></div>`).join("") : `<div class="rp-empty">${__("Nothing to flag for this period")}</div>`}`
+			: `<div class="rp-empty">${__("Loading...")}</div>`);
 	},
 	render_report(r) {
 		const $b = this.$root.find(".rp-rbody");
@@ -1141,7 +1201,8 @@ window.RPOSBack = {
 		const kpis = (r.kpis || []).map((k) => `<div class="rp-kpi ${k.type === "text" ? "txt" : ""}"><small>${esc(k.label)}</small><b title="${fmt(k.value, k.type)}">${k.value == null ? "-" : fmt(k.value, k.type)}</b>
 			${k.delta != null ? `<span class="d ${k.delta >= 0 ? "up" : "down"}">${k.delta >= 0 ? "+" : ""}${this.num(k.delta, 1)}% ${esc(k.delta_label || __("vs previous period"))}</span>` : ""}
 			${k.sub ? `<span class="d ${esc(k.tone || "")}">${esc(k.sub)}</span>` : ""}</div>`).join("");
-		const insights = (r.insights || []).length ? `<div class="rp-insights">${r.insights.map((x) => `<div class="rp-insight">${icon("bell")}<span>${esc(x)}</span></div>`).join("")}</div>` : "";
+		// insights live behind the header bell (they pushed the charts down); see report_drawer
+		this.report_bell(r.insights);
 		const chart = (c) => {
 			const rows = (c.rows || []).filter((x) => x.value != null);
 			if (!rows.length) return "";
@@ -1165,7 +1226,7 @@ window.RPOSBack = {
 		const pair = r.layout === "grid-2" && charts.length && tables.length ? `<div class="rp-grid-2">${charts.shift()}${tables.shift()}</div>` : "";
 		const actions = (r.actions || []).length ? this.report_card(__("What to do"), "", `<div class="rp-actions">${r.actions.map((x) => `<div class="rp-action"><span class="ico">${icon(r.actions_icon || "clock")}</span><span>${esc(x)}</span></div>`).join("")}</div>`) : "";
 		const src = `<div class="rp-source">${(meta.src || []).map((s) => `<code>${esc(s)}</code>`).join("")}<span>· <code>restaurant_pos.reports.get_report</code> report=<code>${esc(r.report)}</code></span></div>`;
-		$b.html(`${head}${finding}${insights}${kpis ? `<div class="rp-kpis">${kpis}</div>` : ""}${lead}
+		$b.html(`${head}${finding}${kpis ? `<div class="rp-kpis">${kpis}</div>` : ""}${lead}
 			${(r.scatter || []).map((s) => this.report_scatter(s)).join("")}${(r.heatmaps || []).map((h) => this.report_heatmap(h)).join("")}
 			${(r.columns || []).map((c) => this.report_columns(c)).join("")}${(r.lines || []).map((l) => this.report_lines(l)).join("")}
 			${pair}${charts.join("")}${tables.join("")}${actions}
@@ -1207,7 +1268,11 @@ window.RPOSBack = {
 		if (!r) return;
 		const w = window.open("", "_blank");
 		if (!w) return this.toast(__("Allow pop-ups to print reports"));
-		const body = this.$root.find(".rp-rbody").html();
+		// on paper there is no bell: print the insights under the KPIs' heading block
+		const ins = (r.insights || []).length ? `<div class="rp-insights">${r.insights.map((x) => `<div class="rp-insight">${icon("bell")}<span>${esc(x)}</span></div>`).join("")}</div>` : "";
+		const $copy = $("<div>").html(this.$root.find(".rp-rbody").html());
+		$copy.find(".rp-rhead").after(ins);
+		const body = $copy.html();
 		w.document.write(`<html><head><meta charset="utf-8"><title>${esc(r.title)}</title><link rel="stylesheet" href="/assets/restaurant_pos/css/rpos.css?v=${window.RPOS_V}">
 			<style>body{background:#fff;padding:20px;font-family:Inter,sans-serif}.rpos-print{position:static;display:block}</style></head>
 			<body><div class="rpos rpos-print"><h2>${esc(r.outlet)} · ${esc(r.title)}</h2>${body}</div><script>setTimeout(()=>print(),600)<\/script></body></html>`);

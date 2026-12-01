@@ -10,7 +10,7 @@ menu with dish photos, Arabic names and calories · kitchen tickets by station a
 modifiers · void, cancel and discount approvals · VAT (inclusive), tips, round-off · split bill · Mada / card / cash
 payments · bilingual simplified tax invoice on 80/58 mm printers · shifts with cash count · material requests
 (Manager to Admin) · purchase orders, receiving and stock · suppliers and raw materials with par levels ·
-24 in-portal reports with charts, CSV export and print, including the Sufra RMS analytics (menu engineering, prayer-time
+25 in-portal reports with charts, CSV export and print, including a full profit & loss statement and the Sufra RMS analytics (menu engineering, prayer-time
 rhythm, revenue per seat-hour, Saudi demand calendar, loss prevention and more) · full audit log.
 
 ### Saudi restaurant setup
@@ -126,7 +126,8 @@ custom); every report exports to CSV and prints. Amounts in the Sufra reports ar
 | | **Revenue per seat-hour**: net sales per seat by floor and hour, sitting time, seat turns | RPOS Bill, Order, Table, Floor | Manager |
 | | **Kitchen ticket times**: minutes from send to Ready by station and hour, late tickets | RPOS KOT | Manager |
 | | **Sales per labor hour** by weekday and hour | RPOS Bill + HRMS Employee Checkin (else the hourly demand map) | Manager |
-| Profit | **Menu engineering**: stars / plowhorses / puzzles / dogs with what to do | RPOS Bill Item + default BOM cost | Admin |
+| Profit | **Profit & loss**: revenue, cost of sales, gross profit, operating expenses and net profit, by day / week / month, with filters for outlet (or all outlets), channel, cost-of-sales basis, comparison period and accounting expenses | RPOS Bill, BOM / Stock Ledger / RPOS Purchase, RPOS Staff, delivery platform terms, GL Entry | Admin |
+| | **Menu engineering**: stars / plowhorses / puzzles / dogs with what to do | RPOS Bill Item + default BOM cost | Admin |
 | | **Recipe vs actual usage**: ingredients used beyond what the recipes explain | BOM, Stock Ledger Entry (outlet warehouse) | Admin |
 | | **Delivery profit**: where each riyal goes per platform (food, commission, promo, packaging, profit) | RPOS Bill, BOM cost, Settings > Delivery platforms | Admin |
 | | **Prime cost trend**: food + labor as % of net sales by day | BOM cost, Salary Slip (if HRMS) | Admin |
@@ -149,6 +150,12 @@ To get the most out of them:
 * **Labor and Saudization**: on the **Users** screen an Admin enters each person's job title, monthly wage, GOSI wage,
   Saudi nationality and Qiwa documentation (Admins only see these). Set the GOSI rates and expat levy in **Settings**.
   A submitted Salary Slip of the linked Employee replaces the typed wage. Employee Checkins (HRMS) give sales per labor hour.
+* **Profit & loss**: rent, utilities and other running costs come from ERPNext accounting (GL Entries on Expense
+  accounts). Give each outlet its own **Cost Center** so they can be told apart; with one outlet per company the whole
+  company is used. Cost of goods, stock and round-off accounts are skipped (the POS data already counts them), and so are
+  salary accounts when staff wages are entered. *Cost of sales* can be the recipe cost of the dishes sold plus waste, the stock
+  that left the outlet warehouse, or the purchases received. With one channel chosen, costs that cannot be traced to a
+  channel are shared out by its share of net sales.
 * **Delivery platforms**: in **Settings > Delivery platforms**, add each platform customer with its commission %,
   promo co-funding % and packaging / fees per order.
 * Hijri dates use the `hijridate` package (Umm al-Qura) when it is installed on the bench

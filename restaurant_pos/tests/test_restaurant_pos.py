@@ -190,3 +190,32 @@ class TestRestaurantPOS(TestCase):
 				for h in r.get("heatmaps", []):
 					for row in h["rows"]:
 						self.assertEqual(len(row["cells"]), len(h["cols"]), (key, h["title"]))
+
+	def test_profit_and_loss_filters(self):
+		"""The P&L runs with every value of every filter, its statement adds up, and bad filter values fall back to defaults."""
+		import json
+
+		from restaurant_pos import reports
+
+		frappe.set_user("Administrator")
+		today = frappe.utils.nowdate()
+		start = frappe.utils.add_days(today, -40)
+		spec = reports.FILTERS["pnl"](reports._outlet())
+		for fl in spec:
+			for value, _label in fl["options"]:
+				r = reports.get_report("pnl", start, today, json.dumps({fl["key"]: value}))
+				self.assertEqual(r["filters"][fl["key"]], str(value))
+				for t in r["tables"]:
+					self.assertEqual(len(t["columns"]), len(t["types"]), (fl["key"], value, t["title"]))
+					for row in t["rows"]:
+						self.assertEqual(len(row), len(t["columns"]), (fl["key"], value, t["title"]))
+				statement = r["tables"][0]
+				self.assertEqual(len(statement["row_cls"]), len(statement["rows"]))
+				total = statement["columns"].index(frappe._("Total"))
+				lines = {row[0]: row[total] for row in statement["rows"]}
+				revenue, cost, opex, profit = (lines[frappe._(x)] for x in
+											   ("Net revenue", "Total cost of sales", "Total operating expenses", "Net profit"))
+				self.assertAlmostEqual(profit, revenue - cost - opex, places=2)
+		r = reports.get_report("pnl", start, today, json.dumps({"cost_basis": "nonsense", "outlet": "no such outlet"}))
+		self.assertEqual(r["filters"]["cost_basis"], "recipe")
+		self.assertEqual(r["filters"]["outlet"], next(fl["default"] for fl in spec if fl["key"] == "outlet"))

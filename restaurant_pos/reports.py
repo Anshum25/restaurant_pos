@@ -11,7 +11,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, cint, flt, getdate, nowdate
 
-from restaurant_pos import insights
+from restaurant_pos import insights, pnl
 from restaurant_pos.api import ADMIN, MANAGER, _outlet, _staff
 
 GROUPS = {
@@ -31,6 +31,7 @@ REPORTS = {
 	"labor": ("Sales per labor hour", MANAGER, "sales", "Best with 30 days or more"),
 	"staff": ("Staff performance", MANAGER, "sales", None),
 	"shifts": ("Shifts", MANAGER, "sales", None),
+	"pnl": ("Profit & loss", ADMIN, "profit", None),
 	"menu_eng": ("Menu engineering", ADMIN, "profit", "Best with 30 days or more"),
 	"variance": ("Recipe vs actual usage", ADMIN, "profit", None),
 	"delivery": ("Delivery & takeaway profit", ADMIN, "profit", None),
@@ -58,6 +59,8 @@ META = {
 	"labor": ("Where the roster is heavy or thin against demand.", ["Employee Checkin", "RPOS Bill"], 0),
 	"staff": ("Sales per waiter and cashier, with their voids and discounts.", ["RPOS Bill", "RPOS Audit Log"], 0),
 	"shifts": ("Every shift with its sales and cash difference.", ["RPOS Shift"], 0),
+	"pnl": ("Revenue, cost of sales, gross profit, operating expenses and net profit, for one outlet or the whole restaurant.",
+			["RPOS Bill", "BOM / Stock Ledger / RPOS Purchase", "RPOS Staff", "RPOS Delivery Platform", "GL Entry"], 1),
 	"menu_eng": ("Popularity vs contribution margin for every dish, with what to do about each.", ["RPOS Bill Item", "BOM", "Item"], 0),
 	"variance": ("Where stock disappears beyond what recipes explain.", ["Stock Ledger Entry", "Stock Reconciliation", "BOM"], 0),
 	"delivery": ("Where every delivery riyal goes, platform by platform.", ["RPOS Bill (Delivery)", "RPOS Delivery Platform", "BOM"], 0),
@@ -76,6 +79,11 @@ META = {
 	"branches": ("Every outlet on sales, growth, prime cost, waste and ticket time.", ["RPOS Bill", "RPOS KOT", "RPOS Staff", "BOM"], 0),
 }
 MAX_DAYS = 400
+# Reports with their own filters: key -> fn(outlet) returning [{key, label, default, options: [[value, label]]}].
+# The report function then gets a 4th argument {filter key: chosen value}.
+FILTERS = {
+	"pnl": pnl.filters,
+}
 
 
 def _period(from_date, to_date):
@@ -98,19 +106,34 @@ BILLS = "from `tabRPOS Bill` b where b.outlet=%(outlet)s and b.status='Paid' and
 @frappe.whitelist()
 def report_list():
 	me = _staff(None, MANAGER)
+	allowed = [(k, v) for k, v in REPORTS.items() if me.role_type in v[1]]
+	o = _outlet() if any(k in FILTERS for k, _v in allowed) else None
 	return [
 		{"key": k, "title": _(v[0]), "group": v[2], "group_title": _(GROUPS[v[2]]), "hint": _(v[3]) if v[3] else None,
-		 "desc": _(META[k][0]), "src": META[k][1], "is_new": META[k][2]}
-		for k, v in REPORTS.items() if me.role_type in v[1]
+		 "desc": _(META[k][0]), "src": META[k][1], "is_new": META[k][2], "filters": FILTERS[k](o) if k in FILTERS else None}
+		for k, v in allowed
 	]
 
 
 def _report_fn(report):
-	return globals().get(f"_r_{report}") or getattr(insights, f"_r_{report}")
+	return globals().get(f"_r_{report}") or getattr(pnl, f"_r_{report}", None) or getattr(insights, f"_r_{report}")
+
+
+def _clean_filters(spec, raw):
+	"""Chosen filter values, each checked against its options (an unknown value falls back to the default)."""
+	raw = frappe.parse_json(raw) if isinstance(raw, str) and raw else raw or {}
+	if not isinstance(raw, dict):
+		raw = {}
+	chosen = {}
+	for fl in spec:
+		val = raw.get(fl["key"])
+		val = "" if val is None else str(val)
+		chosen[fl["key"]] = val if val in {str(v) for v, _l in fl["options"]} else fl["default"]
+	return chosen
 
 
 @frappe.whitelist()
-def get_report(report, from_date=None, to_date=None):
+def get_report(report, from_date=None, to_date=None, filters=None):
 	if report not in REPORTS:
 		frappe.throw(_("Unknown report"))
 	_staff(None, REPORTS[report][1])
@@ -118,7 +141,15 @@ def get_report(report, from_date=None, to_date=None):
 	f, t = _period(from_date, to_date)
 	out = {"report": report, "title": _(REPORTS[report][0]), "from_date": f, "to_date": t,
 		   "currency": frappe.get_cached_value("Company", o.company, "default_currency"), "outlet": o.outlet_name}
-	out.update(_report_fn(report)(o, f, t))  # a report may set its own from/to (the calendar looks ahead)
+	args = [o, f, t]
+	if report in FILTERS:
+		spec = FILTERS[report](o)
+		chosen = _clean_filters(spec, filters)
+		args.append(chosen)
+		out["filters"] = chosen
+		out["filter_text"] = " · ".join(
+			f"{fl['label']}: {next(lab for v, lab in fl['options'] if str(v) == chosen[fl['key']])}" for fl in spec)
+	out.update(_report_fn(report)(*args))  # a report may set its own from/to (the calendar looks ahead)
 	return out
 
 

@@ -191,6 +191,25 @@
 .rp-source code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; background: var(--rp-sunk); border-radius: 5px; padding: 1px 6px; color: var(--rp-ink-2); }
 .rp-rbody .up { color: #0e5a4a; }
 .rp-rbody .down { color: #a3241c; }
+/* per-report filters (reports.FILTERS) */
+.rp-rfilters { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+.rp-rfilter { display: flex; flex-direction: column; gap: 3px; margin: 0; min-width: 0; }
+.rp-rfilter small { font-size: 11px; font-weight: 600; letter-spacing: 0.3px; text-transform: uppercase; color: var(--rp-muted); }
+.rp-rfilter select.rp-input { width: auto; max-width: 100%; min-height: 36px; padding: 6px 10px; }
+.rp-rfilt { max-width: 42ch; text-align: right; font-size: 12px; line-height: 1.4; }
+/* statement tables (profit & loss): section heads, subtotals, totals; first column stays visible when scrolling */
+.rp-tbl.rp-pl td:first-child, .rp-tbl.rp-pl th:first-child { position: sticky; left: 0; z-index: 2; background: var(--rp-surface); min-width: 220px; }
+.rp-tbl.rp-pl th:first-child { background: #f8f9f7; z-index: 3; }
+.rp-tbl tr.pl-h td { padding-top: 16px; font-size: 11px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase; color: var(--rp-muted); border-bottom-color: var(--rp-line); }
+.rp-tbl tr.pl-l td:first-child { padding-left: 26px; color: var(--rp-ink-2); }
+.rp-tbl tr.pl-s td { font-weight: 600; }
+.rp-tbl tr.pl-t td { font-weight: 700; background: #f8f9f7; border-top: 1px solid var(--rp-ink-2); }
+.rp-tbl.rp-pl tr.pl-t td:first-child { background: #f8f9f7; }
+.rp-tbl tr.pl-net td { font-size: 14px; border-bottom: 3px double var(--rp-ink-2); }
+/* cost rows: a rise is bad news */
+.rp-rbody .rp-tbl tr.inv .up { color: #a3241c; }
+.rp-rbody .rp-tbl tr.inv .down { color: #0e5a4a; }
+.rp-rbody .rp-tbl .neg { color: #a3241c; }
 .rp-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
 @media (max-width: 1100px) { .rp-grid-2 { grid-template-columns: minmax(0, 1fr); } }
 /* bars inside cells (prayer rhythm, risk score) and horizontal bar tones */

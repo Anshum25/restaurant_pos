@@ -832,6 +832,7 @@ window.RPOSBack = {
 		const list = await this.call("reports.report_list", {}, false);
 		this._rp_list = list;
 		this._rp = this._rp || { key: null, period: "7", from: null, to: null };
+		this._rp.fv = this._rp.fv || {}; // chosen filter values per report key
 		if (!list.some((r) => r.key === this._rp.key)) this._rp.key = list[0] && list[0].key;
 		const groups = [];
 		list.forEach((r) => {
@@ -844,10 +845,17 @@ window.RPOSBack = {
 			<div class="rp-card"><div class="rp-list">${groups.map((g) => `<div class="rp-list-group">${esc(g.title || "")}</div>${g.items.map((r) => `<button class="rp-list-row ${this._rp.key === r.key ? "on" : ""}" data-rk="${esc(r.key)}">${icon("chart")}<span class="grow">${esc(r.title)}${r.is_new ? ` <span class="rp-new">· ${__("new")}</span>` : ""}</span>${icon("chevron")}</button>`).join("")}`).join("")}</div></div>
 			<div><div class="rp-toolbar">${this.seg_html([["0", __("Today")], ["1", __("Yesterday")], ["7", __("7 days")], ["30", __("30 days")], ["90", __("90 days")], ["month", __("This month")], ["custom", __("Custom")]], this._rp.period, "data-per")}
 				<span class="rp-custom" style="display:${this._rp.period === "custom" ? "inline-flex" : "none"};gap:6px;align-items:center">${this.date_in("rp-from", this._rp.from || frappe.datetime.add_days(frappe.datetime.get_today(), -7))}<span>-</span>${this.date_in("rp-to", this._rp.to || frappe.datetime.get_today())}<button class="rp-btn sm" data-rp="go">${__("Show")}</button></span></div>
-				<div class="rp-rbody"></div></div></div></div>`);
+				<div class="rp-rfilters"></div><div class="rp-rbody"></div></div></div></div>`);
+		this.report_filters();
 		$c.on("click", "[data-rk]", (e) => {
 			this._rp.key = e.currentTarget.dataset.rk;
 			$c.find("[data-rk]").each((i, el) => el.classList.toggle("on", el.dataset.rk === this._rp.key));
+			this.report_filters();
+			this.load_report();
+		});
+		$c.on("change", "[data-rf]", (e) => {
+			this._rp.fv[this._rp.key] = this._rp.fv[this._rp.key] || {};
+			this._rp.fv[this._rp.key][e.currentTarget.dataset.rf] = e.currentTarget.value;
 			this.load_report();
 		});
 		$c.on("click", "[data-per]", (e) => {
@@ -889,6 +897,16 @@ window.RPOSBack = {
 			window.addEventListener("resize", this._rp_resize);
 		}
 		if (this._rp.key) this.load_report();
+	},
+	// dropdowns for the filters a report declares (reports.FILTERS); hidden for reports without any
+	report_filters() {
+		const $f = this.$root.find(".rp-rfilters");
+		const spec = ((this._rp_list || []).find((x) => x.key === this._rp.key) || {}).filters || [];
+		const cur = this._rp.fv[this._rp.key] || {};
+		$f.html(spec.map((fl) => {
+			const v = String(cur[fl.key] != null ? cur[fl.key] : fl.default);
+			return `<label class="rp-rfilter"><small>${esc(fl.label)}</small><select class="rp-input" data-rf="${esc(fl.key)}">${fl.options.map(([ov, ol]) => `<option value="${esc(ov)}" ${String(ov) === v ? "selected" : ""}>${esc(ol)}</option>`).join("")}</select></label>`;
+		}).join("")).toggle(spec.length > 0);
 	},
 	report_range() {
 		const today = frappe.datetime.get_today();
@@ -1095,6 +1113,7 @@ window.RPOSBack = {
 		if (ic) return `<span class="rp-cellic">${icon(ic)}${txt}</span>`;
 		const thr = (t.bad_above || {})[i];
 		if (thr != null && v > thr) return `<b class="down">${txt}</b>`;
+		if (t.neg_red && type === "currency" && v < 0) return `<span class="neg">${txt}</span>`;
 		if (type === "spct") return `<span class="${v < 0 ? "down" : "up"}">${txt}</span>`;
 		return txt;
 	},
@@ -1102,7 +1121,13 @@ window.RPOSBack = {
 		const [from_date, to_date] = this.report_range();
 		const $b = this.$root.find(".rp-rbody");
 		$b.html(`<div class="rp-empty">${__("Loading...")}</div>`);
-		const r = await this.call("reports.get_report", { report: this._rp.key, from_date, to_date }, false);
+		const args = { report: this._rp.key, from_date, to_date };
+		const fv = this._rp.fv[this._rp.key];
+		if (fv && Object.keys(fv).length) args.filters = JSON.stringify(fv);
+		// filters can change quickly: only the latest request is drawn
+		const seq = (this._rp_seq = (this._rp_seq || 0) + 1);
+		const r = await this.call("reports.get_report", args, false);
+		if (seq !== this._rp_seq) return;
 		this._report = r;
 		this.render_report(r);
 	},
@@ -1111,10 +1136,10 @@ window.RPOSBack = {
 		const fmt = (v, t) => this.report_fmt(v, t);
 		const meta = (this._rp_list || []).find((x) => x.key === r.report) || {};
 		const head = `<div class="rp-card rp-rhead"><div class="grow"><h2>${esc(r.title)}${meta.is_new ? ` <span class="rp-new">· ${__("new")}</span>` : ""}</h2>${meta.desc ? `<p>${esc(meta.desc)}</p>` : ""}</div>
-			<div class="rp-rmeta"><span>${esc(frappe.datetime.str_to_user(r.from_date))} - ${esc(frappe.datetime.str_to_user(r.to_date))}</span>${meta.hint ? `<span class="rp-badge info">${esc(meta.hint)}</span>` : ""}</div></div>`;
+			<div class="rp-rmeta"><span>${esc(frappe.datetime.str_to_user(r.from_date))} - ${esc(frappe.datetime.str_to_user(r.to_date))}</span>${r.filter_text ? `<span class="rp-rfilt">${esc(r.filter_text)}</span>` : ""}${meta.hint ? `<span class="rp-badge info">${esc(meta.hint)}</span>` : ""}</div></div>`;
 		const finding = r.finding ? `<p class="rp-finding">${esc(r.finding)}</p>` : "";
 		const kpis = (r.kpis || []).map((k) => `<div class="rp-kpi ${k.type === "text" ? "txt" : ""}"><small>${esc(k.label)}</small><b title="${fmt(k.value, k.type)}">${k.value == null ? "-" : fmt(k.value, k.type)}</b>
-			${k.delta != null ? `<span class="d ${k.delta >= 0 ? "up" : "down"}">${k.delta >= 0 ? "+" : ""}${this.num(k.delta, 1)}% ${__("vs previous period")}</span>` : ""}
+			${k.delta != null ? `<span class="d ${k.delta >= 0 ? "up" : "down"}">${k.delta >= 0 ? "+" : ""}${this.num(k.delta, 1)}% ${esc(k.delta_label || __("vs previous period"))}</span>` : ""}
 			${k.sub ? `<span class="d ${esc(k.tone || "")}">${esc(k.sub)}</span>` : ""}</div>`).join("");
 		const insights = (r.insights || []).length ? `<div class="rp-insights">${r.insights.map((x) => `<div class="rp-insight">${icon("bell")}<span>${esc(x)}</span></div>`).join("")}</div>` : "";
 		const chart = (c) => {
@@ -1130,15 +1155,17 @@ window.RPOSBack = {
 		};
 		const left = (type) => ["text", "datetime", "date", "badge", "sbar", "score"].includes(type);
 		const table = (t) => this.report_card(t.title, t.sub || `${t.rows.length} ${__("rows")}`, t.rows.length
-			? `<div style="overflow:auto;max-height:520px;margin:-16px"><table class="rp-tbl"><thead><tr>${t.columns.map((c, i) => `<th class="${left(t.types[i]) ? "" : "r"}">${esc(c)}</th>`).join("")}</tr></thead><tbody>
-				${t.rows.map((row) => `<tr>${row.map((v, i) => `<td class="${left(t.types[i]) ? "" : "r"}">${this.report_cell(t, v, i)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`
+			? `<div style="overflow:auto;max-height:${t.row_cls ? "none" : "520px"};margin:-16px"><table class="rp-tbl ${esc(t.cls || "")}"><thead><tr>${t.columns.map((c, i) => `<th class="${left(t.types[i]) ? "" : "r"}">${esc(c)}</th>`).join("")}</tr></thead><tbody>
+				${t.rows.map((row, ri) => `<tr class="${esc((t.row_cls || [])[ri] || "")}">${row.map((v, i) => `<td class="${left(t.types[i]) ? "" : "r"}">${this.report_cell(t, v, i)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`
 			: `<div class="rp-empty" style="padding:24px">${__("No data for this period")}</div>`);
 		const charts = (r.charts || []).map(chart);
 		const tables = (r.tables || []).map(table);
+		// "tables-first": the first table (e.g. the P&L statement) comes right after the KPIs, before the charts
+		const lead = r.layout === "tables-first" ? tables.shift() || "" : "";
 		const pair = r.layout === "grid-2" && charts.length && tables.length ? `<div class="rp-grid-2">${charts.shift()}${tables.shift()}</div>` : "";
 		const actions = (r.actions || []).length ? this.report_card(__("What to do"), "", `<div class="rp-actions">${r.actions.map((x) => `<div class="rp-action"><span class="ico">${icon(r.actions_icon || "clock")}</span><span>${esc(x)}</span></div>`).join("")}</div>`) : "";
 		const src = `<div class="rp-source">${(meta.src || []).map((s) => `<code>${esc(s)}</code>`).join("")}<span>· <code>restaurant_pos.reports.get_report</code> report=<code>${esc(r.report)}</code></span></div>`;
-		$b.html(`${head}${finding}${insights}${kpis ? `<div class="rp-kpis">${kpis}</div>` : ""}
+		$b.html(`${head}${finding}${insights}${kpis ? `<div class="rp-kpis">${kpis}</div>` : ""}${lead}
 			${(r.scatter || []).map((s) => this.report_scatter(s)).join("")}${(r.heatmaps || []).map((h) => this.report_heatmap(h)).join("")}
 			${(r.columns || []).map((c) => this.report_columns(c)).join("")}${(r.lines || []).map((l) => this.report_lines(l)).join("")}
 			${pair}${charts.join("")}${tables.join("")}${actions}
@@ -1148,7 +1175,7 @@ window.RPOSBack = {
 		const r = this._report;
 		if (!r) return;
 		const num = (v) => (v == null ? "" : typeof v === "number" ? +v.toFixed(4) : v);
-		const rows = [[r.title, r.outlet, r.from_date, r.to_date], []];
+		const rows = [[r.title, r.outlet, r.from_date, r.to_date], ...(r.filter_text ? [[r.filter_text]] : []), []];
 		if (r.finding) rows.push([r.finding], []);
 		(r.kpis || []).forEach((k) => rows.push([k.label, num(k.value), k.sub || ""]));
 		if ((r.insights || []).length) rows.push([], ...r.insights.map((x) => [x]));

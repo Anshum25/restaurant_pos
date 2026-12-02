@@ -24,7 +24,10 @@
   "pos_y",
   "layout_cb",
   "width",
-  "height"
+  "height",
+  "sb_eatapp",
+  "eatapp_table_id",
+  "eatapp_table_name"
  ],
  "fields": [
   {
@@ -130,13 +133,30 @@
    "fieldtype": "Int",
    "label": "Height",
    "default": "100"
+  },
+  {
+   "fieldname": "sb_eatapp",
+   "fieldtype": "Section Break",
+   "label": "Eat App",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "eatapp_table_id",
+   "fieldtype": "Data",
+   "label": "Eat App Table ID",
+   "search_index": 1
+  },
+  {
+   "fieldname": "eatapp_table_name",
+   "fieldtype": "Data",
+   "label": "Eat App Table Name"
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 0,
  "istable": 0,
  "links": [],
- "modified": "2026-11-29 12:30:00.000000",
+ "modified": "2026-12-02 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Table",

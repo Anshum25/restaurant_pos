@@ -39,7 +39,10 @@
   "external_paid",
   "external_total",
   "channel_status",
-  "external_note"
+  "external_note",
+  "eat_reservation_id",
+  "reservation",
+  "eat_ticket_status"
  ],
  "fields": [
   {
@@ -242,6 +245,26 @@
    "fieldname": "external_note",
    "fieldtype": "Small Text",
    "label": "Customer note",
+   "read_only": 1
+  },
+  {
+   "fieldname": "eat_reservation_id",
+   "fieldtype": "Data",
+   "label": "Eat App Reservation ID",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "reservation",
+   "fieldtype": "Link",
+   "label": "Reservation",
+   "options": "RPOS Reservation",
+   "read_only": 1
+  },
+  {
+   "fieldname": "eat_ticket_status",
+   "fieldtype": "Data",
+   "label": "Eat App Ticket Status",
    "read_only": 1
   }
  ],

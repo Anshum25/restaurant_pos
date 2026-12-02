@@ -1,0 +1,120 @@
+Reservations,الحجوزات
+Reservations (Eat App),الحجوزات (إيت آب)
+New booking,حجز جديد
+Loading...,جارٍ التحميل...
+Reservations are not available.,الحجوزات غير متاحة.
+Previous day,اليوم السابق
+Next day,اليوم التالي
+Today,اليوم
+{0} bookings,{0} حجوزات
+{0} covers,{0} ضيوف
+Upcoming & seated,القادمة والجالسة
+Seated,جالس
+Completed,مكتمل
+Cancelled,ملغى
+No-show,لم يحضر
+All,الكل
+Booked,محجوز
+Confirmed,مؤكد
+Arrived,وصل
+Waitlist,قائمة الانتظار
+Seat,إجلاس
+Cancel,إلغاء
+Complete,إنهاء
+Open ticket,فتح الطلب
+Guest,ضيف
+Table,طاولة
+No table yet,لا توجد طاولة بعد
+Sync error,خطأ في المزامنة
+Syncing,جارٍ المزامنة
+Pre-paid {0},مدفوع مسبقًا {0}
+No reservations,لا توجد حجوزات
+Cancel the booking of {0}?,إلغاء حجز {0}؟
+Mark {0} as no-show?,تسجيل {0} كغير حاضر؟
+Saved,تم الحفظ
+Seat {0},إجلاس {0}
+Choose a table,اختر طاولة
+No free tables,لا توجد طاولات متاحة
+Seat and open ticket,إجلاس وفتح الطلب
+Guest name,اسم الضيف
+Phone,الجوال
+Guests,الضيوف
+Date,التاريخ
+Time,الوقت
+E-mail (optional),البريد الإلكتروني (اختياري)
+Notes,ملاحظات
+Book,احجز
+Enter the guest name,أدخل اسم الضيف
+Eat App needs attention,إيت آب يحتاج إلى متابعة
+Test connection,اختبار الاتصال
+Sync now,مزامنة الآن
+Sync log,سجل المزامنة
+Save Eat App settings,حفظ إعدادات إيت آب
+Eat App settings saved,تم حفظ إعدادات إيت آب
+Outlets,الفروع
+Status mapping,مطابقة الحالات
+Add outlet,إضافة فرع
+Add status,إضافة حالة
+Load statuses from Eat App,تحميل الحالات من إيت آب
+POS outlet,فرع نقطة البيع
+Eat App restaurant,مطعم إيت آب
+On,مفعل
+POS table,طاولة نقطة البيع
+Eat App table ID,رقم طاولة إيت آب
+Eat App table name,اسم طاولة إيت آب
+Eat App status,حالة إيت آب
+POS status,حالة نقطة البيع
+Send,إرسال
+Environment,البيئة
+Sandbox,تجريبية
+Production,إنتاج
+Concierge API token,رمز واجهة Concierge
+Group ID,رقم المجموعة
+Webhook secret,سر الويب هوك
+Webhook verification,التحقق من الويب هوك
+Signature header,ترويسة التوقيع
+Webhook URL (give this to Eat App),رابط الويب هوك (أعطه لإيت آب)
+Copy,نسخ
+Copied,تم النسخ
+Sync reservations with Eat App,مزامنة الحجوزات مع إيت آب
+Saved. Leave empty to keep it.,محفوظ. اتركه فارغًا للإبقاء عليه.
+Not set,غير محدد
+Retry,إعادة المحاولة
+Retry all failed,إعادة كل المحاولات الفاشلة
+View,عرض
+Queued again,أعيد إلى قائمة الإرسال
+Eat App sync log,سجل مزامنة إيت آب
+Direction,الاتجاه
+Event,الحدث
+For,لـ
+Status,الحالة
+Tries,المحاولات
+Error,الخطأ
+Inbound,وارد
+Outbound,صادر
+Pending,بالانتظار
+Failed,فشل
+Dead,متوقف
+Done,تم
+Ignored,متجاهل
+Processing,قيد المعالجة
+Nothing here,لا يوجد شيء
+Response,الاستجابة
+Request (guest details masked),الطلب (بيانات الضيف مخفية)
+Did not work. Check the token and try again.,لم ينجح. تحقق من الرمز وحاول مرة أخرى.
+never,أبدًا
+Last check: {0},آخر فحص: {0}
+"Eat App and Wddk bookings, table sync",حجوزات إيت آب وودك ومزامنة الطاولات
+Choose,اختر
+Press Test connection,اضغط اختبار الاتصال
+Tables of {0},طاولات {0}
+Setup,الإعداد
+Reservation,حجز
+This reservation is already seated,هذا الحجز جالس بالفعل
+Settle the bill first. Closing the bill completes the reservation.,سدّد الفاتورة أولًا. إغلاق الفاتورة ينهي الحجز.
+The guest has a running ticket. Cancel or settle the ticket first.,لدى الضيف طلب مفتوح. ألغِ الطلب أو سدّده أولًا.
+This reservation belongs to another outlet,هذا الحجز تابع لفرع آخر
+This reservation is already {0},هذا الحجز {0} بالفعل
+Unknown action,إجراء غير معروف
+Invalid signature,توقيع غير صالح
+Eat App API token is not set,رمز إيت آب غير محدد

@@ -94,6 +94,18 @@ def _publish(outlet, event, **data):
 	frappe.publish_realtime("rpos_update", {"outlet": outlet, "event": event, **data}, after_commit=True)
 
 
+def _eatapp(fn, *args):
+	"""Queue a change for Eat App (restaurant_pos.eatapp.outbound). Never fails or slows a POS action."""
+	try:
+		frappe.db.savepoint("rpos_eatapp")
+		from restaurant_pos.eatapp import outbound
+
+		getattr(outbound, fn)(*args)
+	except Exception:
+		frappe.db.rollback(save_point="rpos_eatapp")
+		frappe.log_error(title=f"Eat App: could not queue {fn}")
+
+
 # ERPNext role -> POS Role. Every POS user also gets the base "RPOS User" role (page + read access).
 ROLE_TYPE_ROLES = {
 	"Admin": "RPOS Admin",
@@ -919,6 +931,7 @@ def open_order(token, order_type="Dine-in", table=None, guests=1, customer=None)
 		t.status = "Occupied"
 		t.current_order = order.name
 		t.save(ignore_permissions=True)
+		_eatapp("order_event", order.name, "open")
 	_publish(o.name, "tables", by=staff.name)
 	return _order_dict(order)
 
@@ -969,6 +982,7 @@ def save_order(token, order, version, lines=None, send_kot=0, guests=None, custo
 	_publish(doc.outlet, "order", order=doc.name, by=staff.name)
 	if kots:
 		_publish(doc.outlet, "kot", kots=kots)
+	_eatapp("order_event", doc.name, "update")
 	res = _order_dict(doc)
 	# held tickets (prayer) are printed by the kitchen screen when they fire, not now
 	res["new_kots"] = [d for d in (get_kot(k) for k in kots) if d.get("status") != "Held"]
@@ -1079,6 +1093,7 @@ def void_item(token, order, version, row, qty, reason, manager_pin=None):
 		details=f"{qty} x {r.item_name} {r.variant or ''}",
 	)
 	_publish(doc.outlet, "order", order=doc.name, by=staff.name)
+	_eatapp("order_event", doc.name, "update")
 	return _order_dict(doc)
 
 
@@ -1110,6 +1125,7 @@ def cancel_order(token, order, version, reason, manager_pin=None):
 		from restaurant_pos.integrations import CANCELLED, notify
 
 		notify(doc.name, CANCELLED)
+	_eatapp("order_event", doc.name, "voided")
 	_publish(doc.outlet, "kot")
 	return True
 
@@ -1143,6 +1159,7 @@ def transfer_table(token, order, version, to_table):
 	doc.version = cint(doc.version) + 1
 	doc.save(ignore_permissions=True)
 	_log("Table Transfer", doc.outlet, staff.name, order=doc.name, details=f"{old} -> {t.name}")
+	_eatapp("table_moved", doc.name, [old] if old else [], [t.name])
 	_publish(doc.outlet, "tables", by=staff.name)
 	return _order_dict(doc)
 
@@ -1189,6 +1206,9 @@ def merge_orders(token, target_order, source_order):
 	source.version = cint(source.version) + 1
 	source.save(ignore_permissions=True)
 	_log("Table Merge", target.outlet, staff.name, order=target.name, details=f"{source.name} -> {target.name}")
+	# TODO(EATAPP-CONFIRM): merged tables are sent as extra service_table_ids on the target ticket; the source is voided
+	_eatapp("order_event", source.name, "voided")
+	_eatapp("order_event", target.name, "update")
 	_publish(target.outlet, "tables", by=staff.name)
 	return _order_dict(target)
 
@@ -1319,6 +1339,9 @@ def build_invoice(bill, o):
 	if o.cost_center:
 		si.cost_center = o.cost_center
 	si.remarks = _("Restaurant Bill {0} / Order {1}").format(bill.name or _("(draft)"), bill.order)
+	if bill.order and frappe.get_meta("Sales Invoice").has_field("rpos_eat_reservation_id"):
+		# traceability only (read-only custom field); does not affect totals, taxes or ZATCA
+		si.rpos_eat_reservation_id = frappe.db.get_value("RPOS Order", bill.order, "eat_reservation_id")
 	for it in bill.items:
 		row = {
 			"item_code": it.item_code,
@@ -1503,6 +1526,7 @@ def make_bill(token, order, rows=None, bill=None, discount_type=None, discount_v
 		_log("Discount", o.name, staff.name, approver, order=doc.name, bill=b.name, amount=b.discount_amount,
 			 reason=discount_reason, details=f"{discount_type} {discount_value}")
 	# The order stays "Open": it only becomes Paid when payment is completed (settle_bill).
+	_eatapp("order_event", b.order, "cheque_dropped")
 	return get_bill(b.name)
 
 
@@ -1650,6 +1674,10 @@ def settle_bill(token, bill, payments, idempotency_key=None):
 		from restaurant_pos.integrations import FINALIZED, notify
 
 		notify(order.name, FINALIZED)
+	if order.status == "Paid":
+		_eatapp("order_closed", order.name)
+	else:
+		_eatapp("order_event", order.name, "update")
 	_publish(o.name, "tables", by=staff.name)
 	return {"bill": get_bill(b.name), "order": _order_dict(order), "change": change}
 

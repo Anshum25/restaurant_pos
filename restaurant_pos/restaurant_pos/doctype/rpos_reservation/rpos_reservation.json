@@ -1,0 +1,271 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-02 12:00:00.000000",
+ "custom": 0,
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "outlet",
+  "guest_name",
+  "phone",
+  "email",
+  "customer",
+  "party_size",
+  "cb1",
+  "start_time",
+  "end_time",
+  "status",
+  "eat_status",
+  "channel",
+  "sb_tables",
+  "tables",
+  "eat_table_ids",
+  "cb2",
+  "order",
+  "seated_on",
+  "notes",
+  "prepaid_amount",
+  "sb_sync",
+  "eat_reservation_id",
+  "eat_reservation_key",
+  "eat_restaurant_id",
+  "cb3",
+  "sync_state",
+  "remote_updated_at",
+  "last_payload",
+  "pii_purged"
+ ],
+ "fields": [
+  {
+   "fieldname": "outlet",
+   "fieldtype": "Link",
+   "label": "Outlet",
+   "options": "RPOS Outlet",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "guest_name",
+   "fieldtype": "Data",
+   "label": "Guest Name",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "phone",
+   "fieldtype": "Data",
+   "label": "Phone"
+  },
+  {
+   "fieldname": "email",
+   "fieldtype": "Data",
+   "label": "Email"
+  },
+  {
+   "fieldname": "customer",
+   "fieldtype": "Link",
+   "label": "Customer",
+   "options": "Customer"
+  },
+  {
+   "fieldname": "party_size",
+   "fieldtype": "Int",
+   "label": "Party Size",
+   "default": "2",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "cb1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "start_time",
+   "fieldtype": "Datetime",
+   "label": "Start",
+   "in_list_view": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "end_time",
+   "fieldtype": "Datetime",
+   "label": "End"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Booked\nConfirmed\nArrived\nSeated\nCompleted\nCancelled\nNo-show\nWaitlist",
+   "default": "Booked",
+   "in_list_view": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "eat_status",
+   "fieldtype": "Data",
+   "label": "Eat App Status",
+   "read_only": 1
+  },
+  {
+   "fieldname": "channel",
+   "fieldtype": "Data",
+   "label": "Channel / Source",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "sb_tables",
+   "fieldtype": "Section Break",
+   "label": "Tables and ticket"
+  },
+  {
+   "fieldname": "tables",
+   "fieldtype": "Small Text",
+   "label": "POS Tables",
+   "description": "Comma separated RPOS Table names."
+  },
+  {
+   "fieldname": "eat_table_ids",
+   "fieldtype": "Small Text",
+   "label": "Eat App Table IDs",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "order",
+   "fieldtype": "Link",
+   "label": "POS Ticket (Order)",
+   "options": "RPOS Order",
+   "search_index": 1
+  },
+  {
+   "fieldname": "seated_on",
+   "fieldtype": "Datetime",
+   "label": "Seated On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "notes",
+   "fieldtype": "Small Text",
+   "label": "Notes"
+  },
+  {
+   "fieldname": "prepaid_amount",
+   "fieldtype": "Currency",
+   "label": "Pre-paid / Deposit",
+   "read_only": 1,
+   "description": "TODO(EATAPP-CONFIRM) shown only."
+  },
+  {
+   "fieldname": "sb_sync",
+   "fieldtype": "Section Break",
+   "label": "Eat App sync"
+  },
+  {
+   "fieldname": "eat_reservation_id",
+   "fieldtype": "Data",
+   "label": "Eat App Reservation ID",
+   "unique": 1,
+   "search_index": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "eat_reservation_key",
+   "fieldtype": "Data",
+   "label": "Eat App Reservation Key",
+   "read_only": 1
+  },
+  {
+   "fieldname": "eat_restaurant_id",
+   "fieldtype": "Data",
+   "label": "Eat App Restaurant ID",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "sync_state",
+   "fieldtype": "Select",
+   "label": "Sync State",
+   "options": "Synced\nPending\nError",
+   "default": "Synced",
+   "read_only": 1
+  },
+  {
+   "fieldname": "remote_updated_at",
+   "fieldtype": "Datetime",
+   "label": "Remote Updated At",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_payload",
+   "fieldtype": "Code",
+   "label": "Last Payload",
+   "options": "JSON",
+   "read_only": 1
+  },
+  {
+   "fieldname": "pii_purged",
+   "fieldtype": "Check",
+   "label": "Guest details removed (retention)",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "issingle": 0,
+ "istable": 0,
+ "links": [],
+ "modified": "2026-12-02 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Restaurant POS",
+ "name": "RPOS Reservation",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1,
+   "role": "System Manager"
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1,
+   "role": "RPOS Admin"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "role": "RPOS Manager",
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "RPOS User"
+  }
+ ],
+ "sort_field": "start_time",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "RES-.YY.-.#####",
+ "naming_rule": "Expression (old style)",
+ "title_field": "guest_name",
+ "show_title_field_in_link": 1
+}

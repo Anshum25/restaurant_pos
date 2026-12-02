@@ -5,9 +5,9 @@ const RPOS_V = "2.0.0";
 
 frappe.pages["rpos"].on_page_load = function (wrapper) {
 	frappe.require(
-		["/assets/restaurant_pos/css/rpos.css", "/assets/restaurant_pos/js/rpos_back.js", "/assets/restaurant_pos/js/rpos_ops.js"],
+		["/assets/restaurant_pos/css/rpos.css", "/assets/restaurant_pos/js/rpos_back.js", "/assets/restaurant_pos/js/rpos_ops.js", "/assets/restaurant_pos/js/rpos_eatapp.js"],
 		() => {
-			Object.assign(RPOS.prototype, window.RPOSBack || {}, window.RPOSOps || {});
+			Object.assign(RPOS.prototype, window.RPOSBack || {}, window.RPOSOps || {}, window.RPOSEatApp || {});
 			wrapper.rpos = new RPOS(wrapper);
 		}
 	);
@@ -83,6 +83,7 @@ const RP_NAV = [
 	[__("Service"), [
 		["dashboard", __("Command center"), "grid", "manage"],
 		["floor", __("Floors & tables"), "layout", "order", "waitlist"],
+		["reservations", __("Reservations"), "clock", "order"],
 		["pos", __("Point of sale"), "bag", "order"],
 		["kitchen", __("Kitchen display"), "monitor", "kitchen", "kitchen"],
 		["bills", __("Bills"), "receipt", "pay"],
@@ -235,6 +236,7 @@ class RPOS {
 				this._pt = setTimeout(() => this.load_panel(), 400);
 			}
 			if (d.event === "waitlist") return;
+			if (this.on_eatapp_event && this.on_eatapp_event(d)) return;
 			if (d.event === "online_order") {
 				// a new order from HungerStation / Jahez / Keeta... (via Deliverect) is already with the kitchen
 				if (!d.cancelled) {
@@ -313,7 +315,7 @@ class RPOS {
 		const t = this.boot.today || {};
 		this.$root.toggleClass("rp-collapsed", !!this.collapsed);
 		const page_icon = { dashboard: "grid", floor: "layout", order: "bag", kitchen: "monitor", bills: "receipt", menu: "book", requests: "clipboard",
-			purchasing: "truck", reports: "chart", masters: "layers", users: "users", settings: "sliders" }[screen] || "grid";
+			purchasing: "truck", reports: "chart", masters: "layers", users: "users", settings: "sliders", reservations: "clock" }[screen] || "grid";
 		this.$root.html(`<nav class="rp-side"></nav><div class="rp-main">
 			<header class="rp-head">
 				<div class="rp-head-l"><button class="rp-btn ghost icon rp-burger" data-a="collapse" title="${__("Menu")}">${icon("list")}</button>
@@ -402,6 +404,7 @@ class RPOS {
 		if (this.screen === "order" && this.dirty && this.cart.length) await this.save(false);
 		const go = {
 			floor: () => this.go_tables(),
+			reservations: () => this.go_reservations(),
 			kitchen: () => this.go_kitchen(),
 			bills: () => this.go_bills(),
 			menu: () => this.go_menu(),

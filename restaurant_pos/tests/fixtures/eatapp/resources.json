@@ -1,0 +1,5 @@
+{"data": {"reservation_statuses": [
+ {"key": "not_confirmed", "name": "Not confirmed"}, {"key": "confirmed", "name": "Confirmed"},
+ {"key": "seated", "name": "Seated"}, {"key": "finished", "name": "Finished"},
+ {"key": "no_show", "name": "No show"}, {"key": "canceled", "name": "Canceled"}],
+ "sources": ["eat_app", "wddk", "phone"], "tags": ["vip"]}}

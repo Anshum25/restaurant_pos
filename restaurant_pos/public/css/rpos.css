@@ -820,3 +820,25 @@
 .rp-steps-box code { padding: 1px 6px; border-radius: 5px; background: var(--rp-sunk); }
 .rp-copy { display: flex; gap: 6px; }
 .rp-copy input { flex: 1; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+
+/* ---------------------------------------------------------------- reservations (Eat App) — logical properties so RTL works */
+.rp-res-bar { align-items: center; gap: 8px; margin-block-end: 10px; }
+.rp-res-day { font-size: 16px; min-inline-size: 180px; text-align: center; }
+.rp-res-f { margin-block-end: 12px; }
+.rp-res-list { display: flex; flex-direction: column; gap: 8px; }
+.rp-res-row { display: flex; align-items: center; gap: 14px; padding: 12px 14px; background: var(--rp-card, #fff); border: 1px solid var(--rp-line, #e6e2d8); border-radius: 12px; border-inline-start: 4px solid var(--rp-blue); }
+.rp-res-row.seated { border-inline-start-color: var(--rp-green); }
+.rp-res-time { display: flex; flex-direction: column; align-items: center; min-inline-size: 56px; }
+.rp-res-time b { font-size: 18px; }
+.rp-res-time small { color: var(--rp-ink-2, #666); font-size: 12px; }
+.rp-res-main > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-block-end: 3px; }
+.rp-res-act { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.rp-res-tables .rp-opt.dim { opacity: .55; }
+.rp-sub-h { margin: 18px 0 8px; font-size: 14px; }
+.rp-adv { margin-block: 14px; }
+.rp-adv summary { cursor: pointer; font-weight: 600; margin-block-end: 8px; }
+.rp-scroll-x { overflow-x: auto; }
+.rp-ic.flip-x { transform: scaleX(-1); }
+[dir="rtl"] .rp-ic.flip-x { transform: none; }
+[dir="rtl"] .rp-res-bar .rp-ic:not(.flip-x) { transform: scaleX(-1); }
+@media (max-width: 760px) { .rp-res-row { flex-wrap: wrap; } .rp-res-act { inline-size: 100%; justify-content: flex-start; } }

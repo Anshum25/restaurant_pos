@@ -1,0 +1,15 @@
+{
+ "data": {
+  "id": "res-1001",
+  "type": "reservation",
+  "attributes": {
+   "key": "ABC123", "restaurant_id": "rest-olaya", "status": "seated", "covers": 4,
+   "start_time": "2026-12-02T20:00:00", "duration": 90, "source": "Wddk",
+   "first_name": "Noura", "last_name": "Alharbi", "phone": "+966500000001",
+   "table_ids": ["10ce8760-75e8-4514-9f6f-508eace277ef"],
+   "updated_at": "2026-12-02T17:05:00Z"
+  }
+ },
+ "meta": {"created_at": 1711523679.830612, "number": 257002, "event": "update_reservation",
+  "changes": {"status": ["confirmed", "seated"]}}
+}

@@ -1,0 +1,6 @@
+{"data": [
+ {"id": "res-2001", "type": "reservation", "attributes": {"status": "confirmed", "covers": 2, "start_time": "2026-12-02T19:00:00",
+  "first_name": "Faisal", "last_name": "Alqahtani", "phone": "+966500000002", "source": "eat_app", "updated_at": "2026-12-02T08:00:00Z"}},
+ {"id": "res-2002", "type": "reservation", "attributes": {"status": "not_confirmed", "covers": 6, "start_time": "2026-12-02T21:30:00",
+  "first_name": "Reem", "phone": "+966500000003", "source": "wddk", "updated_at": "2026-12-02T08:30:00Z"}}
+]}

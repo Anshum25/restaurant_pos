@@ -1,0 +1,58 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-02 12:00:00.000000",
+ "custom": 0,
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "eat_status",
+  "eat_label",
+  "pos_status",
+  "use_for_outbound"
+ ],
+ "fields": [
+  {
+   "fieldname": "eat_status",
+   "fieldtype": "Data",
+   "label": "Eat App Status",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "eat_label",
+   "fieldtype": "Data",
+   "label": "Eat App Label",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "pos_status",
+   "fieldtype": "Select",
+   "label": "POS Status",
+   "options": "Booked\nConfirmed\nArrived\nSeated\nCompleted\nCancelled\nNo-show\nWaitlist",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "use_for_outbound",
+   "fieldtype": "Check",
+   "label": "Send this status for the POS action",
+   "in_list_view": 1,
+   "description": "When the POS sets the POS status, this Eat App status is sent. Tick one row per POS status."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "issingle": 0,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-02 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Restaurant POS",
+ "name": "RPOS Eat App Status Map",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

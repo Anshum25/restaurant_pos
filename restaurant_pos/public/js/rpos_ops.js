@@ -563,6 +563,7 @@ window.RPOSOps = {
 			["Saudi", __("Setup"), __("Company, VAT, menu, floors")],
 			["Demo", __("Setup"), __("Sample data for client demos")],
 			["Online orders", __("Operations"), __("HungerStation, Jahez, Keeta via Deliverect")],
+			["Reservations", __("Operations"), __("Eat App and Wddk bookings, table sync")],
 		];
 		const cards = $grid.children(".rp-card").toArray().map((el, i) => {
 			const $h = $(el).find(".rp-card-h h3").first();

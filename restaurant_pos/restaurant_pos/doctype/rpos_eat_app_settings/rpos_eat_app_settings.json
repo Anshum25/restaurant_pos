@@ -1,0 +1,296 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-02 12:00:00.000000",
+ "custom": 0,
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "sb_conn",
+  "enabled",
+  "environment",
+  "api_host",
+  "api_token",
+  "group_id",
+  "cb_conn",
+  "webhook_secret",
+  "signature_mode",
+  "signature_header",
+  "event_id_header",
+  "sb_pos",
+  "pos_api_base",
+  "pos_api_token",
+  "cb_pos",
+  "pos_ticket_path",
+  "pos_table_move_path",
+  "pos_service_id",
+  "sb_rules",
+  "auto_open_ticket_on_seat",
+  "push_walk_ins",
+  "deposits_enabled",
+  "default_duration",
+  "cb_rules",
+  "poll_interval_minutes",
+  "poll_days_ahead",
+  "rate_limit_per_minute",
+  "max_attempts",
+  "pii_retention_days",
+  "sb_map",
+  "outlets",
+  "status_map",
+  "sb_state",
+  "last_sync_at",
+  "last_poll_result",
+  "last_webhook_at"
+ ],
+ "fields": [
+  {
+   "fieldname": "sb_conn",
+   "fieldtype": "Section Break",
+   "label": "Connection"
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled"
+  },
+  {
+   "fieldname": "environment",
+   "fieldtype": "Select",
+   "label": "Environment",
+   "options": "Sandbox\nProduction",
+   "default": "Sandbox"
+  },
+  {
+   "fieldname": "api_host",
+   "fieldtype": "Data",
+   "label": "API Host Override",
+   "description": "Leave empty: sandbox https://api.eat-sandbox.co, production https://api.eatapp.co. Set it to a mock server URL for testing."
+  },
+  {
+   "fieldname": "api_token",
+   "fieldtype": "Password",
+   "label": "Concierge API Token"
+  },
+  {
+   "fieldname": "group_id",
+   "fieldtype": "Data",
+   "label": "Group ID"
+  },
+  {
+   "fieldname": "cb_conn",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "webhook_secret",
+   "fieldtype": "Password",
+   "label": "Webhook Secret"
+  },
+  {
+   "fieldname": "signature_mode",
+   "fieldtype": "Select",
+   "label": "Webhook Verification",
+   "options": "HMAC-SHA256\nShared Secret Header\nShared Secret Query\nNone (development only)",
+   "default": "HMAC-SHA256",
+   "description": "TODO(EATAPP-CONFIRM): Eat App has not documented how webhooks are signed. Pick what Eat App tells you."
+  },
+  {
+   "fieldname": "signature_header",
+   "fieldtype": "Data",
+   "label": "Signature Header",
+   "default": "X-Eat-Signature"
+  },
+  {
+   "fieldname": "event_id_header",
+   "fieldtype": "Data",
+   "label": "Event ID Header",
+   "description": "Optional header carrying a unique delivery ID (used for de-duplication)."
+  },
+  {
+   "fieldname": "sb_pos",
+   "fieldtype": "Section Break",
+   "label": "POS Open API v3 (ticket sync)",
+   "description": "TODO(EATAPP-CONFIRM): paths and payload shape come from Eat App when the POS is onboarded as a provider."
+  },
+  {
+   "fieldname": "pos_api_base",
+   "fieldtype": "Data",
+   "label": "POS API Base URL",
+   "description": "e.g. https://api.eat-sandbox.co/pos/v3. Empty = ticket sync is off."
+  },
+  {
+   "fieldname": "pos_api_token",
+   "fieldtype": "Password",
+   "label": "POS API Token",
+   "description": "Empty = use the Concierge token."
+  },
+  {
+   "fieldname": "cb_pos",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "pos_ticket_path",
+   "fieldtype": "Data",
+   "label": "Ticket Path",
+   "default": "/tickets"
+  },
+  {
+   "fieldname": "pos_table_move_path",
+   "fieldtype": "Data",
+   "label": "Table Move Path",
+   "default": "/tickets/{ticket_id}/move"
+  },
+  {
+   "fieldname": "pos_service_id",
+   "fieldtype": "Data",
+   "label": "POS Service ID",
+   "description": "Our ID as a POS provider, if Eat App issues one (sent as pos_service_id)."
+  },
+  {
+   "fieldname": "sb_rules",
+   "fieldtype": "Section Break",
+   "label": "Behaviour"
+  },
+  {
+   "fieldname": "auto_open_ticket_on_seat",
+   "fieldtype": "Check",
+   "label": "Open a POS ticket when Eat App seats a reservation",
+   "default": "1"
+  },
+  {
+   "fieldname": "push_walk_ins",
+   "fieldtype": "Check",
+   "label": "Send walk-in tickets (no reservation) to Eat App",
+   "default": "0",
+   "description": "TODO(EATAPP-CONFIRM) Off until Eat App confirms walk-ins are accepted."
+  },
+  {
+   "fieldname": "deposits_enabled",
+   "fieldtype": "Check",
+   "label": "Show pre-paid amounts (design only)",
+   "default": "0",
+   "description": "TODO(EATAPP-CONFIRM) Deposits are only displayed; they are not posted to ERPNext."
+  },
+  {
+   "fieldname": "default_duration",
+   "fieldtype": "Int",
+   "label": "Default Duration (minutes)",
+   "default": "90"
+  },
+  {
+   "fieldname": "cb_rules",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "poll_interval_minutes",
+   "fieldtype": "Int",
+   "label": "Reconciliation Poll Every (minutes)",
+   "default": "5"
+  },
+  {
+   "fieldname": "poll_days_ahead",
+   "fieldtype": "Int",
+   "label": "Poll Days Ahead",
+   "default": "1"
+  },
+  {
+   "fieldname": "rate_limit_per_minute",
+   "fieldtype": "Int",
+   "label": "Rate Limit (requests / minute)",
+   "default": "60",
+   "description": "TODO(EATAPP-CONFIRM) about 60 according to a third party."
+  },
+  {
+   "fieldname": "max_attempts",
+   "fieldtype": "Int",
+   "label": "Max Send Attempts",
+   "default": "8"
+  },
+  {
+   "fieldname": "pii_retention_days",
+   "fieldtype": "Int",
+   "label": "Keep Guest Details For (days)",
+   "default": "180",
+   "description": "Saudi PDPL: guest name, phone and email on finished reservations are blanked after this many days."
+  },
+  {
+   "fieldname": "sb_map",
+   "fieldtype": "Section Break",
+   "label": "Mapping"
+  },
+  {
+   "fieldname": "outlets",
+   "fieldtype": "Table",
+   "label": "Outlets",
+   "options": "RPOS Eat App Outlet Map"
+  },
+  {
+   "fieldname": "status_map",
+   "fieldtype": "Table",
+   "label": "Status Mapping",
+   "options": "RPOS Eat App Status Map"
+  },
+  {
+   "fieldname": "sb_state",
+   "fieldtype": "Section Break",
+   "label": "Sync State"
+  },
+  {
+   "fieldname": "last_sync_at",
+   "fieldtype": "Datetime",
+   "label": "Last Successful Poll",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_poll_result",
+   "fieldtype": "Small Text",
+   "label": "Last Poll Result",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_webhook_at",
+   "fieldtype": "Datetime",
+   "label": "Last Webhook",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "issingle": 1,
+ "istable": 0,
+ "links": [],
+ "modified": "2026-12-02 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Restaurant POS",
+ "name": "RPOS Eat App Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1,
+   "role": "System Manager"
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1,
+   "role": "RPOS Admin"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

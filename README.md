@@ -249,3 +249,80 @@ sudo supervisorctl restart test2-web: test2-workers:   # Python changes (test2 o
 | Variable | `RUN_BENCH_STEPS` | optional, `1` = also migrate/build/restart |
 
 The server pulls with a read-only deploy key (`git@github-restaurant-pos:...` in `~/.ssh/config`).
+
+---
+
+## Reservations: Eat App integration (dine-in)
+
+Eat App is the reservation and table hub; bookings from Eat App, **Wddk** and other channels reach the POS through it.
+
+**Flow.** Booking → webhook (plus a reconciliation poll as backup) → **RPOS Reservation** → Reservations screen.
+Seated in Eat App or with **Seat** on the POS → a dine-in ticket opens on the mapped table carrying
+`eat_reservation_id` → items, bill (`cheque_dropped`), payment (`closed`), cancel (`voided`) and table moves go
+back to Eat App → ERPNext Sales Invoice and Payment Entry are created by the normal POS flow (the invoice gets a
+read-only `Eat App Reservation ID` field for traceability; totals, taxes and ZATCA e-invoicing are untouched).
+
+### Setup (Admin, no code)
+
+1. `bench migrate` (creates the DocTypes, the Sales Invoice field and the default status mapping).
+2. **/app/rpos → Settings → Reservations (Eat App)**:
+   * paste the **Concierge API token**, pick *Sandbox* first, press **Test connection** (calls `/groups` and `/restaurants`);
+   * under **Outlets** choose the Eat App restaurant for each POS outlet;
+   * give Eat App the **webhook URL** shown there and agree a **webhook secret** (enter it here);
+   * enter the **Eat App table ID** next to each POS table;
+   * press **Load statuses from Eat App** and check the **status mapping** (tick *Send* on the row used for each POS action);
+   * when Eat App onboards the POS as a provider, fill **Ticket sync (POS Open API)**. Until then only reservation
+     status is synced (seat / cancel / no-show / complete via `PATCH /concierge/v2/reservations/:id`).
+3. Tick **Sync reservations with Eat App** and save. Switch to *Production* only after the sandbox run below.
+
+Roles: settings and the sync log are **Admin** only; the Reservations screen and its actions are for Waiter,
+Cashier, Manager and Admin. Each action is written to the audit log.
+
+### How it behaves
+
+| Topic | Behaviour |
+|---|---|
+| Duplicates | Each webhook is stored once (unique key: event ID header, delivery `meta.number`, or `type:id:updated_at`); replays answer `duplicate` and change nothing. Reservations are unique on `eat_reservation_id`; guests are matched to Customers by phone, then e-mail. |
+| Out of order | An event older than the stored `updated_at` is ignored. |
+| Ownership | Eat App owns reservation data; the POS owns tickets and payments. A Paid or Cancelled POS order is never changed by Eat App. |
+| Eat App down | POS actions never wait for Eat App: changes are queued in **RPOS Eat App Sync Log** and sent after commit. Failures retry with backoff (30 s, 1, 2, 4 min … max 1 h); after *Max send attempts* the row is **Dead**, the Admin gets an Error Log entry and a POS toast, and can **Retry** from *Sync log*. |
+| Rate limit | One shared token bucket (default 60 requests/minute, configurable). When it is empty, rows wait instead of failing. |
+| Walk-ins | Not sent unless *Also send walk-in tickets* is ticked. |
+| Privacy (PDPL) | Only name, phone, e-mail, party size and notes are kept. Logs store a redacted copy (tokens removed, guest details masked) and the raw payload is cleared once it has been processed. A daily job blanks guest details on reservations older than *Keep guest details (days)* (default 180) and deletes processed logs after 30 days. |
+
+Scheduler: `eatapp.outbound.drain` and `eatapp.inbound.reconcile` run every minute (the poll itself runs every
+*Check Eat App every* minutes, for today plus *Days ahead*); `eatapp.inbound.purge_pii` runs daily.
+
+### Development and tests
+
+```bash
+# unit tests (no bench needed)
+python -m unittest restaurant_pos.tests.test_eatapp_core
+# integration tests (bench site, Eat App mocked)
+bench --site <test-site> run-tests --module restaurant_pos.tests.test_eatapp
+# local mock Eat App (Concierge v2 + POS v3, signed webhooks, outage switch)
+python -m restaurant_pos.eatapp.mock_server --port 8765 --secret dev-secret \
+    --webhook http://localhost:8000/api/method/restaurant_pos.eatapp.inbound.webhook
+#   settings: API host override http://localhost:8765, POS API base http://localhost:8765/pos/v3, secret dev-secret
+#   seat a mock booking:  curl -X POST "localhost:8765/_fire/res-mock-1?status=seated"
+#   simulate an outage:   curl -X POST "localhost:8765/_down?on=1"
+# end-to-end against the Eat App SANDBOX (refuses production)
+EATAPP_TOKEN=... python scripts/eatapp_sandbox_e2e.py
+```
+
+Code: `restaurant_pos/eatapp/` (`core.py` pure helpers, `client.py` HTTP + rate limit, `provider.py`
+`ReservationProvider` interface and `EatAppProvider`, `inbound.py`, `outbound.py`, `api.py`). Another reservation
+platform is one new `ReservationProvider` subclass.
+
+### Open items to CONFIRM with Eat App
+
+Everything below is configurable or tolerant in the code and marked `TODO(EATAPP-CONFIRM)`:
+
+1. **Webhook signing**: header name, algorithm (HMAC-SHA256 hex/base64 or shared secret) and whether a delivery/event ID header exists.
+2. **POS Open API v3**: onboarding of a custom POS as provider, token issuance, base URL, ticket and table-move paths, exact payload nesting (we send `order_id`, `reservation_id`, `table_name`, `start_time`, `end_time`, `subtotal`, `tax`, `discount`, `total_spend`, `ticket.status`, `service_table_ids`, `metadata.eat_reservation_id`), and the meaning of `pos_service_id`.
+3. **Reservation attributes**: names of source/channel (to tell **Wddk** bookings apart), guest fields, table IDs, `updated_at`, and the full status list from `/resources` (only `confirmed`, `seated`, `canceled` appear in the public docs).
+4. **Table and floor-plan IDs**: whether they are available by API or only in webhook payloads (today they are entered by hand per table).
+5. **Merged tables**: how Eat App wants a POS table merge reported (today: source ticket `voided`, target ticket updated with all tables).
+6. **Walk-ins**: whether walk-in tickets without a reservation should be sent.
+7. **Pre-paid reservations and deposits**: field names and accounting. Today amounts are only displayed (behind a setting) and never posted to ERPNext.
+8. **Rate limit** (about 60/min is a third-party figure) and **pagination** of `GET /reservations`.

@@ -47,6 +47,30 @@ def after_install():
 
 def after_migrate():
 	ensure_roles()
+	try:
+		ensure_eatapp()
+	except Exception:
+		frappe.log_error(title="Restaurant POS: Eat App setup skipped")
+
+
+def ensure_eatapp():
+	"""Read-only reference field on Sales Invoice + default status mapping (safe to run repeatedly)."""
+	from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+
+	create_custom_fields({"Sales Invoice": [{
+		"fieldname": "rpos_eat_reservation_id", "label": "Eat App Reservation ID", "fieldtype": "Data",
+		"insert_after": "remarks", "read_only": 1, "no_copy": 1, "print_hide": 1, "allow_on_submit": 1}]}, update=True)
+	if not frappe.db.exists("DocType", "RPOS Eat App Settings"):
+		return
+	from restaurant_pos.eatapp.core import DEFAULT_STATUS_MAP
+
+	s = frappe.get_single("RPOS Eat App Settings")
+	if not s.status_map:
+		for eat, pos, out in DEFAULT_STATUS_MAP:
+			s.append("status_map", {"eat_status": eat, "pos_status": pos, "use_for_outbound": out})
+		s.flags.ignore_permissions = True
+		s.save()
+	frappe.db.commit()
 
 
 def create_roles():

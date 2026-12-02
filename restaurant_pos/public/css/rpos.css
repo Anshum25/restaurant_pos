@@ -809,3 +809,14 @@
 .rp-qs .qs-tip { margin: 10px 0 0; font-size: 12px; }
 @media (max-width: 1300px) { .rp-head { grid-template-columns: minmax(0, 1fr) minmax(160px, 300px) auto; } .rp-qsearch span { display: none; } .rp-qsearch { width: 40px; justify-self: end; padding: 0 10px; } .rp-qsearch kbd { display: none; } }
 @media (max-width: 1100px) { .rp-head-r .rp-today:not(.rp-prayer) { display: none; } .rp-pageic { display: none; } }
+
+/* ================================================================== online orders */
+.rp-online { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 16px 4px; padding: 10px 12px; border-radius: 10px; background: #f3f6fc; border: 1px solid #d5ddef; }
+.rp-online small { flex-basis: 100%; color: var(--rp-ink-2); font-size: 12.5px; }
+.rp-online small.nt { color: var(--rp-red); font-weight: 600; }
+.rp-online .rp-badge .rp-ic { width: 13px; height: 13px; }
+.rp-steps-box { padding: 12px 14px; margin-bottom: 14px; border-radius: 10px; background: #fbfbf9; border: 1px solid var(--rp-line); font-size: 13px; }
+.rp-steps-box ol { margin: 6px 0 0; padding-left: 18px; }
+.rp-steps-box code { padding: 1px 6px; border-radius: 5px; background: var(--rp-sunk); }
+.rp-copy { display: flex; gap: 6px; }
+.rp-copy input { flex: 1; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }

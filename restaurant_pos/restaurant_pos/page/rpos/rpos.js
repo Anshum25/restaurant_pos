@@ -235,6 +235,14 @@ class RPOS {
 				this._pt = setTimeout(() => this.load_panel(), 400);
 			}
 			if (d.event === "waitlist") return;
+			if (d.event === "online_order") {
+				// a new order from HungerStation / Jahez / Keeta... (via Deliverect) is already with the kitchen
+				if (!d.cancelled) {
+					frappe.utils.play_sound && frappe.utils.play_sound("incoming-call");
+					this.toast(__("New {0} order #{1} sent to the kitchen", [d.channel || __("online"), d.display || ""]));
+				} else this.toast(__("An online order was cancelled by the platform"));
+				return;
+			}
 			if (this.screen === "floor" && !this.editing) {
 				clearTimeout(this._tt);
 				this._tt = setTimeout(() => this.load_tables(), 300);
@@ -1059,7 +1067,11 @@ class RPOS {
 				<div class="acts"><button class="rp-btn sm" data-a="guests">${icon("users")} ${o.guests}</button>
 				<button class="rp-btn sm" data-a="more">${icon("more")} ${__("More")}</button></div></div>
 			<div class="rp-lines">
-				${o.customer && o.customer !== this.boot.outlet.customer ? `<div class="rp-sec">${icon("user")} ${esc(o.customer)}</div>` : ""}
+				${o.channel_name ? `<div class="rp-online"><span class="rp-badge dark">${icon("truck")} ${esc(o.channel_name)} #${esc(o.channel_display_id || "")}</span>
+					${o.external_paid ? `<span class="rp-badge ok">${__("Paid online")}</span>` : `<span class="rp-badge warn">${__("Collect payment")}</span>`}
+					${o.delivery_address ? `<small>${esc(o.delivery_address).replace(/\n/g, " · ")}</small>` : ""}
+					${o.external_note ? `<small class="nt">${__("Note")}: ${esc(o.external_note)}</small>` : ""}</div>`
+				: o.customer && o.customer !== this.boot.outlet.customer ? `<div class="rp-sec">${icon("user")} ${esc(o.customer)}</div>` : ""}
 				${this.cart.length ? `<div class="rp-sec">${__("New items (not sent)")}</div>` : ""}
 				${this.cart
 					.map(
@@ -1375,6 +1387,10 @@ class RPOS {
 		const refs = {};
 		let split_n = 0;
 		const cash = modes.find((p) => p.is_cash);
+		// paid on the delivery app: preselect the "paid online" method for the full amount
+		const online = this.order && this.order.name === bill.order && this.order.external_paid ? this.order : null;
+		const online_mode = online && modes.find((p) => p.mode === this.boot.outlet.online_payment_mode);
+		if (online_mode) paid[online_mode.mode] = Math.round(bill.payable_amount * 100) / 100;
 		const r2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
 		const total_paid = () => r2(Object.values(paid).reduce((s, v) => s + (Number(v) || 0), 0));
 		const mode_icon = (p) => icon(p.is_cash ? "package" : p.is_credit ? "user" : "card");
@@ -1434,7 +1450,8 @@ class RPOS {
 		const m = this.modal({
 			title: __("Payment · {0}", [b.table_name || __(b.order_type)]),
 			xwide: true,
-			body: `<div class="rp-pay2"><div class="rp-psum">${sum_html(b)}</div><div class="rp-ppay">${pay_html(b)}</div></div>`,
+			body: `${online ? `<div class="rp-balance ok" style="margin:0 0 14px;font-size:15px">${__("Paid online on {0} (order #{1}). Confirm to close the bill.", [esc(online.channel_name || ""), esc(online.channel_display_id || "")])}</div>` : ""}
+				<div class="rp-pay2"><div class="rp-psum">${sum_html(b)}</div><div class="rp-ppay">${pay_html(b)}</div></div>`,
 			footer: `<span class="rp-muted grow">${esc(b.name)}</span><button class="rp-btn" data-x>${__("Cancel")}</button>
 				<button class="rp-btn green big rp-charge" data-settle style="min-width:260px">${charge_label()}</button>`,
 			// closed without paying: throw the draft away so no bill is left behind

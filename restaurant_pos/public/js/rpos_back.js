@@ -1337,6 +1337,7 @@ window.RPOSBack = {
 				<div class="rp-toolbar"><button class="rp-btn primary" data-st="demo-load">${icon("download")} ${__("Load demo data")}</button>
 				<button class="rp-btn danger" data-st="demo-clear">${icon("trash")} ${__("Remove demo data")}</button></div>
 			</div></div>
+			<div class="rp-card"><div class="rp-card-h"><h3>${icon("truck")} ${__("Online orders")}</h3></div><div class="rp-card-b rp-online-set"><p class="rp-muted">${__("Loading...")}</p></div></div>
 			<div class="rp-card"><div class="rp-card-h"><h3>${icon("moon")} ${__("Prayer times: dip and bounce")}</h3></div><div class="rp-card-b">
 				<p class="rp-muted">${__("Prayer times come from AlAdhan (Umm al-Qura, method 4) for this outlet's location and are cached for 30 days, so the POS keeps working offline.")}</p>
 				${chk("s-pa", st.prayer_automation == null ? 1 : st.prayer_automation, __("Prayer-time automation"))}
@@ -1347,6 +1348,7 @@ window.RPOSBack = {
 			</div></div>
 		</div><div style="position:sticky;bottom:0;padding:14px 0;text-align:right"><button class="rp-btn primary big" data-st="save">${icon("check")} ${__("Save settings")}</button></div></div>`);
 		this.enhance_settings && this.enhance_settings($c);
+		this.render_online_settings && this.render_online_settings($c.find(".rp-online-set"));
 		const v = (cls) => $c.find(cls).val();
 		const c = (cls) => ($c.find(cls).is(":checked") ? 1 : 0);
 		const plat_row = (p = {}) => `<tr><td><input class="p-c" list="rp-plat-list" value="${esc(p.customer || "")}" style="width:100%;text-align:left" placeholder="${__("Customer")}"></td>

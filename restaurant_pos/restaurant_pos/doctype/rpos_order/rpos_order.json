@@ -29,7 +29,17 @@
   "cancel_reason",
   "posting_date",
   "is_demo",
-  "prebill_printed"
+  "prebill_printed",
+  "sb_channel",
+  "channel_source",
+  "channel_name",
+  "channel_display_id",
+  "external_order_id",
+  "cb_channel",
+  "external_paid",
+  "external_total",
+  "channel_status",
+  "external_note"
  ],
  "fields": [
   {
@@ -174,13 +184,72 @@
    "fieldtype": "Check",
    "label": "Pre-bill printed",
    "read_only": 1
+  },
+  {
+   "fieldname": "sb_channel",
+   "fieldtype": "Section Break",
+   "label": "Online order",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "channel_source",
+   "fieldtype": "Data",
+   "label": "Source",
+   "read_only": 1
+  },
+  {
+   "fieldname": "channel_name",
+   "fieldtype": "Data",
+   "label": "Platform",
+   "read_only": 1
+  },
+  {
+   "fieldname": "channel_display_id",
+   "fieldtype": "Data",
+   "label": "Platform order number",
+   "read_only": 1
+  },
+  {
+   "fieldname": "external_order_id",
+   "fieldtype": "Data",
+   "label": "External order ID",
+   "read_only": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "cb_channel",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "external_paid",
+   "fieldtype": "Check",
+   "label": "Paid online",
+   "read_only": 1
+  },
+  {
+   "fieldname": "external_total",
+   "fieldtype": "Currency",
+   "label": "Total on platform",
+   "read_only": 1
+  },
+  {
+   "fieldname": "channel_status",
+   "fieldtype": "Int",
+   "label": "Last status sent",
+   "read_only": 1
+  },
+  {
+   "fieldname": "external_note",
+   "fieldtype": "Small Text",
+   "label": "Customer note",
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 0,
  "istable": 0,
  "links": [],
- "modified": "2026-11-30 18:00:00.000000",
+ "modified": "2026-12-02 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Order",

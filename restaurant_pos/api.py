@@ -303,6 +303,7 @@ def get_boot():
 			"service_charge_percent": o.service_charge_percent,
 			"packaging_charge": o.packaging_charge,
 			"has_tip_account": bool(o.tip_account),
+			"online_payment_mode": o.get("deliverect_payment_mode"),
 			"customer": o.customer,
 			"payment_modes": [
 				{"mode": p.mode_of_payment, "is_cash": p.is_cash, "is_credit": p.is_credit} for p in o.payment_modes
@@ -604,7 +605,8 @@ def get_active_orders(outlet=None):
 	rows = frappe.get_all(
 		"RPOS Order",
 		filters={"outlet": o.name, "status": ["in", ACTIVE_ORDER]},
-		fields=["name", "order_type", "table", "status", "net_total", "creation", "customer", "waiter"],
+		fields=["name", "order_type", "table", "status", "net_total", "creation", "customer", "waiter", "channel_name",
+				"channel_display_id", "external_paid"],
 		order_by="creation desc",
 		limit=200,
 	)
@@ -979,6 +981,8 @@ def _make_kots(order, staff):
 		return []
 	order.kot_round = cint(order.kot_round) + 1
 	table_name = frappe.db.get_value("RPOS Table", order.table, "table_name") if order.table else order.order_type
+	if not order.table and order.get("channel_name"):
+		table_name = f"{order.channel_name} #{order.get('channel_display_id') or ''}".strip(" #")  # e.g. HungerStation #4821
 	by_station = defaultdict(list)
 	for r in pending:
 		by_station[r.station or ""].append(r)
@@ -1102,6 +1106,10 @@ def cancel_order(token, order, version, reason, manager_pin=None):
 	_free_tables(doc, cleaning=False)
 	_log("Order Cancel", doc.outlet, staff.name, approver, order=doc.name, amount=doc.net_total, reason=reason)
 	_publish(doc.outlet, "tables", by=staff.name)
+	if doc.get("external_order_id"):
+		from restaurant_pos.integrations import CANCELLED, notify
+
+		notify(doc.name, CANCELLED)
 	_publish(doc.outlet, "kot")
 	return True
 
@@ -1251,6 +1259,15 @@ def set_kot_status(token, kot, status):
 	order.version = cint(order.version) + 1
 	order.save(ignore_permissions=True)
 	_publish(k.outlet, "kot", kots=[k.name], status=status, table=k.table_name, order=k.order)
+	if order.get("external_order_id"):
+		# tell the delivery platform: ready for pickup, then picked up (finalized)
+		live = frappe.get_all("RPOS KOT", filters={"order": order.name, "status": ["!=", "Cancelled"]}, pluck="status")
+		from restaurant_pos.integrations import FINALIZED, READY, notify
+
+		if live and all(s == "Served" for s in live):
+			notify(order.name, FINALIZED)
+		elif live and all(s in ("Ready", "Served") for s in live):
+			notify(order.name, READY)
 	return True
 
 
@@ -1629,6 +1646,10 @@ def settle_bill(token, bill, payments, idempotency_key=None):
 		_free_tables(order)
 	order.version = cint(order.version) + 1
 	order.save(ignore_permissions=True)
+	if order.status == "Paid" and order.get("external_order_id"):
+		from restaurant_pos.integrations import FINALIZED, notify
+
+		notify(order.name, FINALIZED)
 	_publish(o.name, "tables", by=staff.name)
 	return {"bill": get_bill(b.name), "order": _order_dict(order), "change": change}
 
@@ -1906,6 +1927,12 @@ def toggle_item_availability(token, menu_item, available):
 	frappe.db.set_value("RPOS Menu Item", menu_item, "available", cint(available))
 	frappe.clear_document_cache("RPOS Menu Item", menu_item)
 	_publish(_outlet().name, "menu")
+	try:
+		from restaurant_pos.integrations import snooze
+
+		snooze(menu_item, available)  # sold out here = snoozed on the delivery apps
+	except Exception:
+		frappe.log_error(title="Restaurant POS: Deliverect snooze")
 	return True
 
 

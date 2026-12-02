@@ -181,7 +181,7 @@ window.RPOSOps = {
 		const tq = orders.filter((r) => r.order_type !== "Dine-in");
 		$p.find(".rp-tq-n").text(tq.length);
 		$p.find(".rp-tq-list").html(tq.length
-			? tq.map((r) => `<button class="rp-wl" data-tq="${esc(r.name)}"><div class="grow" style="text-align:left"><b>${esc(__(r.order_type))}</b> <small style="display:inline">${esc(r.name)}</small>
+			? tq.map((r) => `<button class="rp-wl" data-tq="${esc(r.name)}"><div class="grow" style="text-align:left"><b>${esc(r.channel_name ? `${r.channel_name} #${r.channel_display_id || ""}` : __(r.order_type))}</b> <small style="display:inline">${esc(r.channel_name ? (r.external_paid ? __("paid online") : __("collect payment")) : r.name)}</small>
 				<small>${frappe.datetime.prettyDate(r.creation)}${r.customer && r.customer !== this.boot.outlet.customer ? " · " + esc(r.customer) : ""}</small></div>
 				<span class="rp-badge ${r.status === "On Hold" ? "warn" : ""}">${__(r.status)}</span><b class="rp-num">${this.fmt(r.net_total)}</b></button>`).join("")
 			: `<p class="rp-muted rp-pempty">${__("No open takeaway or delivery orders")}</p>`);
@@ -483,6 +483,71 @@ window.RPOSOps = {
 		});
 	},
 
+	// ================================================================== online orders (Deliverect) settings
+	async render_online_settings($b) {
+		if (!$b.length) return;
+		let d;
+		try {
+			d = await this.call("integrations.get_online_settings", {}, false);
+		} catch (e) {
+			return $b.html(`<p class="rp-muted">${__("Online orders are not available.")}</p>`);
+		}
+		const v = d.values;
+		const sec = (f) => (d.secrets_set[f] ? __("Saved. Leave empty to keep it.") : __("Not set"));
+		const copy = (label, url) => `<div class="rp-field"><label>${label}</label><div class="rp-copy"><input class="rp-input" value="${esc(url)}" readonly><button class="rp-btn sm" data-copy="${esc(url)}">${__("Copy")}</button></div></div>`;
+		$b.html(`
+			<p class="rp-muted" style="margin-top:0">${__("Orders from HungerStation, Jahez, Keeta and other apps arrive through Deliverect, go straight to the kitchen display and show in the takeaway & delivery queue. Status (accepted, ready, picked up, cancelled) goes back to the app automatically.")}</p>
+			<div class="rp-steps-box"><b>${__("Setup")}</b><ol>
+				<li>${__("The restaurant signs up with Deliverect and links its delivery apps there.")}</li>
+				<li>${__("In Deliverect location settings, set the POS location ID to")} <code>${esc(d.outlet)}</code> ${__("and the registration URL below.")}</li>
+				<li>${__("Enter the API client ID and secret from Deliverect, save, then press Test connection and Send menu.")}</li></ol></div>
+			${copy(__("Registration URL (give this to Deliverect)"), d.urls.register)}
+			<label class="rp-check"><input type="checkbox" class="o-en" ${v.deliverect_enabled ? "checked" : ""}> ${__("Receive online orders for this outlet")}</label>
+			<div class="rp-grid2"><div class="rp-field"><label>${__("Environment")}</label><select class="rp-input o-env">${["Staging", "Production"].map((x) => `<option ${v.deliverect_environment === x ? "selected" : ""}>${x}</option>`).join("")}</select></div>
+				<div class="rp-field"><label>${__("Paid-online orders are closed with")}</label><select class="rp-input o-pm"><option value="">${__("Choose a payment method")}</option>${d.payment_modes.map((x) => `<option ${v.deliverect_payment_mode === x ? "selected" : ""}>${esc(x)}</option>`).join("")}</select></div></div>
+			<div class="rp-grid2"><div class="rp-field"><label>${__("Deliverect account ID")}</label><input class="rp-input o-acc" value="${esc(v.deliverect_account_id || "")}" placeholder="${__("from the Deliverect dashboard")}"></div>
+				<div class="rp-field"><label>${__("Deliverect location ID (required)")}</label><input class="rp-input o-loc" value="${esc(v.deliverect_location_id || "")}" placeholder="${__("from the Deliverect dashboard")}"></div></div>
+			<div class="rp-grid2"><div class="rp-field"><label>${__("API client ID")}</label><input class="rp-input o-cid" value="${esc(v.deliverect_client_id || "")}" autocomplete="off"></div>
+				<div class="rp-field"><label>${__("API client secret")} <small>${sec("deliverect_client_secret")}</small></label><input class="rp-input o-csec" type="password" autocomplete="new-password"></div></div>
+			<div class="rp-field"><label>${__("Webhook secret (production)")} <small>${sec("deliverect_webhook_secret")}</small></label><input class="rp-input o-wsec" type="password" autocomplete="new-password" placeholder="${__("Production only. Staging uses the location ID.")}"></div>
+			<div class="rp-field"><label>${__("Channel names (one per line: number = name)")}</label><textarea class="rp-input o-map" rows="3" placeholder="10 = HungerStation&#10;11 = Jahez">${esc(v.deliverect_channel_map || "")}</textarea></div>
+			<label class="rp-check"><input type="checkbox" class="o-auto" ${v.deliverect_auto_accept == null || v.deliverect_auto_accept ? "checked" : ""}> ${__("Accept orders automatically and send them to the kitchen")}</label>
+			<div class="rp-toolbar"><button class="rp-btn primary" data-on="save">${icon("check")} ${__("Save online orders")}</button>
+				<button class="rp-btn" data-on="test">${icon("refresh")} ${__("Test connection")}</button>
+				<button class="rp-btn" data-on="menu">${icon("upload")} ${__("Send menu to Deliverect")}</button>
+				<button class="rp-btn gold" data-on="order">${icon("bag")} ${__("Send test order")}</button></div>
+			<p class="rp-muted o-msg" style="margin:4px 0 0">${__("{0} online orders today", [d.today])}</p>`);
+		const msg = (t, bad) => $b.find(".o-msg").text(t).css("color", bad ? "var(--rp-red)" : "");
+		$b.off("click.on").on("click.on", "[data-copy]", (e) => {
+			navigator.clipboard && navigator.clipboard.writeText(e.currentTarget.dataset.copy);
+			this.toast(__("Copied"));
+		});
+		$b.on("click.on", "[data-on]", async (e) => {
+			const a = e.currentTarget.dataset.on;
+			try {
+				if (a === "save") {
+					await this.call("integrations.save_online_settings", { values: {
+						deliverect_enabled: $b.find(".o-en").is(":checked") ? 1 : 0, deliverect_environment: $b.find(".o-env").val(),
+						deliverect_payment_mode: $b.find(".o-pm").val(), deliverect_account_id: $b.find(".o-acc").val().trim(),
+						deliverect_location_id: $b.find(".o-loc").val().trim(), deliverect_client_id: $b.find(".o-cid").val().trim(),
+						deliverect_client_secret: $b.find(".o-csec").val(), deliverect_webhook_secret: $b.find(".o-wsec").val(),
+						deliverect_channel_map: $b.find(".o-map").val(), deliverect_auto_accept: $b.find(".o-auto").is(":checked") ? 1 : 0 } });
+					this.toast(__("Online order settings saved"));
+					await this.load_boot(true);
+					return this.render_online_settings($b);
+				}
+				if (a === "test") msg(await this.call("integrations.test_connection", {}));
+				if (a === "menu") msg(await this.call("integrations.push_menu_now", {}));
+				if (a === "order") {
+					const r = await this.call("integrations.send_test_order", {});
+					msg(__("Test {0} order #{1}: {2}. It is on the kitchen display now.", [r.platform, r.number, r.result]));
+				}
+			} catch (err) {
+				msg(__("Did not work. Check the keys and try again."), true);
+			}
+		});
+	},
+
 	// ================================================================== settings: section list + one form at a time
 	enhance_settings($c) {
 		const $grid = $c.find(".rp-setgrid");
@@ -497,6 +562,7 @@ window.RPOSOps = {
 			["Workforce", __("Operations"), __("GOSI and expat levy rates")],
 			["Saudi", __("Setup"), __("Company, VAT, menu, floors")],
 			["Demo", __("Setup"), __("Sample data for client demos")],
+			["Online orders", __("Operations"), __("HungerStation, Jahez, Keeta via Deliverect")],
 		];
 		const cards = $grid.children(".rp-card").toArray().map((el, i) => {
 			const $h = $(el).find(".rp-card-h h3").first();

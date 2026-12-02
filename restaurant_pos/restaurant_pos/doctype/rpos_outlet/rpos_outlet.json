@@ -47,7 +47,19 @@
   "sb_pay",
   "payment_modes",
   "sb_dlv",
-  "delivery_platforms"
+  "delivery_platforms",
+  "sb_online",
+  "deliverect_enabled",
+  "deliverect_environment",
+  "deliverect_account_id",
+  "deliverect_location_id",
+  "deliverect_auto_accept",
+  "cb_online",
+  "deliverect_client_id",
+  "deliverect_client_secret",
+  "deliverect_webhook_secret",
+  "deliverect_payment_mode",
+  "deliverect_channel_map"
  ],
  "fields": [
   {
@@ -278,13 +290,80 @@
    "fieldtype": "Table",
    "label": "Delivery Platforms",
    "options": "RPOS Delivery Platform"
+  },
+  {
+   "fieldname": "sb_online",
+   "fieldtype": "Section Break",
+   "label": "Online orders (Deliverect)",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "deliverect_enabled",
+   "fieldtype": "Check",
+   "label": "Receive online orders from Deliverect"
+  },
+  {
+   "fieldname": "deliverect_environment",
+   "fieldtype": "Select",
+   "label": "Environment",
+   "options": "Staging\nProduction",
+   "default": "Staging"
+  },
+  {
+   "fieldname": "deliverect_account_id",
+   "fieldtype": "Data",
+   "label": "Deliverect Account ID"
+  },
+  {
+   "fieldname": "deliverect_location_id",
+   "fieldtype": "Data",
+   "label": "Deliverect Location ID",
+   "description": "Required. Copy it from the Deliverect dashboard (Locations)."
+  },
+  {
+   "fieldname": "deliverect_auto_accept",
+   "fieldtype": "Check",
+   "label": "Accept online orders automatically",
+   "default": "1"
+  },
+  {
+   "fieldname": "cb_online",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "deliverect_client_id",
+   "fieldtype": "Data",
+   "label": "API Client ID"
+  },
+  {
+   "fieldname": "deliverect_client_secret",
+   "fieldtype": "Password",
+   "label": "API Client Secret"
+  },
+  {
+   "fieldname": "deliverect_webhook_secret",
+   "fieldtype": "Password",
+   "label": "Webhook HMAC Secret",
+   "description": "Production: the secret from Deliverect integration settings. Staging signs with the Deliverect Location ID above."
+  },
+  {
+   "fieldname": "deliverect_payment_mode",
+   "fieldtype": "Link",
+   "label": "Payment method for orders paid online",
+   "options": "Mode of Payment"
+  },
+  {
+   "fieldname": "deliverect_channel_map",
+   "fieldtype": "Small Text",
+   "label": "Channel names",
+   "description": "One per line: channel number = name, e.g. 10 = HungerStation. Unknown channels show as Deliverect."
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 0,
  "istable": 0,
  "links": [],
- "modified": "2026-11-30 10:00:00.000000",
+ "modified": "2026-12-02 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Outlet",

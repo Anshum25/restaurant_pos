@@ -160,6 +160,28 @@ def _ml(en, ar=None):
 	return {"translations": t}
 
 
+def drop_negative(items, groups):
+	"""Grubtech refuses prices below 0 (e.g. a "No rice -2" modifier). Leave those dishes / modifiers out, drop groups
+	left empty and their links on dishes. -> (items, groups, skipped names). Inputs are not changed."""
+	g = lambda o, k, d=None: o.get(k, d) if isinstance(o, dict) else getattr(o, k, d)  # noqa: E731
+	skipped = [g(i, "item_name") or g(i, "item") for i in items if float(g(i, "rate") or 0) < 0]
+	out_groups, kept = [], set()
+	for grp in groups:
+		opts = [m for m in (g(grp, "options") or []) if float(g(m, "price") or 0) >= 0]
+		skipped += [g(m, "name") for m in (g(grp, "options") or []) if float(g(m, "price") or 0) < 0]
+		if opts:
+			out_groups.append({"name": g(grp, "name"), "min": g(grp, "min"), "max": g(grp, "max"), "options": opts})
+			kept.add(g(grp, "name"))
+	out_items = []
+	for i in items:
+		if float(g(i, "rate") or 0) < 0:
+			continue
+		row = dict(i)
+		row["groups"] = [x for x in (g(i, "groups") or []) if x in kept]
+		out_items.append(row)
+	return out_items, out_groups, skipped
+
+
 def menu_payload(store_id, integration_id, currency, items, groups, request_id=None):
 	"""POS menu -> POST /menu/v2/items. `items`/`groups` come from channels.orders.menu_rows (plain dicts work too).
 	Menus (categories, hours) are then built in Grub Center from these items."""

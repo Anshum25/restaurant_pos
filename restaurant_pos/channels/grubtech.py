@@ -224,9 +224,12 @@ def push_menu(outlet):
 	o = m.outlet
 	if not (o.grubtech_store_id and _api_key(outlet, "/menu/")):
 		frappe.throw(_("Set the Grubtech Store ID and Menu Item API key first"))
-	body = core.menu_payload(o.grubtech_store_id, o.grubtech_integration_id, _currency(outlet), m.dishes, m.groups)
+	if not o.grubtech_integration_id:
+		frappe.throw(_("Set the Grubtech Integration ID first (Grubtech requires it for the menu)"))
+	dishes, groups, skipped = core.drop_negative(m.dishes, m.groups)
+	body = core.menu_payload(o.grubtech_store_id, o.grubtech_integration_id, _currency(outlet), dishes, groups)
 	res = _api(outlet, "POST", "/menu/v2/items", body)
-	return {"products": len(m.dishes), "modifiers": sum(len(g.options) for g in m.groups), "response": res}
+	return {"products": len(dishes), "modifiers": sum(len(g["options"]) for g in groups), "skipped": skipped, "response": res}
 
 
 # --------------------------------------------------------------------------- admin screen
@@ -289,7 +292,10 @@ def save_settings(values):
 @frappe.whitelist()
 def push_menu_now():
 	r = push_menu(_admin_outlet().name)
-	return _("Sent {0} dishes and {1} modifiers to Grubtech. Build the menu from them in Grub Center.").format(r["products"], r["modifiers"])
+	text = _("Sent {0} dishes and {1} modifiers to Grubtech. Build the menu from them in Grub Center.").format(r["products"], r["modifiers"])
+	if r["skipped"]:
+		text += " " + _("Not sent (price below 0, Grubtech does not allow it): {0}").format(", ".join(map(str, r["skipped"])))
+	return text
 
 
 @frappe.whitelist()

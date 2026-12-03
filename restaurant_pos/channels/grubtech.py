@@ -319,6 +319,24 @@ def save_settings(values):
 # Grubtech's preset sandbox menu (Sandbox -> Create sandbox site). The Item codes are Grubtech's item ids, so test
 # orders from the sandbox Test Order App match these dishes by code.
 SANDBOX_DISHES = (("MenuItem100", "Veg Pizza", 20, "Veg"), ("MenuItem101", "Chicken Pizza", 30, "Non-Veg"))
+# Photo and menu text for them, so the dishes look real in Grub Center and in the test apps. The photos ship with the
+# app (public/images/sandbox, see CREDITS.txt there) and are sent to Grubtech as full https links.
+SANDBOX_DETAILS = {
+	"MenuItem100": {
+		"item_name_ar": "بيتزا خضار",
+		"description": "Stone-baked thin crust with tomato sauce, mozzarella, mushrooms, zucchini, bell peppers, "
+					   "fresh tomato and green olives. 12 inch, serves 1-2.",
+		"image": "/assets/restaurant_pos/images/sandbox/veg-pizza.jpg",
+		"calories": 820, "prep_time": 15, "is_signature": 0,
+	},
+	"MenuItem101": {
+		"item_name_ar": "بيتزا دجاج",
+		"description": "Stone-baked thin crust with tomato sauce, mozzarella and roast chicken, finished with garlic, "
+					   "rosemary and black pepper. 12 inch, serves 1-2.",
+		"image": "/assets/restaurant_pos/images/sandbox/chicken-pizza.jpg",
+		"calories": 980, "prep_time": 15, "is_signature": 1,
+	},
+}
 SANDBOX_CATEGORY = "Grubtech Sandbox"
 SANDBOX_GROUP = "Grubtech Sandbox Extras"
 SANDBOX_MODIFIERS = (("Cheese", 10), ("Sauce", 5))
@@ -339,20 +357,30 @@ def add_sandbox_dishes():
 		frappe.get_doc({"doctype": "RPOS Modifier Group", "group_name": SANDBOX_GROUP, "min_select": 0,
 						"max_select": len(SANDBOX_MODIFIERS),
 						"modifiers": [{"modifier_name": n, "price": p} for n, p in SANDBOX_MODIFIERS]}).insert(ignore_permissions=True)
-	made = []
+	made, updated = [], []
 	for code, name, rate, food in SANDBOX_DISHES:
+		details = SANDBOX_DETAILS.get(code, {})
 		if frappe.db.exists("RPOS Menu Item", code):
+			# made by an earlier version without photo and text: fill them in, keep the price and the rest as set
+			doc = frappe.get_doc("RPOS Menu Item", code)
+			doc.update(details)
+			doc.save(ignore_permissions=True)
+			updated.append(name)
 			continue
 		item = create_item(code, name, "Menu")
 		frappe.get_doc({"doctype": "RPOS Menu Item", "item": item, "item_name": name, "category": SANDBOX_CATEGORY,
-						"outlet": outlet.name, "rate": rate, "food_type": food, "available": 1,
+						"outlet": outlet.name, "rate": rate, "food_type": food, "available": 1, **details,
 						"modifier_groups": [{"modifier_group": SANDBOX_GROUP}]}).insert(ignore_permissions=True)
 		made.append(name)
 	frappe.db.commit()
 	_publish(outlet.name, "menu")
-	if not made:
-		return _("The sandbox dishes already exist (Veg Pizza, Chicken Pizza).")
-	return _("Added {0} in category {1}. Order them from the sandbox Test Order App.").format(", ".join(made), SANDBOX_CATEGORY)
+	parts = []
+	if made:
+		parts.append(_("Added {0} in category {1}.").format(", ".join(made), SANDBOX_CATEGORY))
+	if updated:
+		parts.append(_("Updated photo and details of {0}.").format(", ".join(updated)))
+	parts.append(_("Click Send menu to Grubtech to send them, then order them from the sandbox Test Order App."))
+	return " ".join(parts)
 
 
 @frappe.whitelist()

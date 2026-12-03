@@ -844,7 +844,7 @@ window.RPOSBack = {
 		});
 		const fresh = list.filter((r) => r.is_new).length;
 		$c.html(`<div class="rp-scroll rp-pad" style="flex:1"><p class="rp-lead">${__("{0} reports, {1} of them new. Pick one on the left; the period and filters above apply to it.", [list.length, fresh])}</p><div class="rp-split">
-			<div class="rp-card"><div class="rp-list">${groups.map((g) => `<div class="rp-list-group">${esc(g.title || "")}</div>${g.items.map((r) => `<button class="rp-list-row ${this._rp.key === r.key ? "on" : ""}" data-rk="${esc(r.key)}">${icon("chart")}<span class="grow">${esc(r.title)}${r.is_new ? ` <span class="rp-new">· ${__("new")}</span>` : ""}</span>${icon("chevron")}</button>`).join("")}`).join("")}</div></div>
+			<div class="rp-card rp-rlist"><div class="rp-list">${groups.map((g) => `<div class="rp-list-group">${esc(g.title || "")}</div>${g.items.map((r) => `<button class="rp-list-row ${this._rp.key === r.key ? "on" : ""}" data-rk="${esc(r.key)}">${icon("chart")}<span class="grow">${esc(r.title)}${r.is_new ? ` <span class="rp-new">· ${__("new")}</span>` : ""}</span>${icon("chevron")}</button>`).join("")}`).join("")}</div></div>
 			<div><div class="rp-toolbar"><span class="rp-perseg">${this.report_periods()}</span>
 				<span class="rp-custom" style="display:${this._rp.period === "custom" ? "inline-flex" : "none"};gap:6px;align-items:center">${this.date_in("rp-from", this._rp.from || frappe.datetime.add_days(frappe.datetime.get_today(), -7))}<span>-</span>${this.date_in("rp-to", this._rp.to || frappe.datetime.get_today())}<button class="rp-btn sm" data-rp="go">${__("Show")}</button></span></div>
 				<div class="rp-rfilters"></div><div class="rp-rbody"></div></div></div></div>`);

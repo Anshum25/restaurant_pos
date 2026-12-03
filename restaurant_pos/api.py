@@ -984,6 +984,12 @@ def save_order(token, order, version, lines=None, send_kot=0, guests=None, custo
 		doc.status = "Open"
 	if lines and doc.status == "Billed":
 		doc.status = "Open"  # new items after pre-bill: bill needs to be refreshed
+	if lines and cint(doc.prebill_printed):
+		# items added after the guest got the pre-bill: kept for the "Changes after pre-bill" report
+		added = [r for r in doc.items if r.kot_status == "Pending" and not r.voided]
+		_log("Change After Pre-bill", doc.outlet, staff.name, None, order=doc.name,
+			 amount=sum(flt(r.qty) * flt(r.rate) for r in added), reason=_("Items added"),
+			 details=", ".join(f"{flt(r.qty):g} x {r.item_name}" for r in added)[:500])
 	if lines:
 		doc.prebill_printed = 0
 	_recalc(doc)
@@ -1107,6 +1113,9 @@ def void_item(token, order, version, row, qty, reason, manager_pin=None):
 		"Item Void", doc.outlet, staff.name, approver, order=doc.name, amount=qty * flt(r.rate), reason=reason,
 		details=f"{qty} x {r.item_name} {r.variant or ''}",
 	)
+	if cint(doc.get("prebill_printed")):
+		_log("Change After Pre-bill", doc.outlet, staff.name, approver, order=doc.name, amount=-qty * flt(r.rate),
+			 reason=_("Item voided: {0}").format(reason), details=f"{qty:g} x {r.item_name}")
 	_publish(doc.outlet, "order", order=doc.name, by=staff.name)
 	_eatapp("order_event", doc.name, "update")
 	return _order_dict(doc)

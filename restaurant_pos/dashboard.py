@@ -48,7 +48,22 @@ def get_badges():
 		"requests": frappe.db.count("RPOS Material Request", {"outlet": o.name, "status": "Pending"})
 		if me.role_type in MANAGER else 0,
 		"occupied": frappe.db.count("RPOS Table", {"outlet": o.name, "disabled": 0, "status": "Occupied"}),
+		"online_waiting": _online_waiting(o.name) if me.role_type in WAITER else [],
 	}
+
+
+def _online_waiting(outlet):
+	"""Delivery-app orders that arrived with "accept automatically" off and nobody accepted or rejected yet."""
+	return frappe.db.sql(
+		"""select o.name as `order`, o.channel_name as channel, o.channel_display_id as display
+		from `tabRPOS Order` o
+		where o.outlet=%s and o.status in ('Open', 'On Hold', 'Billed') and ifnull(o.external_order_id, '') != ''
+			and exists (select 1 from `tabRPOS Order Item` i where i.parent=o.name and i.parenttype='RPOS Order' and i.voided=0)
+			and not exists (select 1 from `tabRPOS Order Item` i where i.parent=o.name and i.parenttype='RPOS Order'
+				and i.voided=0 and i.kot_status != 'Pending')
+		order by o.creation limit 20""",
+		outlet, as_dict=True,
+	)
 
 
 def add_minutes(dt, minutes):

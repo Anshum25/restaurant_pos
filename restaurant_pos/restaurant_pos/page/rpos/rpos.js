@@ -426,7 +426,7 @@ class RPOS {
 			<div class="grow"></div>
 			<div class="rp-side-me">${this.me_chip()}<button class="rp-btn ghost icon" data-a="logout" title="${__("Log out")}">${icon("logout")}</button></div>`);
 		if (!this._badge_timer) {
-			this._badge_timer = setInterval(() => this.load_badges(), 60000);
+			this._badge_timer = setInterval(() => this.load_badges(), 20000); // also catches online orders waiting to be accepted
 			this.load_badges();
 		}
 	}
@@ -438,6 +438,8 @@ class RPOS {
 		const pills = [];
 		if (this.can("pay")) pills.push(`<button class="rp-hpill ${this.boot.shift ? "ok" : "warn"}" data-a="shift" title="${__("Shift")}">${icon("lock")}<span>${this.boot.shift ? __("Shift open") : __("No shift")}</span></button>`);
 		if (this.can("kitchen") && b.kitchen) pills.push(`<button class="rp-hpill ${b.late ? "bad" : ""}" data-a="nav" data-s="kitchen" title="${__("Kitchen tickets")}">${icon("monitor")}<span>${b.late ? __("{0} late", [b.late]) : __("{0} in kitchen", [b.kitchen])}</span></button>`);
+		const waiting = (this.can("order") && b.online_waiting) || [];
+		if (waiting.length) pills.push(`<button class="rp-hpill bad" data-a="online_next" title="${__("Online orders to accept")}">${icon("truck")}<span>${__("{0} to accept", [waiting.length])}</span></button>`);
 		if (this.can("order") && b.waitlist) pills.push(`<button class="rp-hpill info" data-a="nav" data-s="floor" title="${__("Waiting list")}">${icon("users")}<span>${__("{0} waiting", [b.waitlist])}</span></button>`);
 		$h.html(pills.join(""));
 	}
@@ -446,6 +448,10 @@ class RPOS {
 			this.badges = await this.call("dashboard.get_badges", {}, false);
 			this.render_head_status();
 			this.render_side();
+			// an online order nobody has seen yet (POS was closed, or the live message was missed): ask now
+			this._prompted = this._prompted || new Set();
+			const fresh = (this.badges.online_waiting || []).find((w) => !this._prompted.has(w.order));
+			if (fresh && this.can("order") && !this.$root.find(".rp-modal-bg").length) this.online_order_prompt(fresh);
 		} catch (e) {
 			/* offline or no access: keep the old numbers */
 		}
@@ -1254,7 +1260,14 @@ class RPOS {
 		});
 	}
 	// ------------------------------------------------------------ online orders waiting to be accepted
+	a_online_next() {
+		const w = ((this.badges || {}).online_waiting || [])[0];
+		if (w) this.load_order(w.order);
+	}
 	online_order_prompt(d) {
+		this._prompted = this._prompted || new Set();
+		if (this._prompted.has(d.order)) return;
+		this._prompted.add(d.order);
 		frappe.utils.play_sound && frappe.utils.play_sound("incoming-call");
 		const m = this.modal({
 			title: __("New {0} order #{1}", [d.channel || __("online"), d.display || ""]),
@@ -1277,6 +1290,7 @@ class RPOS {
 		try {
 			const o = await this.call("accept_online_order", { token: this.tok(), order });
 			this.toast(__("Accepted. Sent to the kitchen."));
+			this.load_badges();
 			if (this.screen === "order" && this.order && this.order.name === order) this.show_order(o);
 			return o;
 		} catch (e) { /* message shown by frappe */ }
@@ -1287,6 +1301,7 @@ class RPOS {
 		try {
 			await this.call("reject_online_order", { token: this.tok(), order, reason });
 			this.toast(__("Order rejected. The delivery app was told."));
+			this.load_badges();
 			if (this.screen === "order" && this.order && this.order.name === order) this.go_tables();
 		} catch (e) { /* message shown by frappe */ }
 	}

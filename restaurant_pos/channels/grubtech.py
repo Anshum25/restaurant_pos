@@ -316,6 +316,45 @@ def save_settings(values):
 	return True
 
 
+# Grubtech's preset sandbox menu (Sandbox -> Create sandbox site). The Item codes are Grubtech's item ids, so test
+# orders from the sandbox Test Order App match these dishes by code.
+SANDBOX_DISHES = (("MenuItem100", "Veg Pizza", 20, "Veg"), ("MenuItem101", "Chicken Pizza", 30, "Non-Veg"))
+SANDBOX_CATEGORY = "Grubtech Sandbox"
+SANDBOX_GROUP = "Grubtech Sandbox Extras"
+SANDBOX_MODIFIERS = (("Cheese", 10), ("Sauce", 5))
+
+
+@frappe.whitelist()
+def add_sandbox_dishes():
+	"""Create the dishes of Grubtech's preset sandbox menu for this outlet (skips the ones that exist)."""
+	from restaurant_pos.api import _publish
+	from restaurant_pos.backoffice import create_item
+
+	outlet = _admin_outlet()
+	if "staging" not in (outlet.get("grubtech_base_url") or DEFAULT_BASE):
+		frappe.throw(_("Sandbox dishes are only for the Grubtech staging API"))
+	if not frappe.db.exists("RPOS Menu Category", SANDBOX_CATEGORY):
+		frappe.get_doc({"doctype": "RPOS Menu Category", "category_name": SANDBOX_CATEGORY}).insert(ignore_permissions=True)
+	if not frappe.db.exists("RPOS Modifier Group", SANDBOX_GROUP):
+		frappe.get_doc({"doctype": "RPOS Modifier Group", "group_name": SANDBOX_GROUP, "min_select": 0,
+						"max_select": len(SANDBOX_MODIFIERS),
+						"modifiers": [{"modifier_name": n, "price": p} for n, p in SANDBOX_MODIFIERS]}).insert(ignore_permissions=True)
+	made = []
+	for code, name, rate, food in SANDBOX_DISHES:
+		if frappe.db.exists("RPOS Menu Item", code):
+			continue
+		item = create_item(code, name, "Menu")
+		frappe.get_doc({"doctype": "RPOS Menu Item", "item": item, "item_name": name, "category": SANDBOX_CATEGORY,
+						"outlet": outlet.name, "rate": rate, "food_type": food, "available": 1,
+						"modifier_groups": [{"modifier_group": SANDBOX_GROUP}]}).insert(ignore_permissions=True)
+		made.append(name)
+	frappe.db.commit()
+	_publish(outlet.name, "menu")
+	if not made:
+		return _("The sandbox dishes already exist (Veg Pizza, Chicken Pizza).")
+	return _("Added {0} in category {1}. Order them from the sandbox Test Order App.").format(", ".join(made), SANDBOX_CATEGORY)
+
+
 @frappe.whitelist()
 def push_menu_now():
 	r = push_menu(_admin_outlet().name)

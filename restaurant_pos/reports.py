@@ -277,7 +277,7 @@ def _r_items(o, f, t, fv=None):
 		"charts": [{"title": _("Sales by category"), "rows": [{"label": r.label, "value": flt(r.amount)} for r in cats]}],
 		"tables": [
 			{"title": _("Dishes"), "columns": [_("Dish"), _("Category"), _("Qty"), _("Sales"), _("Share %")],
-			 "types": ["text", "text", "float", "currency", "pct"],
+			 "types": ["text", "text", "qty", "currency", "pct"],
 			 "rows": [[r.name, r.category, r.qty, r.amount, flt(r.amount) / total * 100] for r in items]},
 		],
 	}

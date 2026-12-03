@@ -1061,7 +1061,7 @@ def _r_waste(o, f, t):
 					"rows": [{"label": k, "value": v} for k, v in sorted(by_reason.items(), key=lambda x: -x[1])]}],
 		"tables": [
 			{"title": _("Dishes voided after the kitchen got them"), "columns": [_("Dish"), _("Reason"), _("Qty"), _("Menu value"), _("Food cost")],
-			 "types": ["text", "text", "float", "currency", "currency"],
+			 "types": ["text", "text", "qty", "currency", "currency"],
 			 "rows": [[r.name, r.reason, r.qty, r.amount, r.cost or None] for r in sorted(dishes, key=lambda r: -flt(r.amount))]},
 			{"title": _("Stock written off"), "columns": [_("Material"), _("Unit"), _("Qty"), _("Value"), _("Entries")],
 			 "types": ["text", "text", "float", "currency", "int"], "rows": [[r.name, r.uom, r.qty, r.amount, r.entries] for r in issued]},

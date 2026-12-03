@@ -182,24 +182,24 @@ def _r_online(o, f, t, fv=None):
 			{"label": _("Rejected"), "value": sum(cint(r.rejected) for r in plat), "type": "int",
 			 "sub": _("{0}% of orders").format(round(_pct(sum(cint(r.rejected) for r in plat), n), 1))},
 			{"label": _("Cancelled after accepting"), "value": sum(cint(r.cancelled) for r in plat), "type": "int"},
-			{"label": _("Average minutes to accept"), "value": sum(avg_acc) / done if done and avg_acc else None, "type": "float"},
+			{"label": _("Average time to accept"), "value": sum(avg_acc) / done if done and avg_acc else None, "type": "mins"},
 		],
 		"charts": [{"title": _("Orders by platform"), "rows": [{"label": r.label, "value": cint(r.orders)} for r in plat], "count": 1}],
 		"tables": [
 			{"title": _("By platform"),
 			 "columns": [_("Platform"), _("Orders"), _("Completed"), _("Rejected"), _("Cancelled"), _("Still open"), _("Sales"),
-						 _("Avg basket"), _("Paid online"), _("Min to accept"), _("Min to ready")],
-			 "types": ["text", "int", "int", "int", "int", "int", "currency", "currency", "int", "float", "float"],
+						 _("Avg basket"), _("Paid online"), _("Time to accept"), _("Time to ready")],
+			 "types": ["text", "int", "int", "int", "int", "int", "currency", "currency", "int", "mins", "mins"],
 			 "rows": [[r.label, r.orders, r.completed, r.rejected, r.cancelled, r.open_now, r.sales,
 					   flt(r.sales) / ((cint(r.orders) - cint(r.rejected) - cint(r.cancelled)) or 1), r.paid_online,
 					   r.accept_min, r.ready_min] for r in plat]},
 			{"title": _("Why orders were rejected or cancelled"), "columns": [_("Reason"), _("Orders"), _("Value")],
 			 "types": ["text", "int", "currency"], "rows": [[r.label, r.n, r.value] for r in reasons]},
 			{"title": _("Top dishes per platform"), "columns": [_("Platform"), _("Dish"), _("Qty"), _("Sales")],
-			 "types": ["text", "text", "float", "currency"], "rows": top},
+			 "types": ["text", "text", "qty", "currency"], "rows": top},
 			{"title": _("Orders"), "columns": [_("Time"), _("Platform"), _("Order #"), _("Type"), _("Status"), _("Value"), _("Paid online"),
-											   _("Min to accept"), _("Min to ready"), _("Reason")],
-			 "types": ["datetime", "text", "text", "text", "text", "currency", "text", "float", "float", "text"],
+											   _("Time to accept"), _("Time to ready"), _("Reason")],
+			 "types": ["datetime", "text", "text", "text", "text", "currency", "text", "mins", "mins", "text"],
 			 "rows": [[r.creation, r.platform, r.display, _(r.order_type or ""), status(r), r.net_total,
 					   _("Yes") if r.external_paid else _("No"), r.accept_min, r.ready_min, r.cancel_reason or ""] for r in recent]},
 		],
@@ -257,7 +257,7 @@ def _r_cancels(o, f, t, fv=None):
 			 "rows": [[r.creation, r.name, _(r.order_type or ""), place(r), r.net_total, _("Yes") if r.cooked else _("No"),
 					   r.cancel_reason or "", names.get(r.staff, r.staff or ""), names.get(r.approver, r.approver or "")] for r in orders]},
 			{"title": _("Voided items"), "columns": [_("Time"), _("Order"), _("Dish"), _("Qty"), _("Value"), _("Kitchen had it"), _("Reason")],
-			 "types": ["datetime", "text", "text", "float", "currency", "text", "text"],
+			 "types": ["datetime", "text", "text", "qty", "currency", "text", "text"],
 			 "rows": [[r.creation, r.name, r.item_name, r.qty, r.value, _("Yes") if r.cooked else _("No"), r.reason] for r in voids]},
 			{"title": _("By staff"), "columns": [_("Done by"), _("Approved by"), _("Cancels"), _("Voids"), _("Value")],
 			 "types": ["text", "text", "int", "int", "currency"],
@@ -342,22 +342,27 @@ def _r_item_time(o, f, t, fv=None):
 		cols = [str(d) for d in st.daterange(getdate(f), getdate(t))]
 		labels = [getdate(c).strftime("%d-%m") for c in cols]
 	dishes = sorted(totals, key=lambda d: -totals[d])[:60]
-	typ = "float" if measure == "qty" else "currency"
+	typ = "qty" if measure == "qty" else "currency"
 	col_tot = [sum(cells[d].get(c, 0) for d in cells) for c in cols]
 	peak = labels[max(range(len(cols)), key=lambda i: col_tot[i])] if cols else "-"
+	col_name = {"hour": _("hour"), "weekday": _("weekday"), "day": _("day")}[view]
+	what = _("quantity") if measure == "qty" else _("sales")
 	return {
 		"from_date": f,
 		"kpis": [
 			{"label": _("Dishes"), "value": len(totals), "type": "int"},
-			{"label": _("Busiest column"), "value": peak, "type": "text"},
-			{"label": _("Best seller"), "value": dishes[0] if dishes else "-", "type": "text"},
+			{"label": _("Busiest {0}").format(col_name), "value": peak, "type": "text"},
+			{"label": _("Best seller"), "value": dishes[0] if dishes else "-", "type": "text",
+			 "sub": (f"{totals[dishes[0]]:g}" if measure == "qty" else None) if dishes else None},
+			{"label": _("Total {0}").format(what), "value": sum(totals.values()), "type": typ},
 		],
-		"charts": [{"title": _("All dishes"), "type": typ, "rows": [{"label": lab, "value": v} for lab, v in zip(labels, col_tot, strict=True)]}],
+		"charts": [{"title": _("All dishes: {0} per {1}").format(what, col_name), "type": typ, "rows": [{"label": lab, "value": v} for lab, v in zip(labels, col_tot, strict=True)]}],
 		"tables": [{
 			"title": _("Dishes (top 60)"), "columns": [_("Dish"), *labels, _("Total")], "types": ["text", *[typ] * len(cols), typ],
 			"rows": [[d, *[cells[d].get(c) or None for c in cols], totals[d]] for d in dishes],
 		}],
-		"note": _("By day shows at most the last 62 days of the period.") if view == "day" else None,
+		"note": _("By day shows at most the last 62 days of the period.") if view == "day"
+		else _("Pick 7 days or more to compare every weekday.") if view == "weekday" and (t - f).days < 6 else None,
 	}
 
 
@@ -403,19 +408,19 @@ def _r_addons(o, f, t, fv=None):
 		"kpis": [
 			{"label": _("Add-on revenue"), "value": rev, "type": "currency"},
 			{"label": _("Lines with add-ons"), "value": _pct(with_mods, total_lines), "type": "pct"},
-			{"label": _("Add-ons chosen"), "value": sum(m[0] for m in mods.values()), "type": "float"},
+			{"label": _("Add-ons chosen"), "value": sum(m[0] for m in mods.values()), "type": "qty"},
 			{"label": _("Most chosen"), "value": max(mods, key=lambda k: mods[k][0]) if mods else "-", "type": "text"},
 		],
 		"charts": [{"title": _("Add-on revenue"), "horizontal": 1,
 					"rows": [{"label": k, "value": v[1]} for k, v in sorted(mods.items(), key=lambda x: -x[1][1])[:20]]}],
 		"tables": [
 			{"title": _("Add-ons"), "columns": [_("Add-on"), _("Times chosen"), _("Revenue"), _("Mostly on")],
-			 "types": ["text", "float", "currency", "text"],
+			 "types": ["text", "qty", "currency", "text"],
 			 "rows": [[k, v[0], v[1], top_dish(v)] for k, v in sorted(mods.items(), key=lambda x: -x[1][0])]},
 			{"title": _("Dishes and their add-ons"), "columns": [_("Dish"), _("Lines"), _("With add-ons"), _("% with add-ons"), _("Add-on revenue")],
 			 "types": ["text", "int", "int", "pct", "currency"],
 			 "rows": [[k, v[0], v[1], _pct(v[1], v[0]), v[2]] for k, v in sorted(dish.items(), key=lambda x: -x[1][2]) if v[1]]},
-			{"title": _("Variants"), "columns": [_("Dish"), _("Variant"), _("Qty"), _("Sales")], "types": ["text", "text", "float", "currency"],
+			{"title": _("Variants"), "columns": [_("Dish"), _("Variant"), _("Qty"), _("Sales")], "types": ["text", "text", "qty", "currency"],
 			 "rows": [[k[0], k[1], v[0], v[1]] for k, v in sorted(variants.items(), key=lambda x: -x[1][1])]},
 		],
 		"note": _("Paid orders only. A line stores its total add-on price; it is shared between its add-ons by their list prices."),
@@ -576,7 +581,7 @@ def _r_outlet_items(o, f, t, fv=None):
 	for r in data:
 		cells[r.dish][r.outlet] = flt(r[measure])
 		totals[r.dish] += flt(r[measure])
-	typ = "float" if measure == "qty" else "currency"
+	typ = "qty" if measure == "qty" else "currency"
 	dishes = sorted(totals, key=lambda d: -totals[d])[:150]
 	col_tot = {x.name: sum(cells[d].get(x.name, 0) for d in cells) for x in outlets}
 	return {

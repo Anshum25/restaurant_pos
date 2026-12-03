@@ -843,9 +843,9 @@ window.RPOSBack = {
 			g.items.push(r);
 		});
 		const fresh = list.filter((r) => r.is_new).length;
-		$c.html(`<div class="rp-scroll rp-pad" style="flex:1"><p class="rp-lead">${__("{0} reports, {1} of them built for Saudi operations.", [list.length, fresh])}</p><div class="rp-split">
+		$c.html(`<div class="rp-scroll rp-pad" style="flex:1"><p class="rp-lead">${__("{0} reports, {1} of them new. Pick one on the left; the period and filters above apply to it.", [list.length, fresh])}</p><div class="rp-split">
 			<div class="rp-card"><div class="rp-list">${groups.map((g) => `<div class="rp-list-group">${esc(g.title || "")}</div>${g.items.map((r) => `<button class="rp-list-row ${this._rp.key === r.key ? "on" : ""}" data-rk="${esc(r.key)}">${icon("chart")}<span class="grow">${esc(r.title)}${r.is_new ? ` <span class="rp-new">· ${__("new")}</span>` : ""}</span>${icon("chevron")}</button>`).join("")}`).join("")}</div></div>
-			<div><div class="rp-toolbar">${this.seg_html([["0", __("Today")], ["1", __("Yesterday")], ["7", __("7 days")], ["30", __("30 days")], ["90", __("90 days")], ["month", __("This month")], ["custom", __("Custom")]], this._rp.period, "data-per")}
+			<div><div class="rp-toolbar"><span class="rp-perseg">${this.report_periods()}</span>
 				<span class="rp-custom" style="display:${this._rp.period === "custom" ? "inline-flex" : "none"};gap:6px;align-items:center">${this.date_in("rp-from", this._rp.from || frappe.datetime.add_days(frappe.datetime.get_today(), -7))}<span>-</span>${this.date_in("rp-to", this._rp.to || frappe.datetime.get_today())}<button class="rp-btn sm" data-rp="go">${__("Show")}</button></span></div>
 				<div class="rp-rfilters"></div><div class="rp-rbody"></div></div></div></div>`);
 		this.report_filters();
@@ -861,16 +861,21 @@ window.RPOSBack = {
 			this.load_report();
 		});
 		$c.on("click", "[data-per]", (e) => {
+			e.preventDefault();
 			this._rp.period = e.currentTarget.dataset.per;
-			$c.find("[data-per]").each((i, el) => el.classList.toggle("on", el.dataset.per === this._rp.period));
+			// redraw the whole button row from the one stored value, so exactly one button is marked
+			$c.find(".rp-perseg").html(this.report_periods());
 			$c.find(".rp-custom").css("display", this._rp.period === "custom" ? "inline-flex" : "none");
-			if (this._rp.period !== "custom") this.load_report();
+			e.currentTarget.blur();
+			this.load_report();
 		});
-		$c.on("click", "[data-rp=go]", () => {
+		const custom = () => {
 			this._rp.from = this.$root.find(".rp-from").val();
 			this._rp.to = this.$root.find(".rp-to").val();
 			this.load_report();
-		});
+		};
+		$c.on("click", "[data-rp=go]", custom);
+		$c.on("change", ".rp-from, .rp-to", custom);
 		// chart tooltips (columns, lines) and menu-engineering picks
 		$c.on("mousemove", "[data-tip]", (e) => {
 			const $w = $(e.currentTarget).closest(".rp-chartwrap");
@@ -900,7 +905,13 @@ window.RPOSBack = {
 			};
 			window.addEventListener("resize", this._rp_resize);
 		}
+		const $on = $c.find(".rp-list-row.on");
+		if ($on.length) $on[0].scrollIntoView({ block: "nearest" });
 		if (this._rp.key) this.load_report();
+	},
+	report_periods() {
+		return this.seg_html([["0", __("Today")], ["1", __("Yesterday")], ["7", __("7 days")], ["30", __("30 days")], ["90", __("90 days")],
+			["month", __("This month")], ["custom", __("Custom")]], this._rp.period, "data-per");
 	},
 	// dropdowns for the filters a report declares (reports.FILTERS); hidden for reports without any
 	report_filters() {
@@ -933,6 +944,7 @@ window.RPOSBack = {
 		if (t === "currency") return this.fmt(v);
 		if (t === "int") return this.num(v);
 		if (t === "float") return this.num(v, 2);
+		if (t === "qty") return this.num(v, Number.isInteger(Math.round(+v * 1000) / 1000) ? 0 : 2);
 		if (t === "pct" || t === "sbar") return this.num(v, 1) + "%";
 		if (t === "spct") return (v > 0 ? "+" : v < 0 ? "−" : "") + this.num(Math.abs(v), 1) + "%";
 		if (t === "mins") return this.report_mins(v);

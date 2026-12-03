@@ -99,6 +99,9 @@
 .rp-seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: 10px; background: var(--rp-sunk); }
 .rp-seg button { border: 0; background: transparent; padding: 7px 14px; border-radius: 8px; font-weight: 500; color: var(--rp-ink-2); white-space: nowrap; }
 .rp-seg button.on { background: var(--rp-surface); color: var(--rp-ink); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
+.rp-perseg .rp-seg button { background: transparent !important; box-shadow: none !important; }
+.rp-perseg .rp-seg button:hover { color: var(--rp-ink); }
+.rp-perseg .rp-seg button.on { background: var(--rp-brand, #0e5a4a) !important; color: #fff !important; font-weight: 600; }
 
 .rp-pills { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px 0; }
 .rp-pills::-webkit-scrollbar { display: none; }

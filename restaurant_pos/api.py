@@ -348,7 +348,21 @@ def get_boot():
 		if me.role_type in MANAGER else 0,
 		"today": _today_info(o),
 		"prayer": _prayer_boot(o),
+		"moyasar": _moyasar_boot(o, me),
 	}
+
+
+def _moyasar_boot(o, me):
+	"""Card gateway flags for the pay screen. Never breaks the POS: any error means 'not available'."""
+	if me.role_type not in CASHIER:
+		return {"enabled": False}
+	try:
+		from restaurant_pos.moyasar.api import boot_info
+
+		return boot_info(o)
+	except Exception:
+		frappe.log_error(title="Moyasar boot info")
+		return {"enabled": False}
 
 
 def _prayer_boot(o):
@@ -1445,6 +1459,10 @@ def make_bill(token, order, rows=None, bill=None, discount_type=None, discount_v
 	if any(r.kot_status == "Pending" and not r.voided for r in doc.items):
 		frappe.throw(_("Some items are not sent to the kitchen yet. Send KOT or remove them first."))
 
+	if bill:
+		from restaurant_pos.moyasar.guards import assert_no_card_payment_in_flight
+
+		assert_no_card_payment_in_flight("RPOS Bill", bill)
 	b = frappe.get_doc("RPOS Bill", bill, for_update=True) if bill else frappe.new_doc("RPOS Bill")
 	if bill and (b.order != doc.name or b.status != "Draft"):
 		frappe.throw(_("Bill cannot be changed"))
@@ -1578,6 +1596,9 @@ def get_bill(bill):
 @frappe.whitelist()
 def cancel_draft_bill(token, bill):
 	staff = _staff(token, CASHIER)
+	from restaurant_pos.moyasar.guards import assert_no_card_payment_in_flight
+
+	assert_no_card_payment_in_flight("RPOS Bill", bill)
 	b = frappe.get_doc("RPOS Bill", bill, for_update=True)
 	if b.status != "Draft":
 		frappe.throw(_("Only draft bills can be removed"))
@@ -1596,6 +1617,15 @@ def cancel_draft_bill(token, bill):
 def settle_bill(token, bill, payments, idempotency_key=None):
 	"""Take payment and post the standard Sales Invoice (+ Payment Entries). Safe to retry."""
 	staff = _staff(token, CASHIER)
+	from restaurant_pos.moyasar.guards import assert_no_card_payment_in_flight
+
+	assert_no_card_payment_in_flight("RPOS Bill", bill)
+	return _settle(staff, bill, payments, idempotency_key)
+
+
+def _settle(staff, bill, payments, idempotency_key=None, extra_modes=None, require_shift=True):
+	"""Settle a draft bill. `extra_modes` = {mode: {"mode_of_payment", "is_cash", "is_credit"}} allows a gateway
+	mode that is not in the outlet's list; `require_shift=False` is used when the money was already taken."""
 	b = frappe.get_doc("RPOS Bill", bill, for_update=True)
 	if b.status == "Paid":
 		return {"bill": get_bill(b.name), "order": _order_dict(frappe.get_doc("RPOS Order", b.order)), "repeat": True}
@@ -1603,10 +1633,11 @@ def settle_bill(token, bill, payments, idempotency_key=None):
 		frappe.throw(_("Bill {0} is {1}").format(b.name, b.status))
 	o = _outlet(b.outlet)
 	shift = _open_shift(o.name)
-	if cint(_settings().require_shift) and not shift:
+	if require_shift and cint(_settings().require_shift) and not shift:
 		frappe.throw(_("Please open a shift before taking payments."))
 
 	modes = {p.mode_of_payment: p for p in o.payment_modes}
+	modes.update({k: frappe._dict(v) for k, v in (extra_modes or {}).items()})
 	pays = []
 	for p in _json(payments, []):
 		amt = flt(p.get("amount"))

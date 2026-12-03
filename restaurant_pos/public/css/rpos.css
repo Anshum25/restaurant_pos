@@ -842,3 +842,12 @@
 [dir="rtl"] .rp-ic.flip-x { transform: none; }
 [dir="rtl"] .rp-res-bar .rp-ic:not(.flip-x) { transform: scaleX(-1); }
 @media (max-width: 760px) { .rp-res-row { flex-wrap: wrap; } .rp-res-act { inline-size: 100%; justify-content: flex-start; } }
+
+/* Moyasar card payments (rpos_moyasar.js) */
+.rp-mysr-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 4px; }
+.rp-mysr-actions .rp-btn { flex: 1 1 auto; justify-content: center; }
+.rp-mysr-wrap { max-inline-size: 420px; margin-inline: auto; }
+.rp-balance.warn { background: var(--rp-gold-soft); color: #8a5a07; }
+.rp-mysr-spin { inline-size: 40px; block-size: 40px; margin: 0 auto 14px; border: 4px solid var(--rp-line);
+	border-top-color: var(--rp-brand); border-radius: 50%; animation: rp-spin 0.9s linear infinite; }
+@keyframes rp-spin { to { transform: rotate(360deg); } }

@@ -40,13 +40,17 @@ doc_events = {
 # Prayer-time automation: release held delivery tickets after each prayer; keep 30 days of prayer times cached
 # Online orders (Deliverect, Grubtech): retry queued status/availability calls
 # Eat App: send queued updates / retry (drain), reconciliation poll (runs every poll_interval_minutes), PDPL purge
+# Moyasar: every 15 minutes re-check unfinished card payments so a missed webhook heals by itself
 scheduler_events = {
-	"cron": {"* * * * *": [
-		"restaurant_pos.prayer.fire_due_all",
-		"restaurant_pos.eatapp.outbound.drain",
-		"restaurant_pos.eatapp.inbound.reconcile",
-		"restaurant_pos.channels.queue.drain",
-	]},
+	"cron": {
+		"* * * * *": [
+			"restaurant_pos.prayer.fire_due_all",
+			"restaurant_pos.eatapp.outbound.drain",
+			"restaurant_pos.eatapp.inbound.reconcile",
+			"restaurant_pos.channels.queue.drain",
+		],
+		"*/15 * * * *": ["restaurant_pos.moyasar.reconcile.run"],
+	},
 	"daily": ["restaurant_pos.prayer.refresh_schedule", "restaurant_pos.eatapp.inbound.purge_pii",
 			  "restaurant_pos.channels.queue.purge"],
 }

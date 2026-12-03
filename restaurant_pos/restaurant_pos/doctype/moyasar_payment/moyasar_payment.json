@@ -1,0 +1,313 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-02 12:00:00.000000",
+ "custom": 0,
+ "doctype": "DocType",
+ "editable_grid": 0,
+ "engine": "InnoDB",
+ "field_order": [
+  "status",
+  "api_status",
+  "needs_attention",
+  "mode",
+  "channel",
+  "cb1",
+  "reference_doctype",
+  "reference_name",
+  "outlet",
+  "company",
+  "payment_entry",
+  "sb_amount",
+  "amount",
+  "amount_halalas",
+  "currency",
+  "cb2",
+  "captured_halalas",
+  "refunded_halalas",
+  "sb_ids",
+  "moyasar_id",
+  "given_id",
+  "moyasar_invoice_id",
+  "payment_url",
+  "cb3",
+  "source_type",
+  "card_scheme",
+  "last4",
+  "initiated_by",
+  "initiated_staff",
+  "sb_log",
+  "error_message",
+  "last_checked_on",
+  "settled_on",
+  "raw_response"
+ ],
+ "fields": [
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Pending\nInitiated\nAuthorized\nPaid\nCaptured\nFailed\nRefunded\nVoided\nAmount Mismatch\nExpired\nCancelled",
+   "default": "Pending",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "api_status",
+   "fieldtype": "Data",
+   "label": "Moyasar Status",
+   "read_only": 1,
+   "description": "Raw status from the last API fetch."
+  },
+  {
+   "fieldname": "needs_attention",
+   "fieldtype": "Check",
+   "label": "Needs Attention",
+   "read_only": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "mode",
+   "fieldtype": "Select",
+   "label": "Mode",
+   "options": "Test\nLive",
+   "read_only": 1
+  },
+  {
+   "fieldname": "channel",
+   "fieldtype": "Select",
+   "label": "Channel",
+   "options": "Card Form\nPayment Link",
+   "default": "Card Form",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "reference_doctype",
+   "fieldtype": "Link",
+   "label": "Reference Type",
+   "options": "DocType",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reference_name",
+   "fieldtype": "Dynamic Link",
+   "label": "Reference",
+   "options": "reference_doctype",
+   "read_only": 1,
+   "in_list_view": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "outlet",
+   "fieldtype": "Link",
+   "label": "Outlet",
+   "options": "RPOS Outlet",
+   "read_only": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "read_only": 1
+  },
+  {
+   "fieldname": "payment_entry",
+   "fieldtype": "Link",
+   "label": "Payment Entry",
+   "options": "Payment Entry",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sb_amount",
+   "fieldtype": "Section Break",
+   "label": "Amount"
+  },
+  {
+   "fieldname": "amount",
+   "fieldtype": "Currency",
+   "label": "Amount",
+   "options": "currency",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "amount_halalas",
+   "fieldtype": "Int",
+   "label": "Amount (Minor Units)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "label": "Currency",
+   "options": "Currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "captured_halalas",
+   "fieldtype": "Int",
+   "label": "Captured (Minor Units)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "refunded_halalas",
+   "fieldtype": "Int",
+   "label": "Refunded (Minor Units)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sb_ids",
+   "fieldtype": "Section Break",
+   "label": "Moyasar"
+  },
+  {
+   "fieldname": "moyasar_id",
+   "fieldtype": "Data",
+   "label": "Moyasar Payment ID",
+   "read_only": 1,
+   "unique": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "given_id",
+   "fieldtype": "Data",
+   "label": "Given ID (Idempotency Key)",
+   "read_only": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "moyasar_invoice_id",
+   "fieldtype": "Data",
+   "label": "Moyasar Invoice ID",
+   "read_only": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "payment_url",
+   "fieldtype": "Data",
+   "label": "Payment Link",
+   "read_only": 1,
+   "options": "URL"
+  },
+  {
+   "fieldname": "cb3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "source_type",
+   "fieldtype": "Data",
+   "label": "Source Type",
+   "read_only": 1
+  },
+  {
+   "fieldname": "card_scheme",
+   "fieldtype": "Data",
+   "label": "Card Scheme",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last4",
+   "fieldtype": "Data",
+   "label": "Card Last 4",
+   "read_only": 1,
+   "length": 4
+  },
+  {
+   "fieldname": "initiated_by",
+   "fieldtype": "Link",
+   "label": "Initiated By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "initiated_staff",
+   "fieldtype": "Link",
+   "label": "Initiated By Staff",
+   "options": "RPOS Staff",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sb_log",
+   "fieldtype": "Section Break",
+   "label": "Log"
+  },
+  {
+   "fieldname": "error_message",
+   "fieldtype": "Small Text",
+   "label": "Message",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_checked_on",
+   "fieldtype": "Datetime",
+   "label": "Last Checked With Moyasar",
+   "read_only": 1
+  },
+  {
+   "fieldname": "settled_on",
+   "fieldtype": "Datetime",
+   "label": "Settled On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "raw_response",
+   "fieldtype": "JSON",
+   "label": "Last API Response (card fields removed)",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-02 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Restaurant POS",
+ "name": "Moyasar Payment",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts Manager"
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts User"
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RPOS Admin"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "format:MYS-{YY}-{#####}",
+ "naming_rule": "Expression",
+ "in_create": 1,
+ "title_field": "reference_name",
+ "track_changes": 1
+}

@@ -5,9 +5,9 @@ const RPOS_V = "2.0.0";
 
 frappe.pages["rpos"].on_page_load = function (wrapper) {
 	frappe.require(
-		["/assets/restaurant_pos/css/rpos.css", "/assets/restaurant_pos/js/rpos_back.js", "/assets/restaurant_pos/js/rpos_ops.js", "/assets/restaurant_pos/js/rpos_eatapp.js"],
+		["/assets/restaurant_pos/css/rpos.css", "/assets/restaurant_pos/js/rpos_back.js", "/assets/restaurant_pos/js/rpos_ops.js", "/assets/restaurant_pos/js/rpos_eatapp.js", "/assets/restaurant_pos/js/rpos_moyasar.js"],
 		() => {
-			Object.assign(RPOS.prototype, window.RPOSBack || {}, window.RPOSOps || {}, window.RPOSEatApp || {});
+			Object.assign(RPOS.prototype, window.RPOSBack || {}, window.RPOSOps || {}, window.RPOSEatApp || {}, window.RPOSMoyasar || {});
 			wrapper.rpos = new RPOS(wrapper);
 		}
 	);
@@ -272,6 +272,8 @@ class RPOS {
 		if (silent && this.screen === "order") return this.render_order();
 		if (silent && this.screen) return this.render_side();
 		this.home();
+		// back from Moyasar 3-D Secure (/app/rpos?moyasar_payment=...): verify the card payment
+		if (this.moyasar_resume) this.moyasar_resume();
 	}
 
 	render_setup() {
@@ -1435,6 +1437,7 @@ class RPOS {
 				<div class="rp-label">${__("How is the guest paying?")}</div>
 				<div class="rp-ptiles">${modes.map((p) => `<button class="rp-ptile ${p.mode in paid ? "on" : ""}" data-fill="${esc(p.mode)}">${mode_icon(p)}<span>${esc(p.mode)}</span>
 					${p.mode in paid && Number(paid[p.mode]) ? `<em>${this.fmt(paid[p.mode])}</em>` : ""}</button>`).join("")}</div>
+				${this.moyasar_buttons ? this.moyasar_buttons(b) : ""}
 				<div class="rp-plines">${used.length ? used.map((p) => `<div class="rp-pline"><span class="nm">${mode_icon(p)} ${esc(p.mode)}</span>
 					<input class="rp-input amt" type="number" inputmode="decimal" step="0.01" min="0" data-amt="${esc(p.mode)}" value="${esc(paid[p.mode] ?? "")}" placeholder="0.00">
 					${!p.is_cash && !p.is_credit ? `<input class="rp-input ref" data-ref="${esc(p.mode)}" value="${esc(refs[p.mode] || "")}" placeholder="${__("Reference / last 4")}">` : ""}
@@ -1539,6 +1542,8 @@ class RPOS {
 			else this.show_order(res.order);
 			this.receipt_preview(res.bill, res.change);
 		});
+		// card gateway (rpos_moyasar.js): hands the draft bill over to the Moyasar card / QR flow
+		if (this.moyasar_bind) this.moyasar_bind(m, () => b);
 	}
 	discount_modal(b, apply) {
 		let type = b.discount_type || "Percent";

@@ -138,6 +138,19 @@ class TestMenu(unittest.TestCase):
 		self.assertEqual(p["modifierGroups"], [{"id": "MG::Rice", "name": {"translations": {"en-us": "Rice"}},
 												"quantityInfo": {"minPermitted": 0, "maxPermitted": 1}, "modifiers": ["MOD::abc123"]}])
 
+	def test_drop_negative(self):
+		items = [{"item": "A", "item_name": "A", "rate": 10, "groups": ["Rice", "Remove"]},
+				 {"item": "D", "item_name": "Discount", "rate": -5, "groups": []}]
+		groups = [{"name": "Rice", "min": 0, "max": 1, "options": [{"id": "1", "name": "Large", "price": 3},
+																  {"id": "2", "name": "No rice", "price": -2}]},
+				  {"name": "Remove", "min": 0, "max": 1, "options": [{"id": "3", "name": "Less", "price": -1}]}]
+		out_items, out_groups, skipped = gt.drop_negative(items, groups)
+		self.assertEqual([i["item"] for i in out_items], ["A"])
+		self.assertEqual(out_items[0]["groups"], ["Rice"])
+		self.assertEqual([(g["name"], [o["id"] for o in g["options"]]) for g in out_groups], [("Rice", ["1"])])
+		self.assertEqual(sorted(skipped), ["Discount", "Less", "No rice"])
+		self.assertEqual(items[0]["groups"], ["Rice", "Remove"])  # input untouched
+
 	def test_menu_ids_match_order_ids(self):
 		"""What we upload as item / modifier ids is exactly what normalize() reads back from an order."""
 		p = gt.menu_payload("s", "i", "SAR", [{"item": "CHICKEN-KABSA", "item_name": "K", "rate": 1, "groups": ["Rice"]}],

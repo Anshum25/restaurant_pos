@@ -294,11 +294,12 @@ class RPOS {
 			if (d.event === "waitlist") return;
 			if (this.on_eatapp_event && this.on_eatapp_event(d)) return;
 			if (d.event === "online_order") {
-				// a new order from HungerStation / Jahez / Keeta... (via Deliverect) is already with the kitchen
-				if (!d.cancelled) {
+				// a new order from HungerStation / Jahez / Keeta... (via Deliverect or Grubtech)
+				if (d.cancelled) this.toast(__("An online order was cancelled by the platform"));
+				else if (d.kots && d.kots.length) {
 					frappe.utils.play_sound && frappe.utils.play_sound("incoming-call");
 					this.toast(__("New {0} order #{1} sent to the kitchen", [d.channel || __("online"), d.display || ""]));
-				} else this.toast(__("An online order was cancelled by the platform"));
+				} else if (d.order && this.can("order")) this.online_order_prompt(d); // "accept automatically" is off
 				return;
 			}
 			if (this.screen === "floor" && !this.editing) {
@@ -633,6 +634,7 @@ class RPOS {
 			["", ...stations].map((s) => `<button class="${this.station === s ? "on" : ""}" data-st="${esc(s)}">${esc(s || __("All stations"))}</button>`).join("")
 		);
 		const next = { New: ["Preparing", __("Start cooking")], Preparing: ["Ready", __("Mark ready")], Ready: ["Served", __("Served")] };
+		const done_label = (k) => (k.order_type === "Delivery" ? __("Handed to driver") : ["Takeaway", "Pickup"].includes(k.order_type) ? __("Handed over") : __("Served"));
 		const held = this.kots.filter((k) => k.status === "Held");
 		const live = this.kots.filter((k) => k.status !== "Held");
 		this.$root.find(".rp-heldlane").remove();
@@ -648,7 +650,8 @@ class RPOS {
 			live.length
 				? live
 						.map((k) => {
-							const [n, label] = next[k.status];
+							const [n, base] = next[k.status];
+							const label = k.status === "Ready" ? done_label(k) : base;
 							return `<div class="rp-kot ${k.status}" data-created="${esc(k.creation)}">
 							<div class="rp-kot-h"><div><b>${esc(k.table_name || k.order_type)}</b><br><small>${esc(k.name)} · ${__("Round")} ${k.round_no} · ${esc(k.waiter_name || "")}</small></div>
 							<div style="text-align:right"><span class="timer rp-num"></span><br><span class="rp-badge">${esc(k.station || "")}</span></div></div>
@@ -1135,7 +1138,10 @@ class RPOS {
 				${o.channel_name ? `<div class="rp-online"><span class="rp-badge dark">${icon("truck")} ${esc(o.channel_name)} #${esc(o.channel_display_id || "")}</span>
 					${o.external_paid ? `<span class="rp-badge ok">${__("Paid online")}</span>` : `<span class="rp-badge warn">${__("Collect payment")}</span>`}
 					${o.delivery_address ? `<small>${esc(o.delivery_address).replace(/\n/g, " · ")}</small>` : ""}
-					${o.external_note ? `<small class="nt">${__("Note")}: ${esc(o.external_note)}</small>` : ""}</div>`
+					${o.external_note ? `<small class="nt">${__("Note")}: ${esc(o.external_note)}</small>` : ""}
+					${o.online_waiting ? `<div class="rp-online-acc"><b>${__("Waiting for you to accept")}</b>
+						<button class="rp-btn danger" data-a="online_reject">${icon("x")} ${__("Reject")}</button>
+						<button class="rp-btn green" data-a="online_accept">${icon("check")} ${__("Accept and send to kitchen")}</button></div>` : ""}</div>`
 				: o.customer && o.customer !== this.boot.outlet.customer ? `<div class="rp-sec">${icon("user")} ${esc(o.customer)}</div>` : ""}
 				${this.cart.length ? `<div class="rp-sec">${__("New items (not sent)")}</div>` : ""}
 				${this.cart
@@ -1246,6 +1252,49 @@ class RPOS {
 			this.show_order(o);
 			this.toast(__("Item voided"));
 		});
+	}
+	// ------------------------------------------------------------ online orders waiting to be accepted
+	online_order_prompt(d) {
+		frappe.utils.play_sound && frappe.utils.play_sound("incoming-call");
+		const m = this.modal({
+			title: __("New {0} order #{1}", [d.channel || __("online"), d.display || ""]),
+			body: `<p style="margin:0">${__("Accept it to send it to the kitchen, or reject it. The delivery app is told either way.")}</p>`,
+			footer: `<button class="rp-btn" data-open>${__("Open order")}</button>
+				<button class="rp-btn danger" data-rej>${icon("x")} ${__("Reject")}</button>
+				<button class="rp-btn green big" data-acc>${icon("check")} ${__("Accept")}</button>`,
+		});
+		m.$.on("click", "[data-open]", () => { m.close(true); this.load_order(d.order); });
+		m.$.on("click", "[data-acc]", async () => {
+			m.close(true);
+			await this.online_accept(d.order);
+		});
+		m.$.on("click", "[data-rej]", async () => {
+			m.close(true);
+			await this.online_reject(d.order);
+		});
+	}
+	async online_accept(order) {
+		try {
+			const o = await this.call("accept_online_order", { token: this.tok(), order });
+			this.toast(__("Accepted. Sent to the kitchen."));
+			if (this.screen === "order" && this.order && this.order.name === order) this.show_order(o);
+			return o;
+		} catch (e) { /* message shown by frappe */ }
+	}
+	async online_reject(order) {
+		const reason = await this.ask_reason(__("Reject this order?"), [__("Item not available"), __("Kitchen too busy"), __("Closing soon"), __("Cannot deliver to this address")]);
+		if (!reason) return;
+		try {
+			await this.call("reject_online_order", { token: this.tok(), order, reason });
+			this.toast(__("Order rejected. The delivery app was told."));
+			if (this.screen === "order" && this.order && this.order.name === order) this.go_tables();
+		} catch (e) { /* message shown by frappe */ }
+	}
+	a_online_accept() {
+		return this.order && this.online_accept(this.order.name);
+	}
+	a_online_reject() {
+		return this.order && this.online_reject(this.order.name);
 	}
 	a_more() {
 		const o = this.order;

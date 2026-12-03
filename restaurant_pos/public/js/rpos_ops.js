@@ -2,6 +2,18 @@
 // receipt (screen + print), and the Masters screen. Mixed into the RPOS class (see page/rpos/rpos.js).
 (function () {
 const esc = window.rp_esc;
+// Text of a failed frappe.call: the server's msgprint/throw message, else the exception line.
+function server_error(err) {
+	if (!err) return "";
+	if (err.message && typeof err.message === "string") return err.message;
+	try {
+		const msgs = JSON.parse(err._server_messages || "[]").map((m) => {
+			try { return JSON.parse(m).message || m; } catch (e) { return m; }
+		});
+		if (msgs.length) return $("<div>").html(msgs.join(" ")).text();
+	} catch (e) { /* fall through */ }
+	return (err.exception || "").split(/\r?\n/)[0];
+}
 const icon = window.rp_icon;
 const RP_SCREENS = () => (window.RP_SCREENS ? window.RP_SCREENS() : []);
 
@@ -613,7 +625,7 @@ window.RPOSOps = {
 					msg(__("Test {0} order #{1}: {2}. It is on the kitchen display now.", [r.platform, r.number, r.result]));
 				}
 			} catch (err) {
-				msg((err && err.message) || __("Did not work. Check the settings and try again."), true);
+				msg(server_error(err) || __("Did not work. Check the settings and try again."), true);
 			}
 		});
 	},

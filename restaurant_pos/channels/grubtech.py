@@ -224,9 +224,9 @@ def push_menu(outlet):
 	o = m.outlet
 	if not (o.grubtech_store_id and _api_key(outlet, "/menu/")):
 		frappe.throw(_("Set the Grubtech Store ID and Menu Item API key first"))
-	body = core.menu_payload(o.grubtech_store_id, o.grubtech_integration_id, _currency(outlet), m.items, m.groups)
+	body = core.menu_payload(o.grubtech_store_id, o.grubtech_integration_id, _currency(outlet), m.dishes, m.groups)
 	res = _api(outlet, "POST", "/menu/v2/items", body)
-	return {"products": len(m.items), "modifiers": sum(len(g.options) for g in m.groups), "response": res}
+	return {"products": len(m.dishes), "modifiers": sum(len(g.options) for g in m.groups), "response": res}
 
 
 # --------------------------------------------------------------------------- admin screen

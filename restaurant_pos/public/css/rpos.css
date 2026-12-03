@@ -360,6 +360,9 @@
 .rp-kot { display: flex; flex-direction: column; background: var(--rp-surface); border: 1px solid var(--rp-line); border-top: 6px solid var(--rp-reserved); border-radius: var(--rp-radius); box-shadow: var(--rp-shadow); }
 .rp-kot.Preparing { border-top-color: var(--rp-billed); }
 .rp-kot.Ready { border-top-color: var(--rp-free); }
+.rp-kot.Waiting { border-top-color: var(--rp-gold, #c9962c); box-shadow: 0 0 0 2px var(--rp-gold-soft, #f6ead0), var(--rp-shadow); }
+.rp-kot-acc { display: flex; gap: 8px; }
+.rp-kot-acc .rp-btn { flex: 1; }
 .rp-kot.late { border-top-color: var(--rp-busy); }
 .rp-kot.late .timer { color: var(--rp-busy); font-weight: 700; }
 .rp-kot-h { display: flex; justify-content: space-between; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--rp-sunk); }

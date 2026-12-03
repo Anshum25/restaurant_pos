@@ -95,6 +95,33 @@ def _api(outlet, method, path, body=None):
 
 # --------------------------------------------------------------------------- webhooks
 def handle(parts, raw):
+	"""Every refused webhook is kept in RPOS Channel Log (status Failed) with the reason, so a missing order can be
+	traced. The key itself is never stored, only whether one was sent."""
+	code, body = _handle(parts, raw)
+	if code >= 400:
+		try:
+			payload = json.loads(raw or b"{}")
+		except ValueError:
+			payload = {"raw": (raw or b"")[:2000].decode("utf-8", "replace")}
+		sent = bool((frappe.get_request_header("X-API-KEY") or "").strip())
+		why = f"HTTP {code}: {(body or {}).get('message')}. Path /{'/'.join(parts)}. X-API-KEY sent: {'yes' if sent else 'no'}."
+		if isinstance(payload, dict) and payload.get("storeId"):
+			why += f" storeId in request: {payload.get('storeId')}"
+		queue.inbound(NAME, ("/".join(parts) or "?")[:40], None, (payload.get("id") if isinstance(payload, dict) else "") or "",
+					  payload, why, status="Failed")
+		frappe.db.commit()
+	return code, body
+
+
+def _outlet_for_order(payload):
+	"""By storeId; if Grubtech sends a store id of its own, the outlet whose webhook key came with the request."""
+	outlet = _outlet_by_store(payload.get("storeId"))
+	if outlet:
+		return outlet
+	return next((o.name for o in _outlets() if _key_ok(o.name)), None)
+
+
+def _handle(parts, raw):
 	"""parts: ["orders"] | ["orders", id, "cancelled"] | ["orders", id, <status>] | ["orders", id, "deliveryJob", <step>]
 	-> (http status, body or None)"""
 	try:
@@ -104,7 +131,7 @@ def handle(parts, raw):
 	if not isinstance(payload, dict):
 		return _error("VALIDATION_ERROR", "Invalid JSON", 400)
 	if parts == ["orders"]:
-		outlet = _outlet_by_store(payload.get("storeId"))
+		outlet = _outlet_for_order(payload)
 		if not outlet:
 			return _error("DATA_NOT_FOUND_ERROR", "Unknown storeId. Set it on the POS outlet.", 404)
 		if not _key_ok(outlet):

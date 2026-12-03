@@ -178,8 +178,8 @@ def menu_payload(store_id, integration_id, currency, items, groups, request_id=N
 		}
 		if g(i, "image_url"):
 			row["imageUrl"] = g(i, "image_url")
-		if g(i, "calories"):
-			row["nutritionalInfo"] = {"energyInfo": {"amount": int(g(i, "calories")), "unit": "kcal"}}
+		# Calories are not sent: the docs say energyInfo.unit "kcal", but the staging API rejects "kcal" with
+		# "must be a valid energyUnit". nutritionalInfo is optional. TODO(GRUBTECH-CONFIRM): the accepted unit value.
 		out_items.append(row)
 	for grp in groups:
 		ids = []

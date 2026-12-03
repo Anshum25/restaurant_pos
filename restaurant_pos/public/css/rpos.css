@@ -815,6 +815,8 @@
 .rp-online small { flex-basis: 100%; color: var(--rp-ink-2); font-size: 12.5px; }
 .rp-online small.nt { color: var(--rp-red); font-weight: 600; }
 .rp-online .rp-badge .rp-ic { width: 13px; height: 13px; }
+.rp-online-acc { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; padding-top: 8px; border-top: 1px dashed #d5ddef; }
+.rp-online-acc b { flex: 1; color: var(--rp-red); }
 .rp-steps-box { padding: 12px 14px; margin-bottom: 14px; border-radius: 10px; background: #fbfbf9; border: 1px solid var(--rp-line); font-size: 13px; }
 .rp-steps-box ol { margin: 6px 0 0; padding-left: 18px; }
 .rp-steps-box code { padding: 1px 6px; border-radius: 5px; background: var(--rp-sunk); }

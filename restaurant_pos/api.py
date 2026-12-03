@@ -800,6 +800,7 @@ def _order_dict(order):
 	d["table_name"] = frappe.db.get_value("RPOS Table", order.table, "table_name") if order.table else None
 	d["waiter_name"] = frappe.db.get_value("RPOS Staff", order.waiter, "staff_name") if order.waiter else None
 	d["billed_qty"] = _billed_qty(order.name)
+	d["online_waiting"] = _online_waiting(order)
 	d["bills"] = frappe.get_all(
 		"RPOS Bill",
 		filters={"order": order.name, "status": ["!=", "Cancelled"]},
@@ -1095,6 +1096,46 @@ def void_item(token, order, version, row, qty, reason, manager_pin=None):
 	_publish(doc.outlet, "order", order=doc.name, by=staff.name)
 	_eatapp("order_event", doc.name, "update")
 	return _order_dict(doc)
+
+
+def _online_waiting(doc):
+	"""An online order that came in with "accept automatically" off: nothing sent to the kitchen yet."""
+	live = [r for r in doc.items if not r.voided]
+	return bool(doc.get("external_order_id") and doc.status in ACTIVE_ORDER and live
+				and all(r.kot_status == "Pending" for r in live))
+
+
+@frappe.whitelist()
+def accept_online_order(token, order):
+	"""Accept a delivery-app order: send it to the kitchen and tell the platform (accept + started)."""
+	staff = _staff(token)
+	doc = frappe.get_doc("RPOS Order", order, for_update=True)
+	if not _online_waiting(doc):
+		frappe.throw(_("This order is not waiting to be accepted"))
+
+	class _By:  # the "waiter" on the kitchen ticket stays the platform, as with automatic accept
+		staff_name = doc.channel_name or doc.channel_source
+		name = None
+
+	kots = _make_kots(doc, _By)
+	_recalc(doc)
+	doc.version = cint(doc.version) + 1
+	doc.save(ignore_permissions=True)
+	from restaurant_pos import channels
+
+	channels.emit(doc.name, channels.ACCEPTED)
+	_publish(doc.outlet, "order", order=doc.name, by=staff.name)
+	_publish(doc.outlet, "kot", kots=kots)
+	return _order_dict(doc)
+
+
+@frappe.whitelist()
+def reject_online_order(token, order, reason):
+	"""Reject a delivery-app order before the kitchen has it (the platform is told: reject)."""
+	doc = frappe.get_doc("RPOS Order", order)
+	if not _online_waiting(doc):
+		frappe.throw(_("Only orders not yet accepted can be rejected. Cancel it instead."))
+	return cancel_order(token, order, doc.version, reason)
 
 
 @frappe.whitelist()

@@ -516,7 +516,10 @@ window.RPOSOps = {
 				<button class="rp-btn" data-on="test">${icon("refresh")} ${__("Test connection")}</button>
 				<button class="rp-btn" data-on="menu">${icon("upload")} ${__("Send menu to Deliverect")}</button>
 				<button class="rp-btn gold" data-on="order">${icon("bag")} ${__("Send test order")}</button></div>
-			<p class="rp-muted o-msg" style="margin:4px 0 0">${__("{0} online orders today", [d.today])}</p>`);
+			<p class="rp-muted o-msg" style="margin:4px 0 0">${__("{0} online orders today", [d.today])}</p>
+			<hr style="margin:18px 0">
+			<div class="o-gt"></div>`);
+		this.render_grubtech_settings($b.find(".o-gt"));
 		const msg = (t, bad) => $b.find(".o-msg").text(t).css("color", bad ? "var(--rp-red)" : "");
 		$b.off("click.on").on("click.on", "[data-copy]", (e) => {
 			navigator.clipboard && navigator.clipboard.writeText(e.currentTarget.dataset.copy);
@@ -548,6 +551,72 @@ window.RPOSOps = {
 		});
 	},
 
+	// ================================================================== online orders (Grubtech) settings
+	async render_grubtech_settings($g) {
+		if (!$g.length) return;
+		let d;
+		try {
+			d = await this.call("channels.grubtech.get_settings", {}, false);
+		} catch (e) {
+			return $g.html(`<p class="rp-muted">${__("Grubtech is not available.")}</p>`);
+		}
+		const v = d.values;
+		const copy = (label, val) => `<div class="rp-field"><label>${label}</label><div class="rp-copy"><input class="rp-input" value="${esc(val)}" readonly><button class="rp-btn sm" data-copy="${esc(val)}">${__("Copy")}</button></div></div>`;
+		$g.html(`
+			<h4 style="margin:0 0 6px">${__("Grubtech")}</h4>
+			<p class="rp-muted" style="margin-top:0">${__("Use Grubtech instead of Deliverect for this outlet. Only one of them can be on at a time.")}</p>
+			<div class="rp-steps-box"><b>${__("Setup")}</b><ol>
+				<li>${__("In the Grubtech developer portal, activate the POS Suite and copy your API key, Service ID and Integration ID.")}</li>
+				<li>${__("Ask Grubtech support for this branch's Store ID and enter it below.")}</li>
+				<li>${__("Give Grubtech the webhook base URL and the webhook key below (they send it in the X-API-KEY header).")}</li>
+				<li>${__("Save, press Send menu, then build the menu in Grub Center.")}</li></ol></div>
+			${d.deliverect_on ? `<p style="color:var(--rp-red)">${__("Deliverect is on for this outlet. Turn it off above before turning Grubtech on.")}</p>` : ""}
+			${copy(__("Webhook base URL (give this to Grubtech)"), d.urls.base)}
+			${d.webhook_key ? copy(__("Webhook key (X-API-KEY that Grubtech sends us)"), d.webhook_key) : `<p class="rp-muted">${__("A webhook key is created when you save.")}</p>`}
+			<label class="rp-check"><input type="checkbox" class="g-en" ${v.grubtech_enabled ? "checked" : ""}> ${__("Receive Grubtech orders for this outlet")}</label>
+			<div class="rp-field"><label>${__("Grubtech API URL")}</label><input class="rp-input g-url" value="${esc(v.grubtech_base_url || "https://api.staging.grubtech.io")}"></div>
+			<div class="rp-grid2"><div class="rp-field"><label>${__("Store ID")}</label><input class="rp-input g-store" value="${esc(v.grubtech_store_id || "")}"></div>
+				<div class="rp-field"><label>${__("Service ID")}</label><input class="rp-input g-svc" value="${esc(v.grubtech_service_id || "")}"></div></div>
+			<div class="rp-grid2"><div class="rp-field"><label>${__("Integration ID")}</label><input class="rp-input g-int" value="${esc(v.grubtech_integration_id || "")}"></div>
+				<div class="rp-field"><label>${__("API key")} <small>${d.api_key_set ? __("Saved. Leave empty to keep it.") : __("Not set")}</small></label><input class="rp-input g-key" type="password" autocomplete="new-password"></div></div>
+			<label class="rp-check"><input type="checkbox" class="g-auto" ${v.grubtech_auto_accept == null || v.grubtech_auto_accept ? "checked" : ""}> ${__("Accept orders automatically and send them to the kitchen")}</label>
+			<div class="rp-toolbar"><button class="rp-btn primary" data-gt="save">${icon("check")} ${__("Save Grubtech")}</button>
+				<button class="rp-btn" data-gt="menu">${icon("upload")} ${__("Send menu to Grubtech")}</button>
+				<button class="rp-btn gold" data-gt="order">${icon("bag")} ${__("Send test order")}</button>
+				<button class="rp-btn" data-gt="newkey">${icon("refresh")} ${__("New webhook key")}</button>
+				${d.failed ? `<button class="rp-btn" data-gt="retry">${icon("refresh")} ${__("Retry {0} failed calls", [d.failed])}</button>` : ""}</div>
+			<p class="rp-muted g-msg" style="margin:4px 0 0">${__("{0} Grubtech orders today", [d.today])}</p>`);
+		const msg = (t, bad) => $g.find(".g-msg").text(t).css("color", bad ? "var(--rp-red)" : "");
+		$g.off("click.gt").on("click.gt", "[data-copy]", (e) => {
+			e.stopPropagation();
+			navigator.clipboard && navigator.clipboard.writeText(e.currentTarget.dataset.copy);
+			this.toast(__("Copied"));
+		});
+		$g.on("click.gt", "[data-gt]", async (e) => {
+			const a = e.currentTarget.dataset.gt;
+			try {
+				if (a === "save" || a === "newkey") {
+					if (a === "newkey" && !window.confirm(__("Grubtech must then be given the new key. Continue?"))) return;
+					await this.call("channels.grubtech.save_settings", { values: {
+						grubtech_enabled: $g.find(".g-en").is(":checked") ? 1 : 0, grubtech_base_url: $g.find(".g-url").val().trim(),
+						grubtech_store_id: $g.find(".g-store").val().trim(), grubtech_service_id: $g.find(".g-svc").val().trim(),
+						grubtech_integration_id: $g.find(".g-int").val().trim(), grubtech_api_key: $g.find(".g-key").val(),
+						grubtech_auto_accept: $g.find(".g-auto").is(":checked") ? 1 : 0, new_webhook_key: a === "newkey" ? 1 : 0 } });
+					this.toast(__("Grubtech settings saved"));
+					return this.render_grubtech_settings($g);
+				}
+				if (a === "menu") msg(await this.call("channels.grubtech.push_menu_now", {}));
+				if (a === "retry") msg(await this.call("channels.grubtech.retry_failed", {}));
+				if (a === "order") {
+					const r = await this.call("channels.grubtech.send_test_order", {});
+					msg(__("Test {0} order #{1}: {2}. It is on the kitchen display now.", [r.platform, r.number, r.result]));
+				}
+			} catch (err) {
+				msg((err && err.message) || __("Did not work. Check the settings and try again."), true);
+			}
+		});
+	},
+
 	// ================================================================== settings: section list + one form at a time
 	enhance_settings($c) {
 		const $grid = $c.find(".rp-setgrid");
@@ -562,7 +631,7 @@ window.RPOSOps = {
 			["Workforce", __("Operations"), __("GOSI and expat levy rates")],
 			["Saudi", __("Setup"), __("Company, VAT, menu, floors")],
 			["Demo", __("Setup"), __("Sample data for client demos")],
-			["Online orders", __("Operations"), __("HungerStation, Jahez, Keeta via Deliverect")],
+			["Online orders", __("Operations"), __("HungerStation, Jahez, Keeta via Deliverect or Grubtech")],
 			["Reservations", __("Operations"), __("Eat App and Wddk bookings, table sync")],
 		];
 		const cards = $grid.children(".rp-card").toArray().map((el, i) => {

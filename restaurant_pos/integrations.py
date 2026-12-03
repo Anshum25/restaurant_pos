@@ -24,9 +24,15 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, get_url, now_datetime
 
+from restaurant_pos import channels
+from restaurant_pos.channels import orders, queue
+
 BASE = {"Staging": "https://api.staging.deliverect.com", "Production": "https://api.deliverect.com"}
 ORDER_TYPES = {1: "Takeaway", 2: "Delivery", 3: "Takeaway", 4: "Takeaway", 5: "Takeaway"}  # no table for eat-in
-ACCEPTED, READY, FINALIZED, CANCELLED, FAILED, CANCEL_REQUEST = 20, 70, 90, 110, 120, 100
+NAME = "Deliverect"
+ACCEPTED, READY, FINALIZED, CANCELLED, FAILED = (channels.ACCEPTED, channels.READY, channels.FINALIZED,
+											 channels.CANCELLED, channels.FAILED)
+CANCEL_REQUEST = 100  # Deliverect order status 100 = the platform cancelled
 
 
 # --------------------------------------------------------------------------- helpers
@@ -93,29 +99,6 @@ def _channel_name(outlet, channel):
 	return "Deliverect"
 
 
-def _customer(name):
-	"""The platform is the customer on the bill (the delivery profit report groups by it)."""
-	from restaurant_pos.api import _leaf
-
-	c = frappe.db.get_value("Customer", {"customer_name": name}, "name")
-	if c:
-		return c
-	return frappe.get_doc({
-		"doctype": "Customer", "customer_name": name, "customer_type": "Company",
-		"customer_group": _leaf("Customer Group", frappe.db.get_single_value("Selling Settings", "customer_group")),
-		"territory": _leaf("Territory", frappe.db.get_single_value("Selling Settings", "territory")),
-	}).insert(ignore_permissions=True).name
-
-
-def _as_admin(fn, *args, **kwargs):
-	user = frappe.session.user
-	frappe.set_user("Administrator")
-	try:
-		return fn(*args, **kwargs)
-	finally:
-		frappe.set_user(user)
-
-
 # --------------------------------------------------------------------------- webhooks (called by Deliverect)
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 def deliverect_register(**kwargs):
@@ -131,7 +114,7 @@ def deliverect_register(**kwargs):
 	if payload.get("locationId") and payload.get("locationId") != frappe.db.get_value("RPOS Outlet", outlet, "deliverect_location_id"):
 		return _respond({"error": "Location ID does not match the one set in the POS"}, 403)
 	if payload.get("accountId") and not frappe.db.get_value("RPOS Outlet", outlet, "deliverect_account_id"):
-		_as_admin(frappe.db.set_value, "RPOS Outlet", outlet, "deliverect_account_id", payload.get("accountId"))
+		channels.as_admin(frappe.db.set_value, "RPOS Outlet", outlet, "deliverect_account_id", payload.get("accountId"))
 		frappe.db.commit()
 	base = get_url("/api/method/restaurant_pos.integrations.")
 	return _respond({
@@ -152,7 +135,10 @@ def deliverect_order(**kwargs):
 		return _respond({"error": "Unknown location"}, 404)
 	if not _verify(raw, outlet, payload):
 		return _respond({"error": "Invalid signature"}, 401)
-	result = _as_admin(receive_order, payload, outlet)
+	result = channels.as_admin(receive_order, payload, outlet)
+	ext_id = payload.get("_id")
+	queue.inbound(NAME, "cancel" if cint(payload.get("status")) == CANCEL_REQUEST else "order", outlet, ext_id, payload,
+				  result, frappe.db.get_value("RPOS Order", {"external_order_id": ext_id}, "name") if ext_id else None)
 	frappe.db.commit()
 	return _respond({"result": result})
 
@@ -173,107 +159,45 @@ def deliverect_sync_products(**kwargs):
 # --------------------------------------------------------------------------- orders
 def receive_order(payload, outlet, channel=None):
 	"""Create (or cancel) the POS order for a Deliverect order. Idempotent on the Deliverect order _id."""
-	from restaurant_pos.api import _make_kots, _publish, _recalc
-
 	ext_id = payload.get("_id")
 	if not ext_id:
 		return "ignored"
-	existing = frappe.db.get_value("RPOS Order", {"external_order_id": ext_id}, ["name", "status"], as_dict=True)
 	if cint(payload.get("status")) == CANCEL_REQUEST:
-		if existing and existing.status == "Paid":
-			# already paid and closed in the POS: nothing to undo here, the platform handles the refund
-			frappe.log_error(title="Restaurant POS: platform cancelled a paid order", message=f"{existing.name} / {ext_id}")
-			return "already paid"
-		if existing and existing.status in ("Open", "On Hold", "Billed"):
-			_cancel(existing.name, outlet)
-		if not existing:  # cancel arrived before the order: do not create it if a retry comes later
-			frappe.cache().set_value(f"rpos_dlv_cancelled::{ext_id}", 1, expires_in_sec=2 * 86400)
-		notify(existing.name if existing else None, CANCELLED, outlet=outlet, ext_id=ext_id)
-		return "cancelled"
-	if existing:
-		return "duplicate"
-	if frappe.cache().get_value(f"rpos_dlv_cancelled::{ext_id}"):
-		return "cancelled earlier"
+		result, order = orders.cancel_external(ext_id, outlet)
+		if result == "cancelled":  # Deliverect expects the cancellation to be confirmed
+			channels.emit(order, CANCELLED, source=NAME, outlet=outlet, ext_id=ext_id)
+		return result
+	auto = frappe.db.get_value("RPOS Outlet", outlet, "deliverect_auto_accept")
+	result, _order = orders.create(outlet, to_canonical(payload, outlet, channel), NAME,
+								   auto_accept=cint(auto if auto is not None else 1))
+	return result
 
-	o = frappe.get_doc("RPOS Outlet", outlet)
+
+def to_canonical(payload, outlet, channel=None):
+	"""Deliverect order -> the canonical order of channels/orders.py. Money is in minor units (decimalDigits)."""
 	digits = cint(payload.get("decimalDigits")) if payload.get("decimalDigits") is not None else 2
 	money = lambda v: flt(v) / (10 ** digits)  # noqa: E731
-	channel = channel or _channel_name(outlet, payload.get("channel"))
-	rows, missing = [], []
+	items = []
 	for it in payload.get("items") or []:
-		mi = _menu_item(it.get("plu"), it.get("name"), outlet)
-		if not mi:
-			missing.append(it.get("plu") or it.get("name") or "?")
-			continue
 		mods, mod_price = _sub_items(it.get("subItems") or [])
-		qty = flt(it.get("quantity")) or 1
-		rate = money(it.get("price")) + mod_price / (10 ** digits)
-		rows.append({
-			"menu_item": mi.name, "item_code": mi.item, "item_name": mi.item_name, "qty": qty, "rate": rate,
-			"amount": flt(rate * qty, 2), "modifiers": ", ".join(mods)[:500], "notes": (it.get("remark") or "")[:140],
-			"course": mi.course, "station": mi.station or frappe.get_cached_value("RPOS Menu Category", mi.category, "default_station"),
-			"category": mi.category, "kot_status": "Pending",
-		})
-	if missing or not rows:
-		reason = _("Unknown PLU: {0}").format(", ".join(missing)) if missing else _("Order has no items")
-		notify(None, FAILED, outlet=outlet, ext_id=ext_id, reason=reason)
-		frappe.log_error(title="Restaurant POS: Deliverect order failed", message=f"{reason}\n\n{json.dumps(payload)[:5000]}")
-		return "failed"
-
+		items.append({"plu": it.get("plu"), "name": it.get("name"), "qty": flt(it.get("quantity")) or 1,
+					  "rate": money(it.get("price")) + mod_price / (10 ** digits), "modifiers": mods, "note": it.get("remark") or ""})
 	addr = payload.get("deliveryAddress") or {}
 	cust = payload.get("customer") or {}
-	address = "\n".join(x for x in (
-		cust.get("name"), cust.get("phoneNumber"),
-		" ".join(filter(None, (addr.get("street"), addr.get("area"), addr.get("city")))), addr.get("extraAddressInfo")) if x)
-	display = payload.get("channelOrderDisplayId") or payload.get("channelOrderId") or ext_id[-6:]
-	order = frappe.get_doc({
-		"doctype": "RPOS Order", "outlet": outlet, "company": o.company,
-		"order_type": ORDER_TYPES.get(cint(payload.get("orderType")), "Delivery"), "status": "Open",
-		"guests": cint(payload.get("numberOfCustomers")) or 1, "customer": _customer(channel),
-		"delivery_address": address or None, "posting_date": now_datetime().date(), "version": 1, "items": rows,
-		"channel_source": "Deliverect", "channel_name": channel, "channel_display_id": str(display)[:60],
-		"external_order_id": ext_id, "external_paid": 1 if payload.get("orderIsAlreadyPaid") else 0,
-		"external_total": money((payload.get("payment") or {}).get("amount")),
-		"external_note": (payload.get("note") or "")[:1000] or None,
-		"is_demo": 1 if str(ext_id).startswith("TEST-") else 0,  # test orders are removed with the demo data
-	})
-	order.flags.ignore_permissions = True
-	_recalc(order)
-	if order.external_total and abs(flt(order.external_total) - flt(order.net_total)) > 0.01:
-		# fees, discounts or a menu price difference: flag it so the cashier checks the amount
-		order.external_note = "\n".join(x for x in (order.external_note, _("Platform total {0} differs from POS prices {1}").format(
-			order.external_total, order.net_total)) if x)
-	try:
-		order.insert()
-	except frappe.DuplicateEntryError:
-		frappe.clear_messages()
-		return "duplicate"  # a parallel retry of the same order won the race
-
-	class _By:  # the "waiter" on the kitchen ticket
-		staff_name = channel
-		name = None
-
-	kots = []
-	if cint(o.deliverect_auto_accept if o.deliverect_auto_accept is not None else 1):
-		kots = _make_kots(order, _By)
-		_recalc(order)
-		order.save(ignore_permissions=True)
-		notify(order.name, ACCEPTED, outlet=outlet)
-	_publish(outlet, "online_order", order=order.name, channel=channel, display=str(display), kots=kots)
-	_publish(outlet, "kot", kots=kots)
-	return "accepted" if kots else "received"
-
-
-def _menu_item(plu, name, outlet):
-	"""PLU = our Item code. Falls back to the dish name. Dishes for another outlet are not used."""
-	fields = ["name", "item", "item_name", "category", "station", "course", "outlet", "disabled"]
-	for flt_ in ({"item": plu}, {"name": plu}, {"item_name": name}):
-		if not list(flt_.values())[0]:
-			continue
-		for r in frappe.get_all("RPOS Menu Item", filters=flt_, fields=fields, limit=5):
-			if not r.disabled and (not r.outlet or r.outlet == outlet):
-				return r
-	return None
+	ext_id = payload.get("_id")
+	return {
+		"ext_id": ext_id,
+		"display": payload.get("channelOrderDisplayId") or payload.get("channelOrderId") or ext_id[-6:],
+		"channel": channel or _channel_name(outlet, payload.get("channel")),
+		"order_type": ORDER_TYPES.get(cint(payload.get("orderType")), "Delivery"),
+		"guests": cint(payload.get("numberOfCustomers")) or 1,
+		"customer_name": cust.get("name"), "phone": cust.get("phoneNumber"),
+		"address": "\n".join(x for x in (" ".join(filter(None, (addr.get("street"), addr.get("area"), addr.get("city")))),
+										 addr.get("extraAddressInfo")) if x),
+		"note": payload.get("note") or "", "paid": bool(payload.get("orderIsAlreadyPaid")),
+		"total": money((payload.get("payment") or {}).get("amount")), "test": str(ext_id).startswith("TEST-"),
+		"items": items,
+	}
 
 
 def _sub_items(subs):
@@ -293,49 +217,39 @@ def _sub_items(subs):
 	return names, price
 
 
-def _cancel(order_name, outlet):
-	from restaurant_pos.api import _free_tables, _log, _publish
-
-	frappe.db.set_value("RPOS Order", order_name, {"status": "Cancelled", "cancel_reason": "Cancelled by the platform"})
-	for b in frappe.get_all("RPOS Bill", filters={"order": order_name, "status": "Draft"}, pluck="name"):
-		frappe.db.set_value("RPOS Bill", b, "status", "Cancelled")
-	for k in frappe.get_all("RPOS KOT", filters={"order": order_name, "status": ["!=", "Served"]}, pluck="name"):
-		frappe.db.set_value("RPOS KOT", k, "status", "Cancelled")
-	_free_tables(frappe.get_doc("RPOS Order", order_name), cleaning=False)
-	_log("Order Cancel", outlet, order=order_name, reason="Cancelled by the platform")
-	_publish(outlet, "kot")
-	_publish(outlet, "online_order", order=order_name, cancelled=1)
-
-
 # --------------------------------------------------------------------------- status back to Deliverect
 def notify(order_name, status, outlet=None, ext_id=None, reason=None):
-	"""Queue a status update for a Deliverect order (never blocks the POS)."""
-	if order_name:
-		row = frappe.db.get_value("RPOS Order", order_name, ["external_order_id", "outlet", "channel_status"], as_dict=True)
-		if not row or not row.external_order_id or cint(row.channel_status) >= status and status != CANCELLED:
-			return
-		ext_id, outlet = row.external_order_id, row.outlet
-	if not (ext_id and outlet) or str(ext_id).startswith("TEST-") or not frappe.db.get_value("RPOS Outlet", outlet, "deliverect_client_id"):
-		return  # test orders and outlets without API credentials stay local
-	frappe.enqueue("restaurant_pos.integrations.send_status", queue="short", enqueue_after_commit=True,
-				   outlet=outlet, ext_id=ext_id, status=status, reason=reason, receipt=order_name or "")
+	"""Kept for older callers: use channels.emit()."""
+	channels.emit(order_name, status, source=NAME, outlet=outlet, ext_id=ext_id, reason=reason)
 
 
-def send_status(outlet, ext_id, status, reason=None, receipt="", attempt=1):
-	body = {"orderId": ext_id, "receiptId": receipt or "", "status": status,
+def ready(outlet):
+	return bool(frappe.db.get_value("RPOS Outlet", outlet, "deliverect_client_id"))
+
+
+def perform(log, body):
+	"""One queued call (see channels/queue.py)."""
+	if log.action == "availability":
+		return _api(log.outlet, "POST", "/products/snoozeByPlus", body)
+	if log.action != "status":
+		raise queue.ChannelError(f"Unknown action {log.action}", retryable=False)
+	data = {"orderId": log.external_id, "receiptId": log.order or "", "status": cint(body.get("code")),
 			"timeStamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
-	if reason:
-		body["reason"] = reason
-	try:
-		_api(outlet, "POST", f"/orderStatus/{ext_id}", body)
-	except Exception:
-		if attempt < 3:  # retry twice, then leave it in the Error Log
-			frappe.enqueue("restaurant_pos.integrations.send_status", queue="short", outlet=outlet, ext_id=ext_id,
-						   status=status, reason=reason, receipt=receipt, attempt=attempt + 1)
-		return
-	if receipt:  # remember what the platform knows, so statuses never go backwards
-		frappe.db.set_value("RPOS Order", receipt, "channel_status", status, update_modified=False)
-		frappe.db.commit()
+	if body.get("reason"):
+		data["reason"] = body["reason"]
+	return _api(log.outlet, "POST", f"/orderStatus/{log.external_id}", data)
+
+
+def availability_jobs(mi, available):
+	jobs = []
+	for o in _outlets():
+		if (mi.outlet and mi.outlet != o.name) or not ready(o.name):
+			continue
+		body = {"account": o.deliverect_account_id, "location": o.deliverect_location_id, "plus": [mi.item]}
+		if available:
+			body["snoozeEnd"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+		jobs.append((o.name, body))
+	return jobs
 
 
 def _token(outlet):
@@ -364,88 +278,63 @@ def _api(outlet, method, path, body=None, params=None):
 	import requests
 
 	base, token = _token(outlet)
-	r = requests.request(method, base + path, json=body, params=params, timeout=30,
-						 headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
+	try:
+		r = requests.request(method, base + path, json=body, params=params, timeout=30,
+							 headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
+	except requests.RequestException as e:
+		raise queue.ChannelError(_("Deliverect not reachable: {0}").format(e)) from e
+	if r.status_code == 401:  # token expired early: log in again on the next try
+		frappe.cache().delete_value(f"rpos_deliverect_token::{outlet}::{base}")
 	if r.status_code >= 300:
-		frappe.log_error(title=f"Restaurant POS: Deliverect {method} {path} -> {r.status_code}", message=r.text[:3000])
-		frappe.throw(_("Deliverect answered {0}: {1}").format(r.status_code, r.text[:200]))
-	return r.json() if r.content else {}
+		raise queue.ChannelError(_("Deliverect answered {0}: {1}").format(r.status_code, r.text[:300]), http_status=r.status_code,
+								 retryable=r.status_code in (401, 429) or r.status_code >= 500)
+	try:
+		return r.json() if r.content else {}
+	except ValueError:
+		return r.text
 
 
 # --------------------------------------------------------------------------- menu and sold-out
 def push_menu(outlet):
 	"""Send this outlet's dishes, categories and modifier groups to Deliverect (PLU = Item code)."""
-	o = frappe.get_doc("RPOS Outlet", outlet)
-	currency_digits = 2
-	rate = 0
-	if o.taxes_and_charges:
-		rate = sum(flt(t.rate) for t in frappe.get_all("Sales Taxes and Charges", filters={"parent": o.taxes_and_charges,
-			"parenttype": "Sales Taxes and Charges Template", "charge_type": "On Net Total"}, fields=["rate"]))
-	vat = int(round(rate * 1000))  # e.g. 15 % -> 15000 (Deliverect: 3 decimals)
-	items = [i for i in frappe.get_all("RPOS Menu Item", filters={"disabled": 0},
-									   fields=["name", "item", "item_name", "item_name_ar", "description", "category", "rate",
-											   "image", "calories", "outlet", "available"], limit=5000) if not i.outlet or i.outlet == outlet]
-	prices = dict(frappe.get_all("Item Price", filters={"price_list": o.price_list, "item_code": ["in", [i.item for i in items] or [""]]},
-								 fields=["item_code", "price_list_rate"], as_list=True))
-	for i in items:
-		i.rate = flt(i.rate) or flt(prices.get(i.item))  # same price the POS charges
-	groups = {}
-	for m in frappe.get_all("RPOS Menu Item Modifier", filters={"parenttype": "RPOS Menu Item"}, fields=["parent", "modifier_group"]):
-		groups.setdefault(m.parent, []).append(m.modifier_group)
-	products, used_groups = [], set()
-	for i in items:
-		p = {"plu": i.item, "name": i.item_name, "price": int(round(flt(i.rate) * 10 ** currency_digits)), "productType": 1,
+	m = orders.menu_rows(outlet)
+	o, digits = m.outlet, 2
+	vat = int(round(m.vat * 1000))  # e.g. 15 % -> 15000 (Deliverect: 3 decimals)
+	products = []
+	for i in m.items:
+		p = {"plu": i.item, "name": i.item_name, "price": int(round(flt(i.rate) * 10 ** digits)), "productType": 1,
 			 "deliveryTax": vat, "takeawayTax": vat, "eatInTax": vat, "posCategoryIds": [i.category] if i.category else [],
-			 "description": i.description or "", "subProducts": [f"MG::{g}" for g in groups.get(i.name, [])]}
-		if i.image:
-			p["imageUrl"] = i.image if i.image.startswith("http") else get_url(i.image)
+			 "description": i.description or "", "subProducts": [f"MG::{g}" for g in i.groups]}
+		if i.get("image_url"):
+			p["imageUrl"] = i.image_url
 		if i.item_name_ar:
 			p["nameTranslations"] = {"ar": i.item_name_ar}
 		if i.calories:
 			p["calories"] = cint(i.calories)
 		products.append(p)
-		used_groups.update(groups.get(i.name, []))
-	for g in used_groups:
-		gd = frappe.get_doc("RPOS Modifier Group", g)
+	for g in m.groups:
 		opts = []
-		for m in gd.modifiers:
-			plu = f"MOD::{m.name}"
-			products.append({"plu": plu, "name": m.modifier_name, "price": int(round(flt(m.price) * 10 ** currency_digits)),
+		for opt in g.options:
+			plu = f"MOD::{opt.id}"
+			products.append({"plu": plu, "name": opt.name, "price": int(round(flt(opt.price) * 10 ** digits)),
 							 "productType": 2, "deliveryTax": vat, "takeawayTax": vat, "eatInTax": vat})
 			opts.append(plu)
-		products.append({"plu": f"MG::{g}", "name": g, "price": 0, "productType": 3, "deliveryTax": vat,
-						 "min": cint(gd.min_select), "max": cint(gd.max_select) or len(opts), "subProducts": opts})
-	categories = [{"posCategoryId": c.name, "name": c.category_name} for c in
-				  frappe.get_all("RPOS Menu Category", fields=["name", "category_name"]) if any(i.category == c.name for i in items)]
+		products.append({"plu": f"MG::{g.name}", "name": g.name, "price": 0, "productType": 3, "deliveryTax": vat,
+						 "min": g.min, "max": g.max or len(opts), "subProducts": opts})
+	categories = [{"posCategoryId": c.name, "name": c.category_name} for c in m.categories]
 	res = _api(outlet, "POST", "/productAndCategories", {
 		"accountId": o.deliverect_account_id, "locationId": o.deliverect_location_id,
 		"products": products, "categories": categories, "priceLevels": []})
-	sold_out = [i.item for i in items if not cint(i.available)]
+	sold_out = [i.item for i in m.items if not cint(i.available)]
 	if sold_out:
 		_api(outlet, "POST", "/products/snoozeByPlus", {"account": o.deliverect_account_id,
 														 "location": o.deliverect_location_id, "plus": sold_out})
-	return {"products": len(items), "categories": len(categories), "response": res}
+	return {"products": len(m.items), "categories": len(categories), "response": res}
 
 
 def snooze(menu_item, available):
-	"""Sold out on the POS = snoozed on every delivery app (and back)."""
-	mi = frappe.db.get_value("RPOS Menu Item", menu_item, ["item", "outlet"], as_dict=True)
-	if not mi:
-		return
-	for o in _outlets():
-		if mi.outlet and mi.outlet != o.name:
-			continue
-		if not frappe.db.get_value("RPOS Outlet", o.name, "deliverect_client_id"):
-			continue
-		body = {"account": o.deliverect_account_id, "location": o.deliverect_location_id, "plus": [mi.item]}
-		if cint(available):
-			body["snoozeEnd"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-		frappe.enqueue("restaurant_pos.integrations._snooze_job", queue="short", enqueue_after_commit=True,
-					   outlet=o.name, body=body)
-
-
-def _snooze_job(outlet, body):
-	_api(outlet, "POST", "/products/snoozeByPlus", body)
+	"""Kept for older callers: use channels.availability()."""
+	channels.availability(menu_item, available)
 
 
 # --------------------------------------------------------------------------- admin screen
@@ -488,6 +377,7 @@ def save_online_settings(values):
 			o.set(f, v[f])
 	if o.deliverect_environment not in BASE:
 		o.deliverect_environment = "Staging"
+	channels.check_single_aggregator(o)
 	o.save(ignore_permissions=True)
 	frappe.clear_document_cache("RPOS Outlet", o.name)
 	return True

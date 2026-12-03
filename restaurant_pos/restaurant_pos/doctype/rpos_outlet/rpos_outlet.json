@@ -59,7 +59,17 @@
   "deliverect_client_secret",
   "deliverect_webhook_secret",
   "deliverect_payment_mode",
-  "deliverect_channel_map"
+  "deliverect_channel_map",
+  "sb_grubtech",
+  "grubtech_enabled",
+  "grubtech_base_url",
+  "grubtech_store_id",
+  "grubtech_service_id",
+  "grubtech_integration_id",
+  "grubtech_auto_accept",
+  "cb_grubtech",
+  "grubtech_api_key",
+  "grubtech_webhook_key"
  ],
  "fields": [
   {
@@ -349,7 +359,7 @@
   {
    "fieldname": "deliverect_payment_mode",
    "fieldtype": "Link",
-   "label": "Payment method for orders paid online",
+   "label": "Payment method for orders paid online (Deliverect and Grubtech)",
    "options": "Mode of Payment"
   },
   {
@@ -357,13 +367,71 @@
    "fieldtype": "Small Text",
    "label": "Channel names",
    "description": "One per line: channel number = name, e.g. 10 = HungerStation. Unknown channels show as Deliverect."
+  },
+  {
+   "fieldname": "sb_grubtech",
+   "fieldtype": "Section Break",
+   "label": "Online orders (Grubtech)",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "grubtech_enabled",
+   "fieldtype": "Check",
+   "label": "Receive online orders from Grubtech",
+   "description": "Use one aggregator per outlet: Deliverect or Grubtech, not both."
+  },
+  {
+   "fieldname": "grubtech_base_url",
+   "fieldtype": "Data",
+   "label": "Grubtech API base URL",
+   "default": "https://api.staging.grubtech.io",
+   "description": "Staging: https://api.staging.grubtech.io. Production: the URL Grubtech gives you at go-live."
+  },
+  {
+   "fieldname": "grubtech_store_id",
+   "fieldtype": "Data",
+   "label": "Grubtech Store ID",
+   "description": "Set up by Grubtech support for each branch (no API for this)."
+  },
+  {
+   "fieldname": "grubtech_service_id",
+   "fieldtype": "Data",
+   "label": "Grubtech Service ID",
+   "description": "Integration service id provided by Grubtech."
+  },
+  {
+   "fieldname": "grubtech_integration_id",
+   "fieldtype": "Data",
+   "label": "Grubtech Integration ID"
+  },
+  {
+   "fieldname": "grubtech_auto_accept",
+   "fieldtype": "Check",
+   "label": "Accept Grubtech orders automatically",
+   "default": "1"
+  },
+  {
+   "fieldname": "cb_grubtech",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "grubtech_api_key",
+   "fieldtype": "Password",
+   "label": "Grubtech API key (X-API-KEY)",
+   "description": "The key Grubtech gave you, sent on every call to Grubtech."
+  },
+  {
+   "fieldname": "grubtech_webhook_key",
+   "fieldtype": "Password",
+   "label": "Webhook key (Grubtech to POS)",
+   "description": "Grubtech must send this in the X-API-KEY header when it posts orders. Generated automatically if empty."
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 0,
  "istable": 0,
  "links": [],
- "modified": "2026-12-02 10:00:00.000000",
+ "modified": "2026-12-03 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Outlet",

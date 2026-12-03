@@ -326,3 +326,50 @@ Everything below is configurable or tolerant in the code and marked `TODO(EATAPP
 6. **Walk-ins**: whether walk-in tickets without a reservation should be sent.
 7. **Pre-paid reservations and deposits**: field names and accounting. Today amounts are only displayed (behind a setting) and never posted to ERPNext.
 8. **Rate limit** (about 60/min is a third-party figure) and **pagination** of `GET /reservations`.
+
+## Online orders: Deliverect and Grubtech (delivery apps)
+
+HungerStation, Jahez, Keeta and the other delivery apps reach the POS through **one aggregator per outlet**:
+Deliverect or Grubtech (Settings → Online orders). Turning both on for one outlet is refused, so an order can
+never arrive twice.
+
+**Code layout** (`restaurant_pos/channels/`)
+
+| File | Role |
+|---|---|
+| `__init__.py` | `emit(order, ACCEPTED/READY/FINALIZED/CANCELLED/FAILED)` and `availability(item, on)`: the only calls the POS makes |
+| `orders.py` | Canonical order → RPOS Order + kitchen tickets (shared by every aggregator), platform cancellation, menu rows |
+| `queue.py` | **RPOS Channel Log**: every outbound call is saved, tried at once, then retried by the cron (backoff, 8 tries). Inbound webhooks are logged with names/phones masked |
+| `grubtech_core.py` | Pure Grubtech parsing / status steps / menu payload (unit-tested, no bench) |
+| `grubtech.py` | Grubtech webhooks, API calls, settings screen |
+| `../integrations.py` | Deliverect (webhook URLs unchanged) |
+
+Adding another aggregator = one module with `NAME`, `ready()`, `perform()`, `availability_jobs()` plus an entry in
+`channels.PROVIDERS`.
+
+**Grubtech setup**: give Grubtech the webhook base URL `https://<site>/grubtech` (it posts to `/orders` and
+`/orders/{id}/cancelled`) and the webhook key shown on the screen (sent by Grubtech as `X-API-KEY`). Enter the API key,
+Service ID, Integration ID and the branch's Store ID (from Grubtech support), press **Send menu**, then build the menu
+in Grub Center. Fallback URLs if path-style webhooks are not possible:
+`/api/method/restaurant_pos.channels.grubtech.order` and `...grubtech.cancelled?id=<order id>`.
+
+**Status mapping**
+
+| POS event | Deliverect | Grubtech |
+|---|---|---|
+| Accepted (auto or manual) | 20 | accept + started |
+| All tickets ready | 70 | prepared |
+| Served / paid | 90 | (dispatched for delivery) + completed |
+| Cancelled in POS | 110 | cancel (or reject before acceptance) |
+| Unknown item | 120 | reject `INVALID_ITEMS` |
+
+Grubtech refuses skipped states, so missing steps are sent in order; a `STATE_TRANSITION_NOT_ALLOWED_ERROR` means
+Grubtech is already past that step and is treated as done.
+
+**To confirm with Grubtech** (marked `TODO(GRUBTECH-CONFIRM)` in the code): whether item `unitPrice` includes
+modifier prices (a wrong guess only shows as "platform total differs" on the order), the meaning of item-level
+`maxPermitted`, the production API URL, and whether they send our key in `X-API-KEY` on webhooks.
+
+```bash
+python -m unittest restaurant_pos.tests.test_grubtech_core   # no bench needed
+```

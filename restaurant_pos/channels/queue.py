@@ -75,11 +75,12 @@ def drain():
 			frappe.log_error(title="Restaurant POS: channel queue")
 
 
-def inbound(provider, action, outlet, ext_id, payload, result=None, order=None):
-	"""Keep a copy of what the platform sent (names, phones and addresses are masked)."""
+def inbound(provider, action, outlet, ext_id, payload, result=None, order=None, status="Received"):
+	"""Keep a copy of what the platform sent (names, phones and addresses are masked).
+	status "Failed" = a webhook we refused (never retried: drain() only picks up outgoing calls)."""
 	try:
 		frappe.get_doc({
-			"doctype": LOG, "provider": provider, "direction": "In", "action": action, "status": "Received",
+			"doctype": LOG, "provider": provider, "direction": "In", "action": action, "status": status,
 			"outlet": outlet, "order": order or None, "external_id": str(ext_id or "")[:140],
 			"payload": core.dumps(_mask_pii(payload))[:100000], "response": str(result or "")[:1000],
 		}).insert(ignore_permissions=True)

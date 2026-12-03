@@ -11,11 +11,12 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, cint, flt, getdate, nowdate
 
-from restaurant_pos import insights, pnl
+from restaurant_pos import insights, pnl, reports_ops as ops
 from restaurant_pos.api import ADMIN, MANAGER, _outlet, _staff
 
 GROUPS = {
 	"sales": "Sales & service",
+	"orders": "Orders & bills",
 	"profit": "Profit",
 	"saudi": "Saudi operations",
 	"control": "Control",
@@ -23,12 +24,23 @@ GROUPS = {
 }
 REPORTS = {
 	# key: (title, allowed roles, group, period hint)
+	"bills": ("Bill register", MANAGER, "orders", None),
+	"online": ("Online orders", MANAGER, "orders", None),
+	"cancels": ("Cancellations & voids", MANAGER, "orders", None),
+	"discounts": ("Discounts", MANAGER, "orders", None),
+	"complimentary": ("Complimentary bills", MANAGER, "orders", None),
+	"credit": ("Credit & due payments", MANAGER, "orders", None),
+	"after_print": ("Changes after pre-bill & reprints", MANAGER, "orders", None),
+	"tips": ("Tips", MANAGER, "orders", None),
 	"sales": ("Sales summary", MANAGER, "sales", None),
 	"items": ("Item sales", MANAGER, "sales", None),
 	"floors": ("Floors & tables", MANAGER, "sales", None),
 	"revpash": ("Revenue per seat-hour", MANAGER, "sales", None),
 	"tickets": ("Kitchen ticket times", MANAGER, "sales", None),
 	"labor": ("Sales per labor hour", MANAGER, "sales", "Best with 30 days or more"),
+	"item_time": ("Item sales by hour & day", MANAGER, "sales", None),
+	"addons": ("Add-ons & variants", MANAGER, "sales", None),
+	"dayparts": ("Dayparts", MANAGER, "sales", None),
 	"staff": ("Staff performance", MANAGER, "sales", None),
 	"shifts": ("Shifts", MANAGER, "sales", None),
 	"pnl": ("Profit & loss", ADMIN, "profit", None),
@@ -44,7 +56,12 @@ REPORTS = {
 	"loss": ("Loss prevention", MANAGER, "control", None),
 	"waste": ("Waste & write-offs", MANAGER, "control", None),
 	"purchases": ("Purchases & requests", ADMIN, "control", None),
+	"stock": ("Stock opening & closing", ADMIN, "control", None),
+	"suppliers": ("Supplier balances", ADMIN, "control", None),
 	"prices": ("Supplier price index", ADMIN, "control", "Best with 90 days or more"),
+	"growth": ("Growth vs earlier period", MANAGER, "growth", None),
+	"customers": ("Customer spend", MANAGER, "growth", None),
+	"outlet_items": ("Dishes by outlet", ADMIN, "growth", None),
 	"daily": ("Daily sales rhythm", MANAGER, "growth", "Best with 30 days or more"),
 	"cohorts": ("Guest retention", MANAGER, "growth", "Best with 90 days or more"),
 	"branches": ("Outlet league table", ADMIN, "growth", None),
@@ -75,6 +92,28 @@ META = {
 	"purchases": ("Purchase orders, receiving and material requests.", ["RPOS Purchase", "RPOS Material Request"], 0),
 	"prices": ("Purchase price inflation by category over the period.", ["RPOS Purchase Item", "RPOS Raw Material"], 0),
 	"daily": ("Net sales by day with the weekly rhythm.", ["RPOS Bill"], 0),
+	"bills": ("Every paid bill with time, table or channel, customer, waiter, cashier, amounts, payment, print count and invoice.",
+			  ["RPOS Bill", "RPOS Bill Payment"], 1),
+	"online": ("Delivery-app orders by platform: received, rejected, cancelled, minutes to accept and to ready, reasons and top dishes.",
+			   ["RPOS Order (channel)", "RPOS KOT", "RPOS Order Item"], 1),
+	"cancels": ("Cancelled orders and voided items with value lost, reason, who did it and who approved.",
+				["RPOS Order", "RPOS Order Item", "RPOS Audit Log"], 1),
+	"discounts": ("Every discounted bill with reason and approver, by reason and by person.", ["RPOS Bill"], 1),
+	"complimentary": ("Bills given away (fully discounted or with a complimentary reason).", ["RPOS Bill"], 1),
+	"credit": ("Bills paid on credit, collected since and still due, by customer.", ["RPOS Bill Payment (credit)", "Sales Invoice"], 1),
+	"after_print": ("Orders changed after the pre-bill was printed, and bills or kitchen tickets printed more than once.",
+					["RPOS Audit Log", "RPOS Bill (print count)"], 1),
+	"tips": ("Tips by day, waiter, cashier and payment method.", ["RPOS Bill"], 1),
+	"item_time": ("Each dish across the hours of the day, the weekdays or the days of the period.", ["RPOS Bill Item"], 1),
+	"addons": ("Which add-ons and portions sell, their revenue and the dishes they go with.", ["RPOS Order Item (modifiers, variant)"], 1),
+	"dayparts": ("Breakfast, lunch, dinner and late night (iftar, night and suhoor on Ramadan days).", ["RPOS Bill", "Hijri calendar"], 1),
+	"growth": ("This period against the previous one or last year: totals, by day, order type and category.", ["RPOS Bill", "RPOS Bill Item"], 1),
+	"customers": ("Named customers: visits, spend, first and last visit, new or returning.", ["RPOS Bill", "Customer"], 1),
+	"outlet_items": ("Every dish's quantity or sales in every outlet side by side.", ["RPOS Bill Item"], 1),
+	"stock": ("Opening stock, stock in and out, closing stock and what moved it, for the outlet's warehouse.",
+			  ["Stock Ledger Entry", "Stock Entry"], 1),
+	"suppliers": ("Per supplier: received in the POS, invoiced, paid, owed and overdue.",
+				  ["RPOS Purchase", "Purchase Invoice", "Payment Entry"], 1),
 	"cohorts": ("How many named guests come back, by the month they first came.", ["RPOS Bill", "Customer"], 0),
 	"branches": ("Every outlet on sales, growth, prime cost, waste and ticket time.", ["RPOS Bill", "RPOS KOT", "RPOS Staff", "BOM"], 0),
 }
@@ -83,6 +122,25 @@ MAX_DAYS = 400
 # The report function then gets a 4th argument {filter key: chosen value}.
 FILTERS = {
 	"pnl": pnl.filters,
+	"sales": ops.with_filters(),
+	"items": ops.with_filters(),
+	"bills": ops.with_filters(ops.ORDER_TYPE_FILTER),
+	"online": ops.with_filters(),
+	"cancels": ops.with_filters(),
+	"discounts": ops.with_filters(),
+	"complimentary": ops.with_filters(),
+	"credit": ops.with_filters(),
+	"after_print": ops.with_filters(),
+	"tips": ops.with_filters(),
+	"item_time": ops.with_filters(ops.VIEW_FILTER, ops.MEASURE_FILTER),
+	"addons": ops.with_filters(),
+	"dayparts": ops.with_filters(),
+	"growth": ops.with_filters(ops.COMPARE_FILTER),
+	"customers": ops.with_filters(),
+	"outlet_items": lambda o: [dict(ops.MEASURE_FILTER, label=_(ops.MEASURE_FILTER["label"]),
+									 options=[[v, _(lab)] for v, lab in ops.MEASURE_FILTER["options"]])],
+	"stock": ops.with_filters(),
+	"suppliers": ops.with_filters(),
 }
 
 
@@ -101,6 +159,7 @@ def _paid(o, f, t):
 
 
 BILLS = "from `tabRPOS Bill` b where b.outlet=%(outlet)s and b.status='Paid' and b.posting_date between %(from)s and %(to)s"
+BILLS_IN = BILLS.replace("b.outlet=%(outlet)s", "b.outlet in %(outlets)s")
 
 
 @frappe.whitelist()
@@ -116,7 +175,8 @@ def report_list():
 
 
 def _report_fn(report):
-	return globals().get(f"_r_{report}") or getattr(pnl, f"_r_{report}", None) or getattr(insights, f"_r_{report}")
+	return (globals().get(f"_r_{report}") or getattr(ops, f"_r_{report}", None) or getattr(pnl, f"_r_{report}", None)
+			or getattr(insights, f"_r_{report}"))
 
 
 def _clean_filters(spec, raw):
@@ -158,21 +218,21 @@ def _sql(q, p):
 
 
 # --------------------------------------------------------------------------- sales
-def _r_sales(o, f, t):
-	p = _paid(o.name, f, t)
+def _r_sales(o, f, t, fv=None):
+	p = dict(_paid(o.name, f, t), outlets=ops._outlets(o, fv))
 	tot = _sql(f"""select count(*) bills, coalesce(sum(b.net_total),0) gross, coalesce(sum(b.discount_amount),0) discount,
-		coalesce(sum(b.tax_amount),0) tax, coalesce(sum(b.payable_amount),0) sales, coalesce(sum(b.tip_amount),0) tips {BILLS}""", p)[0]
+		coalesce(sum(b.tax_amount),0) tax, coalesce(sum(b.payable_amount),0) sales, coalesce(sum(b.tip_amount),0) tips {BILLS_IN}""", p)[0]
 	guests = frappe.db.sql(f"""select coalesce(sum(o.guests),0) from `tabRPOS Order` o
-		where o.name in (select distinct b.`order` {BILLS})""", p)[0][0]
+		where o.name in (select distinct b.`order` {BILLS_IN})""", p)[0][0]
 	days = (t - f).days + 1
-	prev = _paid(o.name, add_days(f, -days), add_days(f, -1))
-	prev_sales = frappe.db.sql(f"select coalesce(sum(b.payable_amount),0) {BILLS}", prev)[0][0]
-	by_day = _sql(f"select b.posting_date d, count(*) bills, sum(b.payable_amount) sales {BILLS} group by b.posting_date order by b.posting_date", p)
-	by_hour = _sql(f"select hour(b.posting_time) h, count(*) bills, sum(b.payable_amount) sales {BILLS} group by hour(b.posting_time) order by h", p)
-	by_type = _sql(f"select b.order_type label, count(*) bills, sum(b.payable_amount) sales {BILLS} group by b.order_type order by sales desc", p)
+	prev = dict(_paid(o.name, add_days(f, -days), add_days(f, -1)), outlets=p["outlets"])
+	prev_sales = frappe.db.sql(f"select coalesce(sum(b.payable_amount),0) {BILLS_IN}", prev)[0][0]
+	by_day = _sql(f"select b.posting_date d, count(*) bills, sum(b.payable_amount) sales {BILLS_IN} group by b.posting_date order by b.posting_date", p)
+	by_hour = _sql(f"select hour(b.posting_time) h, count(*) bills, sum(b.payable_amount) sales {BILLS_IN} group by hour(b.posting_time) order by h", p)
+	by_type = _sql(f"select b.order_type label, count(*) bills, sum(b.payable_amount) sales {BILLS_IN} group by b.order_type order by sales desc", p)
 	by_pay = _sql("""select pm.mode_of_payment label, count(distinct b.name) bills, sum(pm.amount) sales
 		from `tabRPOS Bill` b join `tabRPOS Bill Payment` pm on pm.parent=b.name and pm.parenttype='RPOS Bill'
-		where b.outlet=%(outlet)s and b.status='Paid' and b.posting_date between %(from)s and %(to)s
+		where b.outlet in %(outlets)s and b.status='Paid' and b.posting_date between %(from)s and %(to)s
 		group by pm.mode_of_payment order by sales desc""", p)
 	bills = cint(tot.bills)
 	return {
@@ -199,10 +259,10 @@ def _r_sales(o, f, t):
 
 
 # --------------------------------------------------------------------------- items
-def _r_items(o, f, t):
-	p = _paid(o.name, f, t)
+def _r_items(o, f, t, fv=None):
+	p = dict(_paid(o.name, f, t), outlets=ops._outlets(o, fv))
 	join = """from `tabRPOS Bill` b join `tabRPOS Bill Item` i on i.parent=b.name and i.parenttype='RPOS Bill'
-		where b.outlet=%(outlet)s and b.status='Paid' and b.posting_date between %(from)s and %(to)s"""
+		where b.outlet in %(outlets)s and b.status='Paid' and b.posting_date between %(from)s and %(to)s"""
 	items = _sql(f"""select coalesce(i.menu_item, i.item_code) code, max(i.item_name) name, max(i.category) category,
 		sum(i.qty) qty, sum(i.amount) amount {join} group by coalesce(i.menu_item, i.item_code) order by amount desc limit 200""", p)
 	cats = _sql(f"select coalesce(i.category, %(none)s) label, sum(i.qty) qty, sum(i.amount) amount {join} group by i.category order by amount desc",

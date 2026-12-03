@@ -135,7 +135,7 @@ class TestMenu(unittest.TestCase):
 		self.assertNotIn("nutritionalInfo", kabsa)  # Grubtech rejects unit "kcal"; calories are left out
 		self.assertEqual(laban["availability"], "UNAVAILABLE")
 		self.assertEqual((mod["id"], mod["type"], mod["priceInfo"]["price"]), ("MOD::abc123", "MODIFIER", 300))
-		self.assertEqual(p["modifierGroups"], [{"id": "MG::Rice", "name": {"translations": {"en-us": "Rice"}},
+		self.assertEqual(p["modifierGroups"], [{"id": "MG::Rice", "name": {"translations": {"en-us": "Rice", "ar-ae": "Rice"}},
 												"quantityInfo": {"minPermitted": 0, "maxPermitted": 1}, "modifiers": ["MOD::abc123"]}])
 
 	def test_drop_negative(self):

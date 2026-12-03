@@ -578,7 +578,8 @@ window.RPOSOps = {
 			<div class="rp-grid2"><div class="rp-field"><label>${__("Store ID")}</label><input class="rp-input g-store" value="${esc(v.grubtech_store_id || "")}"></div>
 				<div class="rp-field"><label>${__("Service ID")}</label><input class="rp-input g-svc" value="${esc(v.grubtech_service_id || "")}"></div></div>
 			<div class="rp-grid2"><div class="rp-field"><label>${__("Integration ID")}</label><input class="rp-input g-int" value="${esc(v.grubtech_integration_id || "")}"></div>
-				<div class="rp-field"><label>${__("API key")} <small>${d.api_key_set ? __("Saved. Leave empty to keep it.") : __("Not set")}</small></label><input class="rp-input g-key" type="password" autocomplete="new-password"></div></div>
+				<div class="rp-field"><label>${__("Order Status API key")} <small>${d.api_key_set ? __("Saved. Leave empty to keep it.") : __("Not set")}</small></label><input class="rp-input g-key" type="password" autocomplete="new-password"></div></div>
+			<div class="rp-field"><label>${__("Menu Item API key")} <small>${d.menu_key_set ? __("Saved. Leave empty to keep it.") : __("Not set (the Order Status key is used)")}</small></label><input class="rp-input g-mkey" type="password" autocomplete="new-password"></div>
 			<label class="rp-check"><input type="checkbox" class="g-auto" ${v.grubtech_auto_accept == null || v.grubtech_auto_accept ? "checked" : ""}> ${__("Accept orders automatically and send them to the kitchen")}</label>
 			<div class="rp-toolbar"><button class="rp-btn primary" data-gt="save">${icon("check")} ${__("Save Grubtech")}</button>
 				<button class="rp-btn" data-gt="menu">${icon("upload")} ${__("Send menu to Grubtech")}</button>
@@ -600,7 +601,7 @@ window.RPOSOps = {
 					await this.call("channels.grubtech.save_settings", { values: {
 						grubtech_enabled: $g.find(".g-en").is(":checked") ? 1 : 0, grubtech_base_url: $g.find(".g-url").val().trim(),
 						grubtech_store_id: $g.find(".g-store").val().trim(), grubtech_service_id: $g.find(".g-svc").val().trim(),
-						grubtech_integration_id: $g.find(".g-int").val().trim(), grubtech_api_key: $g.find(".g-key").val(),
+						grubtech_integration_id: $g.find(".g-int").val().trim(), grubtech_api_key: $g.find(".g-key").val(), grubtech_menu_api_key: $g.find(".g-mkey").val(),
 						grubtech_auto_accept: $g.find(".g-auto").is(":checked") ? 1 : 0, new_webhook_key: a === "newkey" ? 1 : 0 } });
 					this.toast(__("Grubtech settings saved"));
 					return this.render_grubtech_settings($g);

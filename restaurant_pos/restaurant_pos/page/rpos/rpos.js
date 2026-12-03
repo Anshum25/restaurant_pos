@@ -3,7 +3,19 @@
 // /assets/restaurant_pos/js/rpos_back.js and are mixed into the RPOS class.
 const RPOS_V = "2.0.0";
 
+// Phones (and the Flutter WebView app): lay out at the device width, no accidental zoom, draw under notches
+function rp_viewport() {
+	let m = document.querySelector('meta[name="viewport"]');
+	if (!m) {
+		m = document.createElement("meta");
+		m.name = "viewport";
+		document.head.appendChild(m);
+	}
+	m.content = "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover";
+}
+
 frappe.pages["rpos"].on_page_load = function (wrapper) {
+	rp_viewport();
 	frappe.require(
 		["/assets/restaurant_pos/css/rpos.css", "/assets/restaurant_pos/js/rpos_back.js", "/assets/restaurant_pos/js/rpos_ops.js", "/assets/restaurant_pos/js/rpos_eatapp.js", "/assets/restaurant_pos/js/rpos_moyasar.js"],
 		() => {
@@ -108,10 +120,12 @@ class RPOS {
 	constructor(wrapper) {
 		this.wrapper = wrapper;
 		this.$root = $(`<div class="rpos"></div>`).appendTo($(wrapper).empty());
+		this.watch_phone();
 		this.cart = [];
 		this.dirty = false;
 		this.floor = null;
-		this.view = "plan";
+		// a floor plan is too small to tap on a phone: start with table cards there
+		this.view = this.is_phone() ? "grid" : "plan";
 		this.cat = "__all";
 		this.search = "";
 		this.session = null;
@@ -124,6 +138,48 @@ class RPOS {
 		this.bind_realtime();
 		this.load_boot();
 		this._clock = setInterval(() => this.$root.find(".rp-clock").text(moment().format("dddd D MMMM · HH:mm")), 20000);
+	}
+
+	// ------------------------------------------------------------ phone layout
+	// "rp-phone" on the root switches rpos.css to the phone layout: sidebar becomes a slide-out menu,
+	// the order cart a full-screen sheet, dialogs bottom sheets. Re-checked on rotation.
+	watch_phone() {
+		this._mq = window.matchMedia("(max-width: 767px), (max-height: 500px) and (pointer: coarse)");
+		const apply = () => {
+			this.$root.toggleClass("rp-phone", this._mq.matches);
+			if (!this._mq.matches) this.$root.removeClass("rp-navopen");
+		};
+		apply();
+		if (this._mq.addEventListener) this._mq.addEventListener("change", apply);
+		else this._mq.addListener(apply);
+		// wide data tables scroll sideways inside their card instead of stretching the screen
+		const wrap = () => {
+			this._tw = null;
+			if (!this.is_phone()) return;
+			this.$root[0].querySelectorAll("table.rp-tbl:not([data-rpw])").forEach((t) => {
+				t.setAttribute("data-rpw", "1");
+				const p = t.parentElement;
+				if (!p) return;
+				const ox = getComputedStyle(p).overflowX;
+				if (ox === "auto" || ox === "scroll") return;
+				const w = document.createElement("div");
+				w.className = "rp-tscroll";
+				p.insertBefore(w, t);
+				w.appendChild(t);
+			});
+		};
+		new MutationObserver(() => {
+			if (!this._tw) this._tw = requestAnimationFrame(wrap);
+		}).observe(this.$root[0], { childList: true, subtree: true });
+	}
+	is_phone() {
+		return !!(this._mq && this._mq.matches);
+	}
+	a_close_nav() {
+		this.$root.removeClass("rp-navopen");
+	}
+	a_cart_toggle() {
+		this.$root.find(".rp-order").toggleClass("cart-open");
 	}
 
 	// ------------------------------------------------------------ infra
@@ -315,10 +371,10 @@ class RPOS {
 		this.screen = screen;
 		this.editing = false;
 		const t = this.boot.today || {};
-		this.$root.toggleClass("rp-collapsed", !!this.collapsed);
+		this.$root.toggleClass("rp-collapsed", !!this.collapsed).removeClass("rp-navopen");
 		const page_icon = { dashboard: "grid", floor: "layout", order: "bag", kitchen: "monitor", bills: "receipt", menu: "book", requests: "clipboard",
 			purchasing: "truck", reports: "chart", masters: "layers", users: "users", settings: "sliders", reservations: "clock" }[screen] || "grid";
-		this.$root.html(`<nav class="rp-side"></nav><div class="rp-main">
+		this.$root.html(`<nav class="rp-side"></nav><div class="rp-side-bg" data-a="close_nav"></div><div class="rp-main">
 			<header class="rp-head">
 				<div class="rp-head-l"><button class="rp-btn ghost icon rp-burger" data-a="collapse" title="${__("Menu")}">${icon("list")}</button>
 					<span class="rp-pageic">${icon(page_icon)}</span>
@@ -394,6 +450,8 @@ class RPOS {
 		}
 	}
 	a_collapse() {
+		// on a phone the burger opens the slide-out menu instead of shrinking the sidebar
+		if (this.is_phone()) return this.$root.toggleClass("rp-navopen");
 		this.collapsed = !this.collapsed;
 		this.$root.toggleClass("rp-collapsed", this.collapsed);
 		try {
@@ -403,6 +461,7 @@ class RPOS {
 		}
 	}
 	async a_nav(d) {
+		this.$root.removeClass("rp-navopen");
 		if (this.screen === "order" && this.dirty && this.cart.length) await this.save(false);
 		const go = {
 			floor: () => this.go_tables(),
@@ -933,6 +992,7 @@ class RPOS {
 				</div>
 				<div class="rp-scroll" style="flex:1"><div class="rp-items"></div></div>
 			</div>
+			<button class="rp-mbar" data-a="cart_toggle"></button>
 			<div class="rp-cart"></div></div>`);
 		this.render_items();
 		this.render_cart();
@@ -1068,7 +1128,7 @@ class RPOS {
 		const paid = (o.bills || []).filter((b) => b.status === "Paid");
 		const n_new = this.cart.reduce((s, l) => s + l.qty, 0);
 		this.$root.find(".rp-cart").html(`
-			<div class="rp-cart-h"><h3>${esc(title)}</h3>
+			<div class="rp-cart-h"><button class="rp-x rp-cart-x" data-a="cart_toggle" title="${__("Back to menu")}">${icon("back")}</button><h3>${esc(title)}</h3>
 				<div class="acts"><button class="rp-btn sm" data-a="guests">${icon("users")} ${o.guests}</button>
 				<button class="rp-btn sm" data-a="more">${icon("more")} ${__("More")}</button></div></div>
 			<div class="rp-lines">
@@ -1107,6 +1167,9 @@ class RPOS {
 					${this.can("pay") ? `<button class="rp-btn gold big" data-a="pay" ${sent.length || this.cart.length ? "" : "disabled"}>${icon("card")} ${__("Pay")}${drafts.length > 1 ? ` (${drafts.length})` : ""}</button>` : ""}
 				</div>
 			</div>`);
+		// phone: the bar under the menu that opens the cart sheet
+		const n_all = n_new + sent.reduce((s, r) => s + (r.voided ? 0 : r.qty || 0), 0);
+		this.$root.find(".rp-mbar").html(`<span class="n">${n_all}</span><span class="l">${__("View order")}${n_new ? ` · ${__("{0} new", [n_new])}` : ""}</span><b>${this.fmt(sent_total + cart_total)}</b>${icon("chevron")}`);
 	}
 	a_qty(d) {
 		const l = this.cart[d.i];

@@ -1098,6 +1098,33 @@ def void_item(token, order, version, row, qty, reason, manager_pin=None):
 	return _order_dict(doc)
 
 
+ONLINE_ACCEPT = tuple(dict.fromkeys(WAITER + KITCHEN))  # floor staff and the kitchen screen accept / reject
+
+
+def online_waiting_list(outlet, with_items=False):
+	"""Delivery-app orders that arrived with "accept automatically" off and nobody accepted or rejected yet."""
+	rows = frappe.db.sql(
+		"""select o.name as `order`, o.channel_name as channel, o.channel_display_id as display, o.order_type,
+			o.creation, o.external_note as note
+		from `tabRPOS Order` o
+		where o.outlet=%s and o.status in ('Open', 'On Hold', 'Billed') and ifnull(o.external_order_id, '') != ''
+			and exists (select 1 from `tabRPOS Order Item` i where i.parent=o.name and i.parenttype='RPOS Order' and i.voided=0)
+			and not exists (select 1 from `tabRPOS Order Item` i where i.parent=o.name and i.parenttype='RPOS Order'
+				and i.voided=0 and i.kot_status != 'Pending')
+		order by o.creation limit 20""",
+		outlet, as_dict=True,
+	)
+	if with_items and rows:
+		items = defaultdict(list)
+		for r in frappe.get_all("RPOS Order Item", filters={"parent": ["in", [w.order for w in rows]], "parenttype": "RPOS Order",
+															"voided": 0},
+								fields=["parent", "item_name", "variant", "modifiers", "qty", "notes"], order_by="idx asc"):
+			items[r.parent].append(r)
+		for w in rows:
+			w["items"] = items.get(w.order, [])
+	return rows
+
+
 def _online_waiting(doc):
 	"""An online order that came in with "accept automatically" off: nothing sent to the kitchen yet."""
 	live = [r for r in doc.items if not r.voided]
@@ -1108,7 +1135,7 @@ def _online_waiting(doc):
 @frappe.whitelist()
 def accept_online_order(token, order):
 	"""Accept a delivery-app order: send it to the kitchen and tell the platform (accept + started)."""
-	staff = _staff(token)
+	staff = _staff(token, ONLINE_ACCEPT)
 	doc = frappe.get_doc("RPOS Order", order, for_update=True)
 	if not _online_waiting(doc):
 		frappe.throw(_("This order is not waiting to be accepted"))
@@ -1132,15 +1159,19 @@ def accept_online_order(token, order):
 @frappe.whitelist()
 def reject_online_order(token, order, reason):
 	"""Reject a delivery-app order before the kitchen has it (the platform is told: reject)."""
+	staff = _staff(token, ONLINE_ACCEPT)
 	doc = frappe.get_doc("RPOS Order", order)
 	if not _online_waiting(doc):
 		frappe.throw(_("Only orders not yet accepted can be rejected. Cancel it instead."))
-	return cancel_order(token, order, doc.version, reason)
+	return _cancel_order(staff, order, doc.version, reason)
 
 
 @frappe.whitelist()
 def cancel_order(token, order, version, reason, manager_pin=None):
-	staff = _staff(token)
+	return _cancel_order(_staff(token), order, version, reason, manager_pin)
+
+
+def _cancel_order(staff, order, version, reason, manager_pin=None):
 	if not (reason or "").strip():
 		frappe.throw(_("A reason is required"))
 	doc = _get_order_locked(order, version)
@@ -1296,7 +1327,8 @@ def get_kds(token, outlet=None, station=None):
 		for k in kots:
 			k["items"] = rows.get(k.name, [])
 			k["fire_at_ms"] = to_ms(k.fire_at) if k.status == "Held" else None
-	return {"kots": kots, "server_time": now_datetime(), "delay": _settings().kot_delay_minutes or 15}
+	return {"kots": kots, "server_time": now_datetime(), "delay": _settings().kot_delay_minutes or 15,
+			"waiting": online_waiting_list(o.name, with_items=True)}
 
 
 @frappe.whitelist()

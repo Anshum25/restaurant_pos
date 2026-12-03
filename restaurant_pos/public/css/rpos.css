@@ -381,6 +381,8 @@
 /* ------------------------------------------------------------------ back office layouts */
 .rp-split { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; align-items: start; }
 .rp-split > * { min-width: 0; }
+/* reports: the list of reports stays in view and scrolls on its own while the report scrolls */
+.rp-rlist { position: sticky; top: 0; max-height: calc(100vh - 230px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .rp-list { display: flex; flex-direction: column; }
 .rp-list-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 14px; border: 0; border-bottom: 1px solid var(--rp-sunk); background: transparent; text-align: left; }
 .rp-list-row:hover { background: #f8faf8; }
@@ -442,6 +444,7 @@
 @media (max-width: 1100px) {
 	.rp-order { grid-template-columns: 1fr 340px; }
 	.rp-split { grid-template-columns: 1fr; }
+	.rp-rlist { position: static; max-height: 40vh; }
 }
 @media (max-width: 820px) {
 	.rpos { grid-template-columns: 64px 1fr; }

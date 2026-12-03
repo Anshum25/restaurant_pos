@@ -597,7 +597,7 @@ window.RPOSOps = {
 				<button class="rp-btn" data-gt="menu">${icon("upload")} ${__("Send menu to Grubtech")}</button>
 				<button class="rp-btn gold" data-gt="order">${icon("bag")} ${__("Send test order")}</button>
 				<button class="rp-btn" data-gt="newkey">${icon("refresh")} ${__("New webhook key")}</button>
-				${(v.grubtech_base_url || "staging").includes("staging") ? `<button class="rp-btn" data-gt="sandbox">${icon("plus")} ${__("Add sandbox test dishes")}</button>` : ""}
+				${(v.grubtech_base_url || "staging").includes("staging") ? `<button class="rp-btn" data-gt="sandbox">${icon("plus")} ${__("Add or update sandbox test dishes")}</button>` : ""}
 				${d.failed ? `<button class="rp-btn" data-gt="retry">${icon("refresh")} ${__("Retry {0} failed calls", [d.failed])}</button>` : ""}</div>
 			<p class="rp-muted g-msg" style="margin:4px 0 0">${__("{0} Grubtech orders today", [d.today])}</p>`);
 		const msg = (t, bad) => $g.find(".g-msg").text(t).css("color", bad ? "var(--rp-red)" : "");

@@ -1,0 +1,11 @@
+Photos for the Grubtech sandbox test dishes (cropped to 800x600).
+
+veg-pizza.jpg
+  "Pizza vegetariana on a wooden rustic table with raw vegetables" by Nenad Stojkovic, CC BY 2.0
+  https://commons.wikimedia.org/wiki/File:Pizza_vegetariana_on_a_wooden_rustic_table_with_raw_vegetables_(49255585361).jpg
+  https://creativecommons.org/licenses/by/2.0
+
+chicken-pizza.jpg
+  "Pizza with roast chicken" by jeffreyw, CC BY 2.0
+  https://commons.wikimedia.org/wiki/File:Pizza_with_roast_chicken.jpg
+  https://creativecommons.org/licenses/by/2.0

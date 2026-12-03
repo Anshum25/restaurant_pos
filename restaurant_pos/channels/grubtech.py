@@ -95,7 +95,8 @@ def _api(outlet, method, path, body=None):
 
 # --------------------------------------------------------------------------- webhooks
 def handle(parts, raw):
-	"""parts: ["orders"] | ["orders", id, "cancelled"] | ["orders", id, <status>] -> (http status, body or None)"""
+	"""parts: ["orders"] | ["orders", id, "cancelled"] | ["orders", id, <status>] | ["orders", id, "deliveryJob", <step>]
+	-> (http status, body or None)"""
 	try:
 		payload = json.loads(raw or b"{}")
 	except ValueError:
@@ -113,8 +114,8 @@ def handle(parts, raw):
 		# result "failed" (unknown item): we still answer 200, a reject call (INVALID_ITEMS) is already queued,
 		# so Grubtech does not keep re-sending an order the POS can never take
 		return 200, {"id": payload.get("id"), "externalReferenceId": order or ""}
-	if len(parts) == 3 and parts[0] == "orders":
-		ext_id, event = parts[1], parts[2].lower()
+	if len(parts) in (3, 4) and parts[0] == "orders":
+		ext_id, event = parts[1], "/".join(parts[2:]).lower()  # e.g. "accepted", "deliveryjob/driverassigned"
 		outlet = frappe.db.get_value("RPOS Order", {"external_order_id": ext_id, "channel_source": NAME}, "outlet")
 		if not outlet:
 			outs = _outlets()
@@ -223,9 +224,9 @@ def push_menu(outlet):
 	o = m.outlet
 	if not (o.grubtech_store_id and _api_key(outlet, "/menu/")):
 		frappe.throw(_("Set the Grubtech Store ID and Menu Item API key first"))
-	body = core.menu_payload(o.grubtech_store_id, o.grubtech_integration_id, _currency(outlet), m.items, m.groups)
+	body = core.menu_payload(o.grubtech_store_id, o.grubtech_integration_id, _currency(outlet), m.dishes, m.groups)
 	res = _api(outlet, "POST", "/menu/v2/items", body)
-	return {"products": len(m.items), "modifiers": sum(len(g.options) for g in m.groups), "response": res}
+	return {"products": len(m.dishes), "modifiers": sum(len(g.options) for g in m.groups), "response": res}
 
 
 # --------------------------------------------------------------------------- admin screen

@@ -177,7 +177,7 @@ def menu_rows(outlet):
 			options=[frappe._dict(id=m.name, name=m.modifier_name, price=flt(m.price)) for m in gd.modifiers]))
 	categories = [c for c in frappe.get_all("RPOS Menu Category", fields=["name", "category_name"])
 				  if any(i.category == c.name for i in items)]
-	return frappe._dict(outlet=o, vat=vat, items=items, groups=modifier_groups, categories=categories)
+	return frappe._dict(outlet=o, vat=vat, dishes=items, groups=modifier_groups, categories=categories)
 
 
 def modifier_names(ids):

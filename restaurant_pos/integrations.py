@@ -301,7 +301,7 @@ def push_menu(outlet):
 	o, digits = m.outlet, 2
 	vat = int(round(m.vat * 1000))  # e.g. 15 % -> 15000 (Deliverect: 3 decimals)
 	products = []
-	for i in m.items:
+	for i in m.dishes:
 		p = {"plu": i.item, "name": i.item_name, "price": int(round(flt(i.rate) * 10 ** digits)), "productType": 1,
 			 "deliveryTax": vat, "takeawayTax": vat, "eatInTax": vat, "posCategoryIds": [i.category] if i.category else [],
 			 "description": i.description or "", "subProducts": [f"MG::{g}" for g in i.groups]}
@@ -325,11 +325,11 @@ def push_menu(outlet):
 	res = _api(outlet, "POST", "/productAndCategories", {
 		"accountId": o.deliverect_account_id, "locationId": o.deliverect_location_id,
 		"products": products, "categories": categories, "priceLevels": []})
-	sold_out = [i.item for i in m.items if not cint(i.available)]
+	sold_out = [i.item for i in m.dishes if not cint(i.available)]
 	if sold_out:
 		_api(outlet, "POST", "/products/snoozeByPlus", {"account": o.deliverect_account_id,
 														 "location": o.deliverect_location_id, "plus": sold_out})
-	return {"products": len(m.items), "categories": len(categories), "response": res}
+	return {"products": len(m.dishes), "categories": len(categories), "response": res}
 
 
 def snooze(menu_item, available):

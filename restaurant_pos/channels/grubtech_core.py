@@ -154,10 +154,9 @@ def status_calls(prev, code, order_type, receipt=None, reason=None, now=None):
 
 
 def _ml(en, ar=None):
-	t = {"en-us": en or ""}
-	if ar:
-		t["ar-ae"] = ar
-	return {"translations": t}
+	"""Every text carries the same locales: Grubtech refuses a dish in en-us + ar-ae whose modifier group is en-us only
+	("modifier group template has missing local"). No Arabic text -> the English one."""
+	return {"translations": {"en-us": en or "", "ar-ae": ar or en or ""}}
 
 
 def drop_negative(items, groups):

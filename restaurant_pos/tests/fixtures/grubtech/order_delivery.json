@@ -1,0 +1,35 @@
+{
+ "id": "6f1c2a9e-4b7d-4c1a-9a51-1f2d3e4c5b6a",
+ "displayId": "HS-4821",
+ "status": "OrderCreated",
+ "storeId": "b7e1c3d2-0f4a-4e9b-8c6d-2a1b3c4d5e6f",
+ "type": "DELIVERY_BY_FOOD_AGGREGATOR",
+ "brand": {"id": "brand-1", "name": "Sufra"},
+ "kitchen": {"id": "kitchen-1", "name": "Sufra - Riyadh Olaya"},
+ "placedAt": "2026-12-03T12:30:00Z",
+ "instructions": "Ring the bell",
+ "customer": {"name": "Noura", "contactNumber": "0551234567"},
+ "delivery": {
+  "receiverName": "Noura", "receiverMobileNumber": "0551234567", "notes": "Gate 2",
+  "location": {"address": "King Fahd Road, Olaya, Riyadh", "latitude": 24.69, "longitude": 46.68}
+ },
+ "items": [
+  {
+   "id": "CHICKEN-KABSA", "name": "Chicken Kabsa", "quantity": 2, "instructions": "Extra spicy",
+   "price": {"unitPrice": {"amount": 4500, "currencyCode": "SAR"}, "taxAmount": {"amount": 1174, "currencyCode": "SAR"},
+             "totalPrice": {"amount": 9600, "currencyCode": "SAR"}},
+   "modifiers": [
+    {"id": "MOD::abc123", "quantity": 1, "price": {"unitPrice": {"amount": 300, "currencyCode": "SAR"},
+                                                     "totalPrice": {"amount": 300, "currencyCode": "SAR"}}}
+   ]
+  },
+  {
+   "id": "LABAN", "name": "Laban", "quantity": 1,
+   "price": {"unitPrice": {"amount": 600, "currencyCode": "SAR"}, "taxAmount": {"amount": 78, "currencyCode": "SAR"},
+             "totalPrice": {"amount": 600, "currencyCode": "SAR"}}
+  }
+ ],
+ "source": {"name": "hungerstation", "uniqueOrderId": "HS-998877", "channel": "hungerstation"},
+ "payment": {"status": "PREPAID", "method": "PREPAID",
+             "charges": {"subTotal": {"amount": 10200, "currencyCode": "SAR"}, "total": {"amount": 10200, "currencyCode": "SAR"}}}
+}

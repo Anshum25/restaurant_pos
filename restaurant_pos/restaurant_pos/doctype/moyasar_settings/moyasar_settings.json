@@ -1,0 +1,217 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-02 12:00:00.000000",
+ "custom": 0,
+ "doctype": "DocType",
+ "editable_grid": 0,
+ "engine": "InnoDB",
+ "field_order": [
+  "enabled",
+  "mode",
+  "connection_status",
+  "last_verified_on",
+  "cb_keys",
+  "publishable_key",
+  "secret_key",
+  "sb_payments",
+  "currency",
+  "capture_mode",
+  "enable_payment_links",
+  "payment_link_expiry_minutes",
+  "cb_acc",
+  "company",
+  "payment_account",
+  "mode_of_payment",
+  "default_payment_gateway_account",
+  "sb_webhook",
+  "webhook_url",
+  "webhook_secret",
+  "cb_wh",
+  "webhook_id",
+  "webhook_status",
+  "webhook_verified"
+ ],
+ "fields": [
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "default": "0",
+   "description": "Show \"Pay by Card (Moyasar)\" in the POS payment screen."
+  },
+  {
+   "fieldname": "mode",
+   "fieldtype": "Select",
+   "label": "Mode",
+   "options": "\nTest\nLive",
+   "read_only": 1,
+   "description": "Set automatically from the key prefix (pk_test_/sk_test_ or pk_live_/sk_live_)."
+  },
+  {
+   "fieldname": "connection_status",
+   "fieldtype": "Data",
+   "label": "Connection Status",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_verified_on",
+   "fieldtype": "Datetime",
+   "label": "Last Verified On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_keys",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "publishable_key",
+   "fieldtype": "Data",
+   "label": "Publishable Key",
+   "description": "pk_test_... or pk_live_... Used in the browser only."
+  },
+  {
+   "fieldname": "secret_key",
+   "fieldtype": "Password",
+   "label": "Secret Key",
+   "length": 255,
+   "description": "sk_test_... or sk_live_... Stays on the server; never sent to the browser."
+  },
+  {
+   "fieldname": "sb_payments",
+   "fieldtype": "Section Break",
+   "label": "Payments"
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "label": "Currency",
+   "options": "Currency",
+   "default": "SAR"
+  },
+  {
+   "fieldname": "capture_mode",
+   "fieldtype": "Select",
+   "label": "Capture Mode",
+   "options": "Automatic\nManual (Authorize then Capture)",
+   "default": "Automatic",
+   "description": "Manual: the card is only authorized; a cashier captures it from the POS before the bill is closed."
+  },
+  {
+   "fieldname": "enable_payment_links",
+   "fieldtype": "Check",
+   "label": "Enable QR / Payment Links",
+   "default": "0",
+   "description": "Uses Moyasar invoices (POST /invoices). Only if invoices are enabled on your Moyasar account."
+  },
+  {
+   "fieldname": "payment_link_expiry_minutes",
+   "fieldtype": "Int",
+   "label": "Payment Link Expiry (Minutes)",
+   "default": "60",
+   "depends_on": "enable_payment_links"
+  },
+  {
+   "fieldname": "cb_acc",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "description": "Company whose bank/clearing account receives Moyasar payments. Defaults to the Restaurant POS outlet's company."
+  },
+  {
+   "fieldname": "payment_account",
+   "fieldtype": "Link",
+   "label": "Moyasar Clearing / Bank Account",
+   "options": "Account",
+   "description": "Bank-type account in the company currency. Picked automatically when only one fits."
+  },
+  {
+   "fieldname": "mode_of_payment",
+   "fieldtype": "Link",
+   "label": "Mode of Payment",
+   "options": "Mode of Payment",
+   "read_only": 1,
+   "description": "Created automatically (\"Moyasar\") and linked to the account above."
+  },
+  {
+   "fieldname": "default_payment_gateway_account",
+   "fieldtype": "Link",
+   "label": "Default Payment Gateway Account",
+   "options": "Payment Gateway Account",
+   "read_only": 1,
+   "description": "Filled automatically only when the Frappe \"payments\" app is installed (it provides the Payment Gateway DocType)."
+  },
+  {
+   "fieldname": "sb_webhook",
+   "fieldtype": "Section Break",
+   "label": "Webhook"
+  },
+  {
+   "fieldname": "webhook_url",
+   "fieldtype": "Data",
+   "label": "Webhook URL",
+   "read_only": 1,
+   "options": "URL"
+  },
+  {
+   "fieldname": "webhook_secret",
+   "fieldtype": "Password",
+   "label": "Webhook Secret",
+   "length": 255,
+   "description": "Generated automatically when empty. Moyasar sends it back as secret_token in every webhook."
+  },
+  {
+   "fieldname": "cb_wh",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "webhook_id",
+   "fieldtype": "Data",
+   "label": "Webhook ID",
+   "read_only": 1
+  },
+  {
+   "fieldname": "webhook_status",
+   "fieldtype": "Data",
+   "label": "Webhook Status",
+   "read_only": 1
+  },
+  {
+   "fieldname": "webhook_verified",
+   "fieldtype": "Check",
+   "label": "Webhook Verified",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-02 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Restaurant POS",
+ "name": "Moyasar Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "issingle": 1,
+ "hide_toolbar": 0,
+ "track_changes": 1
+}

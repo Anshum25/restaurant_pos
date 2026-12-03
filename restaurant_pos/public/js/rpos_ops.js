@@ -578,8 +578,8 @@ window.RPOSOps = {
 			<div class="rp-grid2"><div class="rp-field"><label>${__("Store ID")}</label><input class="rp-input g-store" value="${esc(v.grubtech_store_id || "")}"></div>
 				<div class="rp-field"><label>${__("Service ID")}</label><input class="rp-input g-svc" value="${esc(v.grubtech_service_id || "")}"></div></div>
 			<div class="rp-grid2"><div class="rp-field"><label>${__("Integration ID")}</label><input class="rp-input g-int" value="${esc(v.grubtech_integration_id || "")}"></div>
-				<div class="rp-field"><label>${__("Order Status API key")} <small>${d.api_key_set ? __("Saved. Leave empty to keep it.") : __("Not set")}</small></label><input class="rp-input g-key" type="password" autocomplete="new-password"></div></div>
-			<div class="rp-field"><label>${__("Menu Item API key")} <small>${d.menu_key_set ? __("Saved. Leave empty to keep it.") : __("Not set (the Order Status key is used)")}</small></label><input class="rp-input g-mkey" type="password" autocomplete="new-password"></div>
+				<div class="rp-field"><label>${__("Order Status API key")} <small>${d.api_key_set ? __("Saved. Leave empty to keep it.") : __("Not set")}</small></label><input class="rp-input g-key" type="password" autocomplete="new-password" placeholder="${d.api_key_set ? __("•••••••• saved") : ""}"></div></div>
+			<div class="rp-field"><label>${__("Menu Item API key")} <small>${d.menu_key_set ? __("Saved. Leave empty to keep it.") : __("Not set (the Order Status key is used)")}</small></label><input class="rp-input g-mkey" type="password" autocomplete="new-password" placeholder="${d.menu_key_set ? __("•••••••• saved") : ""}"></div>
 			<label class="rp-check"><input type="checkbox" class="g-auto" ${v.grubtech_auto_accept == null || v.grubtech_auto_accept ? "checked" : ""}> ${__("Accept orders automatically and send them to the kitchen")}</label>
 			<div class="rp-toolbar"><button class="rp-btn primary" data-gt="save">${icon("check")} ${__("Save Grubtech")}</button>
 				<button class="rp-btn" data-gt="menu">${icon("upload")} ${__("Send menu to Grubtech")}</button>

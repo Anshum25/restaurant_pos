@@ -69,6 +69,7 @@
   "grubtech_auto_accept",
   "cb_grubtech",
   "grubtech_api_key",
+  "grubtech_menu_api_key",
   "grubtech_webhook_key"
  ],
  "fields": [
@@ -417,8 +418,14 @@
   {
    "fieldname": "grubtech_api_key",
    "fieldtype": "Password",
-   "label": "Grubtech API key (X-API-KEY)",
-   "description": "The key Grubtech gave you, sent on every call to Grubtech."
+   "label": "Grubtech Order Status API key (X-API-KEY)",
+   "description": "Key of the Order Status API (commonpos) from the Grubtech developer portal. Also used for the menu if the Menu Item API key is empty."
+  },
+  {
+   "fieldname": "grubtech_menu_api_key",
+   "fieldtype": "Password",
+   "label": "Grubtech Menu Item API key (X-API-KEY)",
+   "description": "Key of the Menu Item API (menu) from the Grubtech developer portal. Leave empty if Grubtech gave one key for both."
   },
   {
    "fieldname": "grubtech_webhook_key",
@@ -431,7 +438,7 @@
  "issingle": 0,
  "istable": 0,
  "links": [],
- "modified": "2026-12-03 12:00:00.000000",
+ "modified": "2026-12-03 15:10:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Outlet",

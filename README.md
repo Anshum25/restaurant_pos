@@ -348,8 +348,8 @@ Adding another aggregator = one module with `NAME`, `ready()`, `perform()`, `ava
 `channels.PROVIDERS`.
 
 **Grubtech setup**: give Grubtech the webhook base URL `https://<site>/grubtech` (it posts to `/orders` and
-`/orders/{id}/cancelled`) and the webhook key shown on the screen (sent by Grubtech as `X-API-KEY`). Enter the API key,
-Service ID, Integration ID and the branch's Store ID (from Grubtech support), press **Send menu**, then build the menu
+`/orders/{id}/cancelled`) and the webhook key shown on the screen (sent by Grubtech as `X-API-KEY`). Enter the two API keys from the developer portal (Order Status API and Menu Item API;
+the menu key may be left empty if one key covers both), Service ID, Integration ID and the branch's Store ID (from Grubtech support), press **Send menu**, then build the menu
 in Grub Center. Fallback URLs if path-style webhooks are not possible:
 `/api/method/restaurant_pos.channels.grubtech.order` and `...grubtech.cancelled?id=<order id>`.
 

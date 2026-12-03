@@ -66,13 +66,20 @@ def ready(outlet):
 	return bool(o and cint(o.grubtech_enabled) and o.grubtech_service_id and _secret(outlet, "grubtech_api_key"))
 
 
+def _api_key(outlet, path):
+	"""Grubtech issues one key per API: Menu Item API for /menu/..., Order Status API for everything else."""
+	if path.startswith("/menu/"):
+		return _secret(outlet, "grubtech_menu_api_key") or _secret(outlet, "grubtech_api_key")
+	return _secret(outlet, "grubtech_api_key")
+
+
 def _api(outlet, method, path, body=None):
 	import requests
 
 	base = (frappe.db.get_value("RPOS Outlet", outlet, "grubtech_base_url") or DEFAULT_BASE).rstrip("/")
 	try:
 		r = requests.request(method, base + path, json=body, timeout=30, headers={
-			"X-API-KEY": _secret(outlet, "grubtech_api_key"), "Content-Type": "application/json"})
+			"X-API-KEY": _api_key(outlet, path), "Content-Type": "application/json"})
 	except requests.RequestException as e:
 		raise queue.ChannelError(_("Grubtech not reachable: {0}").format(e)) from e
 	if r.status_code >= 300:
@@ -214,8 +221,8 @@ def availability_jobs(mi, available):
 def push_menu(outlet):
 	m = orders.menu_rows(outlet)
 	o = m.outlet
-	if not (o.grubtech_store_id and _secret(outlet, "grubtech_api_key")):
-		frappe.throw(_("Set the Grubtech Store ID and API key first"))
+	if not (o.grubtech_store_id and _api_key(outlet, "/menu/")):
+		frappe.throw(_("Set the Grubtech Store ID and Menu Item API key first"))
 	body = core.menu_payload(o.grubtech_store_id, o.grubtech_integration_id, _currency(outlet), m.items, m.groups)
 	res = _api(outlet, "POST", "/menu/v2/items", body)
 	return {"products": len(m.items), "modifiers": sum(len(g.options) for g in m.groups), "response": res}
@@ -224,7 +231,7 @@ def push_menu(outlet):
 # --------------------------------------------------------------------------- admin screen
 SETTINGS = ("grubtech_enabled", "grubtech_base_url", "grubtech_store_id", "grubtech_service_id",
 			"grubtech_integration_id", "grubtech_auto_accept")
-SECRETS = ("grubtech_api_key", "grubtech_webhook_key")
+SECRETS = ("grubtech_api_key", "grubtech_menu_api_key", "grubtech_webhook_key")
 
 
 def _admin_outlet():
@@ -241,6 +248,7 @@ def get_settings():
 		"outlet": o.name,
 		"values": {f: o.get(f) for f in SETTINGS},
 		"api_key_set": bool(_secret(o.name, "grubtech_api_key")),
+		"menu_key_set": bool(_secret(o.name, "grubtech_menu_api_key")),
 		"webhook_key": _secret(o.name, "grubtech_webhook_key"),  # Admins copy it into Grubtech's webhook setup
 		"deliverect_on": cint(o.get("deliverect_enabled")),
 		"urls": {
@@ -263,6 +271,8 @@ def save_settings(values):
 			o.set(f, (v[f] or "").strip() if isinstance(v[f], str) else v[f])
 	if v.get("grubtech_api_key"):  # empty = keep the stored key
 		o.grubtech_api_key = v["grubtech_api_key"].strip()
+	if v.get("grubtech_menu_api_key"):
+		o.grubtech_menu_api_key = v["grubtech_menu_api_key"].strip()
 	if v.get("new_webhook_key") or not _secret(o.name, "grubtech_webhook_key"):
 		o.grubtech_webhook_key = frappe.generate_hash(length=40)
 	if not o.grubtech_base_url:

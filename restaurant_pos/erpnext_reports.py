@@ -15,12 +15,23 @@ instead of a traceback.
 Only Admins see these reports: they cover the whole company, not just the outlet.
 """
 
+import time
+
 import frappe
 from frappe import _
-from frappe.utils import cint, flt, formatdate, getdate
+from frappe.utils import add_days, cint, flt, formatdate, getdate, nowdate
 
 PREFIX = "erp:"
 MAX_ROWS = 2000
+
+# Most of ERPNext's reports need a filter the POS cannot guess ("Please select Customer") or have nothing
+# to show for a restaurant's company. Offering all of them would bury the few that are useful, so each one
+# is tried once against this company and only those that run and return rows are listed. The verdict is
+# cached for a day. The trial runs happen a couple of seconds at a time while the report screen is open,
+# so the list fills in over the first few seconds instead of blocking the screen once.
+PROBE_DAYS = 365  # window the trial run uses: "does this company have anything for this report at all"
+PROBE_TTL = 24 * 60 * 60
+PROBE_SLICE_SECONDS = 2.5
 
 # Report screen departments this module adds, in the order they are shown, with the ERPNext module each
 # one draws from. "Financial statements" is a cut of the Accounts module (see FINANCIAL).
@@ -99,6 +110,95 @@ def catalog():
 	out.sort(key=lambda r: (order.index(r["group"]), r["title"]))
 	frappe.local._rpos_erp_catalog = (frappe.session.user, out)
 	return out
+
+
+# --------------------------------------------------------------------------- which reports are worth showing
+def _probe_key(company):
+	return f"rpos_erp_probe::{company}"
+
+
+def _probe_load(company):
+	state = frappe.cache().get_value(_probe_key(company))
+	if not isinstance(state, dict) or not isinstance(state.get("results"), dict):
+		state = {"results": {}}
+	return state
+
+
+def _probe_save(company, state):
+	frappe.cache().set_value(_probe_key(company), state, expires_in_sec=PROBE_TTL)
+
+
+def _doctype_has_rows(doctype, company, seen):
+	"""Cheap pre-check: a report on a doctype with no documents cannot have anything to show."""
+	if not doctype:
+		return True
+	if doctype in seen:
+		return seen[doctype]
+	try:
+		meta = frappe.get_meta(doctype)
+		filters = {"company": company} if meta.has_field("company") else {}
+		seen[doctype] = bool(frappe.db.get_value(doctype, filters, "name"))
+	except Exception:
+		seen[doctype] = True  # single / virtual doctype, or no table: let the trial run decide
+	return seen[doctype]
+
+
+def _probe_one(entry, outlet, from_date, to_date):
+	"""Run a report once and say whether it works here. Never raises, never logs: failing is the answer."""
+	from frappe.desk.query_report import run as run_query_report
+
+	frappe.db.savepoint("rpos_erp_probe")
+	try:
+		res = run_query_report(entry["name"], filters=_filters(outlet, from_date, to_date),
+							   ignore_prepared_report=True, are_default_filters=False) or {}
+		rows = [r for r in (res.get("result") or []) if r not in (None, "", [])]
+		return {"ok": 1, "rows": len(rows)}
+	except Exception as e:
+		frappe.db.rollback(save_point="rpos_erp_probe")
+		return {"ok": 0, "rows": 0, "err": frappe.utils.strip_html(str(e))[:160]}
+
+
+def available(outlet, budget=PROBE_SLICE_SECONDS):
+	"""The ERPNext reports that run and have data for this outlet's company.
+
+	Returns (entries, pending, total): `pending` is how many have not been tried yet, so the screen can
+	say the list is still filling in and ask again. Nothing is tried for longer than `budget` seconds.
+	"""
+	entries = catalog()
+	company = outlet.company
+	state = _probe_load(company)
+	results = state["results"]
+	to_date = getdate(nowdate())
+	from_date = add_days(to_date, -PROBE_DAYS)
+	seen_doctypes = {}
+	deadline = time.monotonic() + max(0.0, flt(budget))
+	changed = False
+	for entry in entries:
+		if entry["name"] in results:
+			continue
+		if not _doctype_has_rows(entry.get("ref_doctype"), company, seen_doctypes):
+			results[entry["name"]] = {"ok": 1, "rows": 0, "err": "no documents"}
+			changed = True
+			continue
+		if time.monotonic() >= deadline:
+			break
+		results[entry["name"]] = _probe_one(entry, outlet, from_date, to_date)
+		changed = True
+	if changed:
+		_probe_save(company, state)
+	good = [e for e in entries if cint((results.get(e["name"]) or {}).get("rows")) > 0]
+	pending = sum(1 for e in entries if e["name"] not in results)
+	return good, pending, len(entries)
+
+
+@frappe.whitelist()
+def rescan():
+	"""Forget what was learned about this company's ERPNext reports and try them all again."""
+	from restaurant_pos.api import ADMIN, _outlet, _staff
+
+	_staff(None, ADMIN)
+	frappe.cache().delete_value(_probe_key(_outlet().company))
+	return True
 
 
 def is_erp(key):

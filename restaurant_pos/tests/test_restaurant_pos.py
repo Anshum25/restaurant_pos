@@ -177,7 +177,7 @@ class TestRestaurantPOS(TestCase):
 
 		frappe.set_user("Administrator")
 		today = frappe.utils.nowdate()
-		keys = [r["key"] for r in reports.report_list() if not r["key"].startswith("erp:")]
+		keys = [r["key"] for r in reports.report_list()["reports"] if not r["key"].startswith("erp:")]
 		self.assertEqual(set(keys), set(reports.REPORTS))
 		for key in keys:
 			for from_date in (today, frappe.utils.add_days(today, -89)):
@@ -198,7 +198,8 @@ class TestRestaurantPOS(TestCase):
 
 		frappe.set_user("Administrator")
 		today = frappe.utils.nowdate()
-		listed = [r for r in reports.report_list() if r["key"].startswith(erpnext_reports.PREFIX)]
+		everything = reports.report_list(all_erp=1)
+		listed = [r for r in everything["reports"] if r["key"].startswith(erpnext_reports.PREFIX)]
 		self.assertTrue(listed, "no ERPNext reports were offered")
 		self.assertEqual({r["group"] for r in listed} - {g for g, _t, _m in erpnext_reports.GROUPS}, set())
 		# one well-known report of each department actually runs and comes back well-formed
@@ -215,6 +216,34 @@ class TestRestaurantPOS(TestCase):
 					self.assertEqual(len(row), len(t["columns"]), r["title"])
 			ran += 1
 		self.assertTrue(ran, "none of the expected ERPNext reports were found")
+
+	def test_erpnext_reports_offered_are_only_the_ones_that_work(self):
+		"""The default list keeps the ERPNext reports that run and return rows, and drops the ones that
+		need a filter the POS cannot guess ("Please select Customer") or have nothing to show."""
+		from restaurant_pos import erpnext_reports, reports
+
+		frappe.set_user("Administrator")
+		outlet = reports._outlet()
+		erpnext_reports.rescan()
+		# try them all: a long budget, repeated until nothing is left to try
+		for _ in range(40):
+			_good, pending, total = erpnext_reports.available(outlet, budget=25)
+			if not pending:
+				break
+		self.assertTrue(total, "no ERPNext reports were found at all")
+		self.assertFalse(pending, "the scan did not finish")
+		verdicts = erpnext_reports._probe_load(outlet.company)["results"]
+		self.assertEqual(len(verdicts), total)
+		offered = {r["key"] for r in reports.report_list()["reports"] if r["key"].startswith(erpnext_reports.PREFIX)}
+		for name, v in verdicts.items():
+			key = erpnext_reports.PREFIX + name
+			if v.get("rows"):
+				self.assertIn(key, offered, name)
+			else:
+				self.assertNotIn(key, offered, name)  # errored, or nothing to show
+		# every report still offered runs without raising
+		for key in offered:
+			reports.get_report(key, frappe.utils.add_days(frappe.utils.nowdate(), -30), frappe.utils.nowdate())
 
 	def test_profit_and_loss_filters(self):
 		"""The P&L runs with every value of every filter, its statement adds up, and bad filter values fall back to defaults."""

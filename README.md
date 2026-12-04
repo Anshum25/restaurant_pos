@@ -119,8 +119,9 @@ Chrome with `--kiosk-printing`.
 
 Open **Reports** in the portal sidebar (Managers and Admins). Every report is in one searchable list down the left:
 type a few letters to find it, star the ones you open every day (they move to **Favourites** at the top), and the last
-six you opened stay under **Recently opened**. Both lists are kept in that browser. On a narrow screen the list slides
-in over the report. Pick a period at the top (today, yesterday, 7 / 30 / 90 days, this month or custom); every report
+six you opened stay under **Recently opened**. Drag the list's right edge to set how wide it is (double-click the edge
+to put it back to the default). All three - favourites, recents and the width - are kept in that browser. On a narrow
+screen the list slides in over the report instead. Pick a period at the top (today, yesterday, 7 / 30 / 90 days, this month or custom); every report
 exports to CSV and prints. Amounts in the Sufra reports are net of VAT.
 
 | Group | Report | Reads | Who |
@@ -184,8 +185,16 @@ each one tagged `ERP`:
 Nothing is hard-coded: the list is read from ERPNext's `Report` records each time, so a report your bench adds (or a
 custom report filed under one of these modules) appears by itself, and a disabled one disappears. The POS passes the
 company of the outlet and the period chosen at the top of the screen; every other filter keeps the ERPNext default.
-A report that needs a filter the POS cannot guess says so instead of failing silently. Only **Admins** see them -
-these reports cover the whole company, not one outlet.
+Only **Admins** see them - these reports cover the whole company, not one outlet.
+
+**Only the ones that work are listed.** ERPNext ships around 130 reports for these modules, and most of them either
+want a filter the POS cannot guess ("Please select Customer") or have nothing to show for a restaurant. Offering all
+of them would bury the few that matter, so each report is tried once against this company over the last 365 days and
+only those that run **and return rows** are listed. The trial runs happen a couple of seconds at a time while the
+report screen is open - the list fills in over the first few seconds, with a line at the foot of it saying how far
+the check has got - and the verdict is cached for a day per company. The same line then says how many were left out,
+with **Show all** to see them anyway and **Check again** to start over (after loading data for the first time, say).
+`bench clear-cache` also forces a fresh check.
 
 ## 5. How it posts to ERPNext
 

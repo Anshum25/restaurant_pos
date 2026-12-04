@@ -166,9 +166,14 @@ BILLS_IN = BILLS.replace("b.outlet=%(outlet)s", "b.outlet in %(outlets)s")
 
 
 @frappe.whitelist()
-def report_list():
+def report_list(all_erp=0):
 	"""Every report this user may open: the POS reports first, then ERPNext's own accounting, selling,
-	buying and stock reports (Admins only), grouped into the department tabs of the report screen."""
+	buying and stock reports (Admins only), grouped into the departments of the report screen.
+
+	Of ERPNext's reports only those that actually run for this company and have something to show are
+	listed, unless `all_erp` asks for the rest too (see erpnext_reports.available). `scan` says how many
+	are still to be tried, so the screen can ask again until the list is complete.
+	"""
 	me = _staff(None, MANAGER)
 	order = list(GROUPS)
 	allowed = sorted(((k, v) for k, v in REPORTS.items() if me.role_type in v[1]), key=lambda kv: order.index(kv[1][2]))
@@ -178,12 +183,19 @@ def report_list():
 		 "desc": _(META[k][0]), "src": META[k][1], "is_new": META[k][2], "filters": FILTERS[k](o) if k in FILTERS else None}
 		for k, v in allowed
 	]
+	scan = None
 	if me.role_type in ADMIN:
 		try:
-			out += [dict(r, hint=None, is_new=0, filters=None, source="erpnext") for r in erp.catalog()]
+			if cint(all_erp):
+				erp_entries = erp.catalog()
+				pending, total = 0, len(erp_entries)
+			else:
+				erp_entries, pending, total = erp.available(o or _outlet())
+			out += [dict(r, hint=None, is_new=0, filters=None, source="erpnext") for r in erp_entries]
+			scan = {"pending": pending, "total": total, "shown": len(erp_entries), "all": cint(all_erp)}
 		except Exception:
 			frappe.log_error(title="Restaurant POS: ERPNext report list")
-	return out
+	return {"reports": out, "scan": scan}
 
 
 def _report_fn(report):

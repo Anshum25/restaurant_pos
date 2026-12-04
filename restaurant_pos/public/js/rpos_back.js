@@ -832,28 +832,18 @@ window.RPOSBack = {
 		const $c = this.shell("reports", __("Reports"), this.outlet_sub(),
 			`<button class="rp-btn icon rp-rbell" data-rp="insights" title="${__("Insights")}" aria-label="${__("Insights")}">${icon("bell")}<span class="rp-belln"></span></button>
 			<button class="rp-btn" data-rp="csv">${icon("download")} ${__("Export CSV")}</button><button class="rp-btn" data-rp="print">${icon("printer")} ${__("Print")}</button>`);
-		const list = await this.call("reports.report_list", {}, false);
-		this._rp_list = list;
 		this._rp = this._rp || { key: null, period: "7", from: null, to: null };
 		this._rp.fv = this._rp.fv || {}; // chosen filter values per report key
 		this._rp.open = this._rp.open || {}; // which departments are unfolded in the list
 		this._rp.q = this._rp.q || "";
-		this._rp.fav = this.rp_pref("rpos_rfav", []).filter((k) => list.some((r) => r.key === k));
-		this._rp.recent = this.rp_pref("rpos_rrecent", []).filter((k) => list.some((r) => r.key === k));
-		if (!list.some((r) => r.key === this._rp.key)) this._rp.key = this._rp.recent[0] || (list[0] && list[0].key);
-		const groups = [];
-		list.forEach((r) => {
-			let g = groups.find((x) => x.key === r.group);
-			if (!g) groups.push((g = { key: r.group, title: r.group_title, items: [] }));
-			g.items.push(r);
-		});
-		this._rp_groups = groups;
-		const cur = list.find((r) => r.key === this._rp.key);
-		this._rp.dept = cur ? cur.group : groups[0] && groups[0].key;
-		$c.html(`<div class="rp-reports">
+		this._rp.all_erp = this._rp.all_erp || 0;
+		this.apply_report_list(await this.call("reports.report_list", { all_erp: this._rp.all_erp }, false), true);
+		$c.html(`<div class="rp-reports" style="--rp-rail:${this.rail_width()}px">
 			<aside class="rp-rail" role="navigation" aria-label="${__("Reports")}">
-				<div class="rp-rsearch">${icon("search")}<input class="rp-rq" type="search" autocomplete="off" placeholder="${__("Search {0} reports", [list.length])}" aria-label="${__("Search reports")}" value="${esc(this._rp.q)}"><button class="rp-x" data-rp="clearq" style="display:${this._rp.q ? "grid" : "none"}" aria-label="${__("Clear")}">${icon("x")}</button></div>
-				<div class="rp-rtree rp-scroll"></div></aside>
+				<div class="rp-rsearch">${icon("search")}<input class="rp-rq" type="search" autocomplete="off" placeholder="${__("Search reports")}" aria-label="${__("Search reports")}" value="${esc(this._rp.q)}"><button class="rp-x" data-rp="clearq" style="display:${this._rp.q ? "grid" : "none"}" aria-label="${__("Clear")}">${icon("x")}</button></div>
+				<div class="rp-rtree rp-scroll"></div>
+				<div class="rp-rscan"></div>
+				<div class="rp-railgrip" role="separator" aria-orientation="vertical" aria-label="${__("Resize the report list")}" tabindex="0" title="${__("Drag to resize. Double-click to reset.")}"></div></aside>
 			<div class="rp-rail-bg" data-rp="rail"></div>
 			<section class="rp-rmain">
 				<div class="rp-rbar"><button class="rp-btn sm ghost icon rp-railopen" data-rp="rail" aria-label="${__("All reports")}">${icon("list")}</button>
@@ -902,6 +892,17 @@ window.RPOSBack = {
 		});
 		// on a phone the list slides in over the report
 		this.$root.off("click.rprail").on("click.rprail", "[data-rp=rail]", () => this.$root.find(".rp-reports").toggleClass("rail-open"));
+		// show every ERPNext report, including the ones with nothing to show, and back again
+		$c.on("click", "[data-rp=allerp]", async (e) => {
+			this._rp.all_erp = Number(e.currentTarget.dataset.v);
+			this.apply_report_list(await this.call("reports.report_list", { all_erp: this._rp.all_erp }, false));
+		});
+		$c.on("click", "[data-rp=rescan]", async () => {
+			await this.call("erpnext_reports.rescan", {}, false);
+			this.apply_report_list(await this.call("reports.report_list", { all_erp: this._rp.all_erp }, false));
+		});
+		this.rail_drag($c);
+		this.report_scan_tick();
 		$c.on("keydown", "[data-rk]", (e) => {
 			if (e.key === "Enter" || e.key === " ") {
 				e.preventDefault();
@@ -965,6 +966,94 @@ window.RPOSBack = {
 			window.addEventListener("resize", this._rp_resize);
 		}
 		if (this._rp.key) this.load_report();
+	},
+	// Build the screen's state from a reports.report_list answer. Called on open, after a rescan, and
+	// after every scan poll, so the list may grow while the screen is up.
+	apply_report_list(res, first) {
+		const list = (res && res.reports) || [];
+		this._rp_list = list;
+		this._rp_scan = (res && res.scan) || null;
+		this._rp.fav = this.rp_pref("rpos_rfav", []).filter((k) => list.some((r) => r.key === k));
+		this._rp.recent = this.rp_pref("rpos_rrecent", []).filter((k) => list.some((r) => r.key === k));
+		if (!list.some((r) => r.key === this._rp.key)) this._rp.key = this._rp.recent[0] || (list[0] && list[0].key);
+		const groups = [];
+		list.forEach((r) => {
+			let g = groups.find((x) => x.key === r.group);
+			if (!g) groups.push((g = { key: r.group, title: r.group_title, items: [] }));
+			g.items.push(r);
+		});
+		this._rp_groups = groups;
+		const cur = list.find((r) => r.key === this._rp.key);
+		if (cur) this._rp.dept = cur.group;
+		else if (!this._rp.dept) this._rp.dept = groups[0] && groups[0].key;
+		if (first) return;
+		this.report_nav();
+		this.report_filters();
+		this.report_scan_tick();
+	},
+	// ERPNext ships far more reports than a restaurant can use, and most of them want a filter the POS
+	// cannot guess. The server tries them a couple of seconds at a time; keep asking until it is through.
+	report_scan_tick() {
+		const s = this._rp_scan;
+		this.$root.find(".rp-rscan").html(!s || !s.total ? ""
+			: s.pending ? `<span class="rp-spin"></span>${__("Checking ERPNext reports... {0} of {1}", [s.total - s.pending, s.total])}`
+			: s.all ? `${__("Showing all {0} ERPNext reports.", [s.total])} <button data-rp="allerp" data-v="0">${__("Only those with data")}</button>`
+			: `${__("{0} of {1} ERPNext reports have data here.", [s.shown, s.total])} <button data-rp="allerp" data-v="1">${__("Show all")}</button> · <button data-rp="rescan">${__("Check again")}</button>`);
+		clearTimeout(this._rp_scan_t);
+		if (!s || !s.pending) return;
+		this._rp_scan_t = setTimeout(async () => {
+			if (this.screen !== "reports") return;
+			try {
+				this.apply_report_list(await this.call("reports.report_list", { all_erp: this._rp.all_erp }, false));
+			} catch (e) {
+				this.$root.find(".rp-rscan").html("");
+			}
+		}, 300);
+	},
+	// How wide the report list is, in pixels: the user drags its right edge and the browser remembers.
+	rail_width() {
+		const v = Number(this.rp_pref("rpos_railw", [272])[0]);
+		return Math.min(560, Math.max(200, v || 272));
+	},
+	rail_drag($c) {
+		const $wrap = $c.find(".rp-reports");
+		const set = (px) => {
+			const w = Math.min(560, Math.max(200, Math.round(px)));
+			$wrap[0].style.setProperty("--rp-rail", `${w}px`);
+			return w;
+		};
+		let w = this.rail_width();
+		const start = (ev) => {
+			const left = $wrap[0].getBoundingClientRect().left;
+			const move = (e2) => {
+				const q = e2.touches ? e2.touches[0] : e2;
+				w = set(q.clientX - left);
+				e2.preventDefault();
+			};
+			const stop = () => {
+				$(document).off(".rprailw");
+				$("body").removeClass("rp-resizing");
+				this.rp_pref("rpos_railw", [w], true);
+				this.report_hs();
+				if (this._report && this._report.report === this._rp.key) this.render_report(this._report);
+			};
+			$("body").addClass("rp-resizing");
+			$(document).on("mousemove.rprailw touchmove.rprailw", move).on("mouseup.rprailw touchend.rprailw", stop);
+			ev.preventDefault();
+		};
+		$c.on("mousedown touchstart", ".rp-railgrip", start);
+		$c.on("dblclick", ".rp-railgrip", () => {
+			w = set(272);
+			this.rp_pref("rpos_railw", [w], true);
+		});
+		// keyboard: the grip is focusable, arrows nudge it
+		$c.on("keydown", ".rp-railgrip", (e) => {
+			const step = e.key === "ArrowLeft" ? -16 : e.key === "ArrowRight" ? 16 : 0;
+			if (!step) return;
+			e.preventDefault();
+			w = set(w + step);
+			this.rp_pref("rpos_railw", [w], true);
+		});
 	},
 	// a small list kept in the browser (favourites, recently opened). Private mode just loses it.
 	rp_pref(key, value, write) {

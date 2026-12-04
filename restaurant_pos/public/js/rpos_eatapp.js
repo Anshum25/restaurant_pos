@@ -167,7 +167,7 @@ window.RPOSEatApp = {
 		const chk = (cls, on, label) => `<label class="rp-check"><input type="checkbox" class="${cls}" ${on ? "checked" : ""}> ${label}</label>`;
 		const q = d.state.queue || {};
 		$b.html(`
-			<p class="rp-muted" style="margin-top:0">${__("Bookings from Eat App, Wddk and other channels appear on the Reservations screen. Seating a guest opens a ticket on the mapped table; the ticket, table moves and the closed bill go back to Eat App.")}</p>
+			<p class="rp-muted" style="margin-top:0">${__("Bookings appear on the Reservations screen. Seating a guest opens a ticket on the mapped table.")}</p>
 			<div class="rp-steps-box"><b>${__("Setup")}</b><ol>
 				<li>${__("Paste the Eat App API token, press Test connection and pick the restaurant for each outlet.")}</li>
 				<li>${__("Give Eat App the webhook URL below and the webhook secret.")}</li>

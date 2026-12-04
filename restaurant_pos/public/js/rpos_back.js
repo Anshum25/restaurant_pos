@@ -1269,7 +1269,7 @@ window.RPOSBack = {
 			${(r.scatter || []).map((s) => this.report_scatter(s)).join("")}${(r.heatmaps || []).map((h) => this.report_heatmap(h)).join("")}
 			${(r.columns || []).map((c) => this.report_columns(c)).join("")}${(r.lines || []).map((l) => this.report_lines(l)).join("")}
 			${pair}${charts.join("")}${tables.join("")}${actions}
-			${r.note ? `<p class="rp-muted rp-note">${esc(r.note)}</p>` : ""}`);
+			`);
 	},
 	export_report() {
 		const r = this._report;
@@ -1355,23 +1355,23 @@ window.RPOSBack = {
 				${chk("s-pr", o.post_purchase_receipt, __("Update ERPNext stock when goods are received"))}
 			</div></div>
 			<div class="rp-card"><div class="rp-card-h"><h3>${icon("bag")} ${__("Delivery platforms")}</h3></div><div class="rp-card-b">
-				<p class="rp-muted" style="margin-top:0">${__("Contract terms per platform, for the Delivery profit report. The platform is the customer on delivery bills.")}</p>
+				<p class="rp-muted" style="margin-top:0">${__("Commission and fees per delivery platform.")}</p>
 				<datalist id="rp-plat-list">${(s.platform_candidates || []).map((x) => `<option value="${esc(x)}">`).join("")}</datalist>
 				<table class="rp-tbl s-plats"><thead><tr><th>${__("Platform (customer)")}</th><th class="r">${__("Commission %")}</th><th class="r">${__("Promo %")}</th><th class="r">${__("Fees / order")}</th><th></th></tr></thead><tbody></tbody></table>
 				<button class="rp-btn sm" data-st="addplat" style="margin-top:10px">${icon("plus")} ${__("Add platform")}</button>
 			</div></div>
 			<div class="rp-card"><div class="rp-card-h"><h3>${icon("users")} ${__("Workforce cost")}</h3></div><div class="rp-card-b">
-				<p class="rp-muted" style="margin-top:0">${__("Used by the Workforce cost & Saudization, Prime cost and Outlet league reports. Confirm the current official rates.")}</p>
+				<p class="rp-muted" style="margin-top:0">${__("Employer rates used in labor cost reports.")}</p>
 				<div class="rp-grid2">${inp("s-gsa", st.gosi_saudi_percent, __("GOSI employer % (Saudi)"), "number", 'min="0" max="100" step="any"')}${inp("s-gex", st.gosi_expat_percent, __("GOSI employer % (expat)"), "number", 'min="0" max="100" step="any"')}</div>
 				${inp("s-levy", st.expat_levy, __("Expat levy per worker per month"), "number", 'min="0" step="any"')}
 			</div></div>
 			<div class="rp-card"><div class="rp-card-h"><h3>${icon("star")} ${__("Saudi restaurant setup")}</h3></div><div class="rp-card-b">
-				<p class="rp-muted">${__("Creates the SAR company with 15% VAT, Mada / card payments, the Sufra menu with photos, three floors with tables, suppliers and raw materials. Safe to run again: it only adds what is missing.")}</p>
+				<p class="rp-muted">${__("Creates the company, VAT, payment methods, menu, floors, suppliers and raw materials. Safe to run again.")}</p>
 				<p>${s.demo_setup_done ? `<span class="rp-badge ok">${__("Done")}</span>` : `<span class="rp-badge warn">${__("Not run yet")}</span>`}</p>
 				<button class="rp-btn" data-st="saudi">${icon("refresh")} ${__("Run Saudi setup")}</button><pre class="rp-log s-log" style="display:none;margin-top:12px"></pre>
 			</div></div>
 			<div class="rp-card"><div class="rp-card-h"><h3>${icon("chart")} ${__("Demo data")}</h3></div><div class="rp-card-b">
-				<p class="rp-muted">${__("Fills this outlet with 30 days of realistic sales, busy tables, kitchen tickets, a waiting list and purchases, so every screen and report has numbers for a client demo. Demo bills are POS records only: no invoices or accounting entries. Remove them in one click.")}</p>
+				<p class="rp-muted">${__("Adds 30 days of sample sales, tickets and purchases to this outlet. No invoices or accounting entries are created.")}</p>
 				<p class="s-demo-st rp-muted"></p>
 				<div class="rp-toolbar"><button class="rp-btn primary" data-st="demo-load">${icon("download")} ${__("Load demo data")}</button>
 				<button class="rp-btn danger" data-st="demo-clear">${icon("trash")} ${__("Remove demo data")}</button></div>
@@ -1379,7 +1379,7 @@ window.RPOSBack = {
 			<div class="rp-card"><div class="rp-card-h"><h3>${icon("truck")} ${__("Online orders")}</h3></div><div class="rp-card-b rp-online-set"><p class="rp-muted">${__("Loading...")}</p></div></div>
 			<div class="rp-card"><div class="rp-card-h"><h3>${icon("clock")} ${__("Reservations (Eat App)")}</h3></div><div class="rp-card-b rp-eatapp-set"><p class="rp-muted">${__("Loading...")}</p></div></div>
 			<div class="rp-card"><div class="rp-card-h"><h3>${icon("moon")} ${__("Prayer times: dip and bounce")}</h3></div><div class="rp-card-b">
-				<p class="rp-muted">${__("Prayer times come from AlAdhan (Umm al-Qura, method 4) for this outlet's location and are cached for 30 days, so the POS keeps working offline.")}</p>
+				<p class="rp-muted">${__("Umm al-Qura times for this outlet's location, cached for offline use.")}</p>
 				${chk("s-pa", st.prayer_automation == null ? 1 : st.prayer_automation, __("Prayer-time automation"))}
 				<div class="rp-grid3">${inp("s-ppre", st.pre_prayer_minutes || 15, __("Prep mode before adhan (min)"), "number", 'min="0"')}${inp("s-pwin", st.prayer_window_minutes || 20, __("Prayer window after adhan (min)"), "number", 'min="5"')}${inp("s-pbn", st.bounce_minutes || 25, __("Rush after prayer (min)"), "number", 'min="0"')}</div>
 				${chk("s-phold", st.hold_delivery_in_prayer == null ? 1 : st.hold_delivery_in_prayer, __("Hold new delivery tickets during prayer, fire them after"))}

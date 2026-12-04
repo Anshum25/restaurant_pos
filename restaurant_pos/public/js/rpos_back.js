@@ -847,9 +847,9 @@ window.RPOSBack = {
 		const cur = list.find((r) => r.key === this._rp.key);
 		this._rp.dept = cur ? cur.group : groups[0] && groups[0].key;
 		$c.html(`<div class="rp-scroll rp-pad rp-reports" style="flex:1">
-			<div class="rp-rnav"><nav class="rp-dtabs" role="tablist">${groups.map((g) => `<button role="tab" data-dept="${esc(g.key)}">${esc(g.title)}<span class="n">${g.items.length}</span></button>`).join("")}</nav>
-				<div class="rp-rchips"></div></div>
-			<div class="rp-rbar"><span class="rp-perseg">${this.report_periods()}</span>
+			<div class="rp-rnav"><div class="rp-hs"><button class="rp-hs-btn prev" data-hs="-1" aria-label="${__("Scroll left")}">${icon("chevron")}</button><nav class="rp-dtabs" role="tablist">${groups.map((g) => `<button role="tab" data-dept="${esc(g.key)}">${esc(g.title)}<span class="n">${g.items.length}</span></button>`).join("")}</nav><button class="rp-hs-btn next" data-hs="1" aria-label="${__("Scroll right")}">${icon("chevron")}</button></div>
+				<div class="rp-hs"><button class="rp-hs-btn prev" data-hs="-1" aria-label="${__("Scroll left")}">${icon("chevron")}</button><div class="rp-rchips"></div><button class="rp-hs-btn next" data-hs="1" aria-label="${__("Scroll right")}">${icon("chevron")}</button></div></div>
+			<div class="rp-rbar"><div class="rp-hs"><button class="rp-hs-btn prev" data-hs="-1" aria-label="${__("Scroll left")}">${icon("chevron")}</button><span class="rp-perseg">${this.report_periods()}</span><button class="rp-hs-btn next" data-hs="1" aria-label="${__("Scroll right")}">${icon("chevron")}</button></div>
 				<span class="rp-custom" style="display:${this._rp.period === "custom" ? "inline-flex" : "none"};gap:6px;align-items:center">${this.date_in("rp-from", this._rp.from || frappe.datetime.add_days(frappe.datetime.get_today(), -7))}<span>-</span>${this.date_in("rp-to", this._rp.to || frappe.datetime.get_today())}<button class="rp-btn sm" data-rp="go">${__("Show")}</button></span>
 				<span class="rp-rfilters"></span></div>
 			<div class="rp-rbody"></div></div>`);
@@ -872,6 +872,10 @@ window.RPOSBack = {
 			this.report_filters();
 			this.load_report();
 		});
+		$c.on("click", "[data-hs]", (e) => {
+			const el = $(e.currentTarget).siblings().not(".rp-hs-btn")[0];
+			if (el) el.scrollBy({ left: Number(e.currentTarget.dataset.hs) * Math.max(120, el.clientWidth * 0.7), behavior: "smooth" });
+		});
 		$c.on("change", "[data-rf]", (e) => {
 			this._rp.fv[this._rp.key] = this._rp.fv[this._rp.key] || {};
 			this._rp.fv[this._rp.key][e.currentTarget.dataset.rf] = e.currentTarget.value;
@@ -882,6 +886,7 @@ window.RPOSBack = {
 			this._rp.period = e.currentTarget.dataset.per;
 			// redraw the whole button row from the one stored value, so exactly one button is marked
 			$c.find(".rp-perseg").html(this.report_periods());
+			this.report_hs();
 			$c.find(".rp-custom").css("display", this._rp.period === "custom" ? "inline-flex" : "none");
 			e.currentTarget.blur();
 			this.load_report();
@@ -916,14 +921,13 @@ window.RPOSBack = {
 			this._rp_resize = () => {
 				clearTimeout(timer);
 				timer = setTimeout(() => {
+					this.report_hs();
 					const $b = this.$root.find(".rp-rbody");
 					if ($b.length && $b.is(":visible") && this._report && this._report.report === this._rp.key) this.render_report(this._report);
 				}, 250);
 			};
 			window.addEventListener("resize", this._rp_resize);
 		}
-		const $on = $c.find(".rp-dtabs .on");
-		if ($on.length) $on[0].scrollIntoView({ block: "nearest", inline: "nearest" });
 		if (this._rp.key) this.load_report();
 	},
 	// department tabs and the report chips of the open department
@@ -936,6 +940,26 @@ window.RPOSBack = {
 			el.setAttribute("aria-selected", on ? "true" : "false");
 		});
 		this.$root.find(".rp-rchips").html(g ? g.items.map((r) => `<button class="rp-rchip ${r.key === this._rp.key ? "on" : ""}" data-rk="${esc(r.key)}" title="${esc(r.desc || "")}">${esc(r.title)}</button>`).join("") : "");
+		this.report_hs();
+	},
+	// rows that do not fit (tabs, chips, periods; mostly on phones) scroll sideways: arrows show only when there is more
+	// to see, and the selected item is brought into view
+	report_hs() {
+		this.$root.find(".rp-hs").each((i, wrap) => {
+			const el = $(wrap).children().not(".rp-hs-btn")[0];
+			if (!el) return;
+			const on = el.querySelector(".on");
+			if (on && el.scrollWidth > el.clientWidth) {
+				const l = on.offsetLeft - el.offsetLeft;
+				if (l < el.scrollLeft || l + on.offsetWidth > el.scrollLeft + el.clientWidth) el.scrollLeft = l - 40;
+			}
+			const upd = () => {
+				wrap.classList.toggle("can-l", el.scrollLeft > 2);
+				wrap.classList.toggle("can-r", el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+			};
+			$(el).off("scroll.hs").on("scroll.hs", upd);
+			upd();
+		});
 	},
 	report_periods() {
 		return this.seg_html([["0", __("Today")], ["1", __("Yesterday")], ["7", __("7 days")], ["30", __("30 days")], ["90", __("90 days")],

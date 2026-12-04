@@ -842,16 +842,33 @@ window.RPOSBack = {
 			if (!g) groups.push((g = { key: r.group, title: r.group_title, items: [] }));
 			g.items.push(r);
 		});
-		const fresh = list.filter((r) => r.is_new).length;
-		$c.html(`<div class="rp-scroll rp-pad" style="flex:1"><p class="rp-lead">${__("{0} reports, {1} of them new. Pick one on the left; the period and filters above apply to it.", [list.length, fresh])}</p><div class="rp-split">
-			<div class="rp-card rp-rlist"><div class="rp-list">${groups.map((g) => `<div class="rp-list-group">${esc(g.title || "")}</div>${g.items.map((r) => `<button class="rp-list-row ${this._rp.key === r.key ? "on" : ""}" data-rk="${esc(r.key)}">${icon("chart")}<span class="grow">${esc(r.title)}${r.is_new ? ` <span class="rp-new">· ${__("new")}</span>` : ""}</span>${icon("chevron")}</button>`).join("")}`).join("")}</div></div>
-			<div><div class="rp-toolbar"><span class="rp-perseg">${this.report_periods()}</span>
-				<span class="rp-custom" style="display:${this._rp.period === "custom" ? "inline-flex" : "none"};gap:6px;align-items:center">${this.date_in("rp-from", this._rp.from || frappe.datetime.add_days(frappe.datetime.get_today(), -7))}<span>-</span>${this.date_in("rp-to", this._rp.to || frappe.datetime.get_today())}<button class="rp-btn sm" data-rp="go">${__("Show")}</button></span></div>
-				<div class="rp-rfilters"></div><div class="rp-rbody"></div></div></div></div>`);
+		this._rp_groups = groups;
+		this._rp.last = this._rp.last || {}; // last report opened in each department
+		const cur = list.find((r) => r.key === this._rp.key);
+		this._rp.dept = cur ? cur.group : groups[0] && groups[0].key;
+		$c.html(`<div class="rp-scroll rp-pad rp-reports" style="flex:1">
+			<div class="rp-rnav"><nav class="rp-dtabs" role="tablist">${groups.map((g) => `<button role="tab" data-dept="${esc(g.key)}">${esc(g.title)}<span class="n">${g.items.length}</span></button>`).join("")}</nav>
+				<div class="rp-rchips"></div></div>
+			<div class="rp-rbar"><span class="rp-perseg">${this.report_periods()}</span>
+				<span class="rp-custom" style="display:${this._rp.period === "custom" ? "inline-flex" : "none"};gap:6px;align-items:center">${this.date_in("rp-from", this._rp.from || frappe.datetime.add_days(frappe.datetime.get_today(), -7))}<span>-</span>${this.date_in("rp-to", this._rp.to || frappe.datetime.get_today())}<button class="rp-btn sm" data-rp="go">${__("Show")}</button></span>
+				<span class="rp-rfilters"></span></div>
+			<div class="rp-rbody"></div></div>`);
+		this.report_nav();
 		this.report_filters();
+		$c.on("click", "[data-dept]", (e) => {
+			const g = groups.find((x) => x.key === e.currentTarget.dataset.dept);
+			if (!g || g.key === this._rp.dept) return;
+			this._rp.dept = g.key;
+			const last = this._rp.last[g.key];
+			this._rp.key = g.items.some((r) => r.key === last) ? last : g.items[0].key;
+			this.report_nav();
+			this.report_filters();
+			this.load_report();
+		});
 		$c.on("click", "[data-rk]", (e) => {
+			if (e.currentTarget.dataset.rk === this._rp.key) return;
 			this._rp.key = e.currentTarget.dataset.rk;
-			$c.find("[data-rk]").each((i, el) => el.classList.toggle("on", el.dataset.rk === this._rp.key));
+			this.report_nav();
 			this.report_filters();
 			this.load_report();
 		});
@@ -905,9 +922,20 @@ window.RPOSBack = {
 			};
 			window.addEventListener("resize", this._rp_resize);
 		}
-		const $on = $c.find(".rp-list-row.on");
-		if ($on.length) $on[0].scrollIntoView({ block: "nearest" });
+		const $on = $c.find(".rp-dtabs .on");
+		if ($on.length) $on[0].scrollIntoView({ block: "nearest", inline: "nearest" });
 		if (this._rp.key) this.load_report();
+	},
+	// department tabs and the report chips of the open department
+	report_nav() {
+		const g = (this._rp_groups || []).find((x) => x.key === this._rp.dept);
+		if (this._rp.key) this._rp.last[this._rp.dept] = this._rp.key;
+		this.$root.find("[data-dept]").each((i, el) => {
+			const on = el.dataset.dept === this._rp.dept;
+			el.classList.toggle("on", on);
+			el.setAttribute("aria-selected", on ? "true" : "false");
+		});
+		this.$root.find(".rp-rchips").html(g ? g.items.map((r) => `<button class="rp-rchip ${r.key === this._rp.key ? "on" : ""}" data-rk="${esc(r.key)}" title="${esc(r.desc || "")}">${esc(r.title)}</button>`).join("") : "");
 	},
 	report_periods() {
 		return this.seg_html([["0", __("Today")], ["1", __("Yesterday")], ["7", __("7 days")], ["30", __("30 days")], ["90", __("90 days")],
@@ -920,8 +948,8 @@ window.RPOSBack = {
 		const cur = this._rp.fv[this._rp.key] || {};
 		$f.html(spec.map((fl) => {
 			const v = String(cur[fl.key] != null ? cur[fl.key] : fl.default);
-			return `<label class="rp-rfilter"><small>${esc(fl.label)}</small><select class="rp-input" data-rf="${esc(fl.key)}">${fl.options.map(([ov, ol]) => `<option value="${esc(ov)}" ${String(ov) === v ? "selected" : ""}>${esc(ol)}</option>`).join("")}</select></label>`;
-		}).join("")).toggle(spec.length > 0);
+			return `<label class="rp-rfilter"><span>${esc(fl.label)}</span><select class="rp-input" data-rf="${esc(fl.key)}">${fl.options.map(([ov, ol]) => `<option value="${esc(ov)}" ${String(ov) === v ? "selected" : ""}>${esc(ol)}</option>`).join("")}</select></label>`;
+		}).join("")).css("display", spec.length ? "" : "none");
 	},
 	report_range() {
 		const today = frappe.datetime.get_today();
@@ -1207,8 +1235,8 @@ window.RPOSBack = {
 		const $b = this.$root.find(".rp-rbody");
 		const fmt = (v, t) => this.report_fmt(v, t);
 		const meta = (this._rp_list || []).find((x) => x.key === r.report) || {};
-		const head = `<div class="rp-card rp-rhead"><div class="grow"><h2>${esc(r.title)}${meta.is_new ? ` <span class="rp-new">· ${__("new")}</span>` : ""}</h2>${meta.desc ? `<p>${esc(meta.desc)}</p>` : ""}</div>
-			<div class="rp-rmeta"><span>${esc(frappe.datetime.str_to_user(r.from_date))} - ${esc(frappe.datetime.str_to_user(r.to_date))}</span>${r.filter_text ? `<span class="rp-rfilt">${esc(r.filter_text)}</span>` : ""}${meta.hint ? `<span class="rp-badge info">${esc(meta.hint)}</span>` : ""}</div></div>`;
+		const head = `<div class="rp-rhead"><div class="grow"><h2>${esc(r.title)}</h2>${meta.desc ? `<p>${esc(meta.desc)}</p>` : ""}</div>
+			<div class="rp-rmeta"><span class="rp-rdates">${esc(frappe.datetime.str_to_user(r.from_date))} – ${esc(frappe.datetime.str_to_user(r.to_date))}</span>${r.filter_text ? `<span class="rp-rfilt">${esc(r.filter_text)}</span>` : ""}${meta.hint ? `<span class="rp-badge info">${esc(meta.hint)}</span>` : ""}</div></div>`;
 		const finding = r.finding ? `<p class="rp-finding">${esc(r.finding)}</p>` : "";
 		const kpis = (r.kpis || []).map((k) => `<div class="rp-kpi ${k.type === "text" ? "txt" : ""}"><small>${esc(k.label)}</small><b title="${fmt(k.value, k.type)}">${k.value == null ? "-" : fmt(k.value, k.type)}</b>
 			${k.delta != null ? `<span class="d ${k.delta >= 0 ? "up" : "down"}">${k.delta >= 0 ? "+" : ""}${this.num(k.delta, 1)}% ${esc(k.delta_label || __("vs previous period"))}</span>` : ""}
@@ -1229,7 +1257,7 @@ window.RPOSBack = {
 		const left = (type) => ["text", "datetime", "date", "badge", "sbar", "score"].includes(type);
 		const table = (t) => this.report_card(t.title, t.sub || `${t.rows.length} ${__("rows")}`, t.rows.length
 			? `<div style="overflow:auto;max-height:${t.row_cls ? "none" : "520px"};margin:-16px"><table class="rp-tbl ${esc(t.cls || "")}"><thead><tr>${t.columns.map((c, i) => `<th class="${left(t.types[i]) ? "" : "r"}">${esc(c)}</th>`).join("")}</tr></thead><tbody>
-				${t.rows.map((row, ri) => `<tr class="${esc((t.row_cls || [])[ri] || "")}">${row.map((v, i) => `<td class="${left(t.types[i]) ? "" : "r"}">${this.report_cell(t, v, i)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`
+				${t.rows.map((row, ri) => `<tr class="${esc((t.row_cls || [])[ri] || "")}">${row.map((v, i) => `<td class="${left(t.types[i]) ? "" : "r"}${["date", "datetime"].includes(t.types[i]) ? " nw" : ""}">${this.report_cell(t, v, i)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`
 			: `<div class="rp-empty" style="padding:24px">${__("No data for this period")}</div>`);
 		const charts = (r.charts || []).map(chart);
 		const tables = (r.tables || []).map(table);
@@ -1237,12 +1265,11 @@ window.RPOSBack = {
 		const lead = r.layout === "tables-first" ? tables.shift() || "" : "";
 		const pair = r.layout === "grid-2" && charts.length && tables.length ? `<div class="rp-grid-2">${charts.shift()}${tables.shift()}</div>` : "";
 		const actions = (r.actions || []).length ? this.report_card(__("What to do"), "", `<div class="rp-actions">${r.actions.map((x) => `<div class="rp-action"><span class="ico">${icon(r.actions_icon || "clock")}</span><span>${esc(x)}</span></div>`).join("")}</div>`) : "";
-		const src = `<div class="rp-source">${(meta.src || []).map((s) => `<code>${esc(s)}</code>`).join("")}<span>· <code>restaurant_pos.reports.get_report</code> report=<code>${esc(r.report)}</code></span></div>`;
 		$b.html(`${head}${finding}${kpis ? `<div class="rp-kpis">${kpis}</div>` : ""}${lead}
 			${(r.scatter || []).map((s) => this.report_scatter(s)).join("")}${(r.heatmaps || []).map((h) => this.report_heatmap(h)).join("")}
 			${(r.columns || []).map((c) => this.report_columns(c)).join("")}${(r.lines || []).map((l) => this.report_lines(l)).join("")}
 			${pair}${charts.join("")}${tables.join("")}${actions}
-			${r.note ? `<p class="rp-muted rp-note">${esc(r.note)}</p>` : ""}${src}`);
+			${r.note ? `<p class="rp-muted rp-note">${esc(r.note)}</p>` : ""}`);
 	},
 	export_report() {
 		const r = this._report;

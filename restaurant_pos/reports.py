@@ -14,57 +14,60 @@ from frappe.utils import add_days, cint, flt, getdate, nowdate
 from restaurant_pos import insights, pnl, reports_ops as ops
 from restaurant_pos.api import ADMIN, MANAGER, _outlet, _staff
 
+# Departments, shown as tabs on the report screen in this order
 GROUPS = {
-	"sales": "Sales & service",
-	"orders": "Orders & bills",
-	"profit": "Profit",
-	"saudi": "Saudi operations",
-	"control": "Control",
-	"growth": "Growth",
+	"sales": "Sales",
+	"billing": "Bills & payments",
+	"online": "Online & delivery",
+	"kitchen": "Kitchen & staff",
+	"inventory": "Inventory & purchasing",
+	"accounting": "Accounting & tax",
+	"audit": "Audit & control",
+	"customers": "Customers & outlets",
 }
 REPORTS = {
-	# key: (title, allowed roles, group, period hint)
-	"bills": ("Bill register", MANAGER, "orders", None),
-	"online": ("Online orders", MANAGER, "orders", None),
-	"cancels": ("Cancellations & voids", MANAGER, "orders", None),
-	"discounts": ("Discounts", MANAGER, "orders", None),
-	"complimentary": ("Complimentary bills", MANAGER, "orders", None),
-	"credit": ("Credit & due payments", MANAGER, "orders", None),
-	"after_print": ("Changes after pre-bill & reprints", MANAGER, "orders", None),
-	"tips": ("Tips", MANAGER, "orders", None),
+	# key: (title, allowed roles, department, period hint)
 	"sales": ("Sales summary", MANAGER, "sales", None),
+	"daily": ("Daily sales rhythm", MANAGER, "sales", "Best with 30 days or more"),
 	"items": ("Item sales", MANAGER, "sales", None),
-	"floors": ("Floors & tables", MANAGER, "sales", None),
-	"revpash": ("Revenue per seat-hour", MANAGER, "sales", None),
-	"tickets": ("Kitchen ticket times", MANAGER, "sales", None),
-	"labor": ("Sales per labor hour", MANAGER, "sales", "Best with 30 days or more"),
 	"item_time": ("Item sales by hour & day", MANAGER, "sales", None),
 	"addons": ("Add-ons & variants", MANAGER, "sales", None),
 	"dayparts": ("Dayparts", MANAGER, "sales", None),
-	"staff": ("Staff performance", MANAGER, "sales", None),
-	"shifts": ("Shifts", MANAGER, "sales", None),
-	"pnl": ("Profit & loss", ADMIN, "profit", None),
-	"menu_eng": ("Menu engineering", ADMIN, "profit", "Best with 30 days or more"),
-	"variance": ("Recipe vs actual usage", ADMIN, "profit", None),
-	"delivery": ("Delivery & takeaway profit", ADMIN, "profit", None),
-	"prime": ("Prime cost trend", ADMIN, "profit", None),
-	"prayer": ("Prayer-time rhythm", MANAGER, "saudi", "Best with 30 days or more"),
-	"calendar": ("Saudi demand calendar", MANAGER, "saudi", "Looks 120 days ahead"),
-	"vat": ("VAT & ZATCA", ADMIN, "saudi", None),
-	"nitaqat": ("Workforce cost & Saudization", ADMIN, "saudi", None),
-	"control": ("Voids & discounts", MANAGER, "control", None),
-	"loss": ("Loss prevention", MANAGER, "control", None),
-	"waste": ("Waste & write-offs", MANAGER, "control", None),
-	"purchases": ("Purchases & requests", ADMIN, "control", None),
-	"stock": ("Stock opening & closing", ADMIN, "control", None),
-	"suppliers": ("Supplier balances", ADMIN, "control", None),
-	"prices": ("Supplier price index", ADMIN, "control", "Best with 90 days or more"),
-	"growth": ("Growth vs earlier period", MANAGER, "growth", None),
-	"customers": ("Customer spend", MANAGER, "growth", None),
-	"outlet_items": ("Dishes by outlet", ADMIN, "growth", None),
-	"daily": ("Daily sales rhythm", MANAGER, "growth", "Best with 30 days or more"),
-	"cohorts": ("Guest retention", MANAGER, "growth", "Best with 90 days or more"),
-	"branches": ("Outlet league table", ADMIN, "growth", None),
+	"growth": ("Growth vs earlier period", MANAGER, "sales", None),
+	"floors": ("Floors & tables", MANAGER, "sales", None),
+	"revpash": ("Revenue per seat-hour", MANAGER, "sales", None),
+	"calendar": ("Saudi demand calendar", MANAGER, "sales", "Looks 120 days ahead"),
+	"bills": ("Bill register", MANAGER, "billing", None),
+	"discounts": ("Discounts", MANAGER, "billing", None),
+	"complimentary": ("Complimentary bills", MANAGER, "billing", None),
+	"credit": ("Credit & due payments", MANAGER, "billing", None),
+	"tips": ("Tips", MANAGER, "billing", None),
+	"cancels": ("Cancellations & voids", MANAGER, "billing", None),
+	"after_print": ("Changes after pre-bill & reprints", MANAGER, "billing", None),
+	"online": ("Online orders", MANAGER, "online", None),
+	"delivery": ("Delivery & takeaway profit", ADMIN, "online", None),
+	"tickets": ("Kitchen ticket times", MANAGER, "kitchen", None),
+	"staff": ("Staff performance", MANAGER, "kitchen", None),
+	"shifts": ("Shifts", MANAGER, "kitchen", None),
+	"labor": ("Sales per labor hour", MANAGER, "kitchen", "Best with 30 days or more"),
+	"prayer": ("Prayer-time rhythm", MANAGER, "kitchen", "Best with 30 days or more"),
+	"nitaqat": ("Workforce cost & Saudization", ADMIN, "kitchen", None),
+	"stock": ("Stock opening & closing", ADMIN, "inventory", None),
+	"waste": ("Waste & write-offs", MANAGER, "inventory", None),
+	"variance": ("Recipe vs actual usage", ADMIN, "inventory", None),
+	"purchases": ("Purchases & requests", ADMIN, "inventory", None),
+	"suppliers": ("Supplier balances", ADMIN, "inventory", None),
+	"prices": ("Supplier price index", ADMIN, "inventory", "Best with 90 days or more"),
+	"pnl": ("Profit & loss", ADMIN, "accounting", None),
+	"vat": ("VAT & ZATCA", ADMIN, "accounting", None),
+	"prime": ("Prime cost trend", ADMIN, "accounting", None),
+	"menu_eng": ("Menu engineering", ADMIN, "accounting", "Best with 30 days or more"),
+	"control": ("Voids & discounts", MANAGER, "audit", None),
+	"loss": ("Loss prevention", MANAGER, "audit", None),
+	"customers": ("Customer spend", MANAGER, "customers", None),
+	"cohorts": ("Guest retention", MANAGER, "customers", "Best with 90 days or more"),
+	"outlet_items": ("Dishes by outlet", ADMIN, "customers", None),
+	"branches": ("Outlet league table", ADMIN, "customers", None),
 }
 # Description, data sources and "new" flag shown on the report screen (texts from the Sufra RMS design)
 META = {
@@ -165,7 +168,8 @@ BILLS_IN = BILLS.replace("b.outlet=%(outlet)s", "b.outlet in %(outlets)s")
 @frappe.whitelist()
 def report_list():
 	me = _staff(None, MANAGER)
-	allowed = [(k, v) for k, v in REPORTS.items() if me.role_type in v[1]]
+	order = list(GROUPS)
+	allowed = sorted(((k, v) for k, v in REPORTS.items() if me.role_type in v[1]), key=lambda kv: order.index(kv[1][2]))
 	o = _outlet() if any(k in FILTERS for k, _v in allowed) else None
 	return [
 		{"key": k, "title": _(v[0]), "group": v[2], "group_title": _(GROUPS[v[2]]), "hint": _(v[3]) if v[3] else None,

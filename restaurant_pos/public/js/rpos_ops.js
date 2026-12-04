@@ -508,7 +508,7 @@ window.RPOSOps = {
 		const sec = (f) => (d.secrets_set[f] ? __("Saved. Leave empty to keep it.") : __("Not set"));
 		const copy = (label, url) => `<div class="rp-field"><label>${label}</label><div class="rp-copy"><input class="rp-input" value="${esc(url)}" readonly><button class="rp-btn sm" data-copy="${esc(url)}">${__("Copy")}</button></div></div>`;
 		$b.html(`
-			<p class="rp-muted" style="margin-top:0">${__("Orders from HungerStation, Jahez, Keeta and other apps arrive through Deliverect, go straight to the kitchen display and show in the takeaway & delivery queue. Status (accepted, ready, picked up, cancelled) goes back to the app automatically.")}</p>
+			<p class="rp-muted" style="margin-top:0">${__("Delivery-app orders arrive through Deliverect and go straight to the kitchen display. Status updates are sent back automatically.")}</p>
 			<div class="rp-steps-box"><b>${__("Setup")}</b><ol>
 				<li>${__("The restaurant signs up with Deliverect and links its delivery apps there.")}</li>
 				<li>${__("In Deliverect location settings, set the POS location ID to")} <code>${esc(d.outlet)}</code> ${__("and the registration URL below.")}</li>

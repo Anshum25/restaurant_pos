@@ -13,6 +13,29 @@
 # command runs (the script arrives on stdin, which a command could otherwise eat).
 set -euo pipefail
 
+# ssh refuses a private key other users can read ("Permissions 0605 ... are too open", then
+# "Permission denied (publickey)") and the fetch below fails. The keys belong to this user, so put
+# any that have drifted back to 0600 rather than failing the deploy on a file mode. Only files whose
+# first line is a PEM private-key header are touched; known_hosts, config and *.pub are left alone.
+harden_ssh_keys() {
+	local f repaired=0
+	[ -d "$HOME/.ssh" ] || return 0
+	chmod go-rwx "$HOME/.ssh" 2>/dev/null || true
+	for f in "$HOME"/.ssh/*; do
+		[ -f "$f" ] || continue
+		case "${f##*/}" in *.pub | known_hosts | known_hosts.old | config | authorized_keys | environment) continue ;; esac
+		head -n 1 "$f" 2>/dev/null | grep -q -- "-----BEGIN .*PRIVATE KEY-----" || continue
+		[ -n "$(find "$f" -perm /077 -print -quit 2>/dev/null)" ] || continue
+		chmod 600 "$f" 2>/dev/null || continue
+		echo "==> Tightened permissions on $f (it was readable by other users; ssh would have ignored it)"
+		repaired=1
+	done
+	if [ "$repaired" = 1 ]; then
+		echo "    Check how that happened on the server: a deploy key should stay 0600."
+	fi
+	return 0
+}
+
 main() {
 	local app_name="${APP_NAME:-restaurant_pos}"
 	local branch="${BRANCH:-main}"
@@ -42,7 +65,13 @@ main() {
 
 	local previous current
 	previous="$(git rev-parse HEAD)"
-	git fetch origin "$branch"
+	harden_ssh_keys
+	if ! git fetch origin "$branch"; then
+		echo "ERROR: the server could not fetch $branch from the remote." >&2
+		echo "       If ssh reported a bad key, check the deploy key's owner and mode (it must be 0600)" >&2
+		echo "       and that it is still authorised on the repository." >&2
+		exit 1
+	fi
 	git checkout -q "$branch"
 	git merge --ff-only "origin/$branch"
 	current="$(git rev-parse HEAD)"

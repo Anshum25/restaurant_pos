@@ -11,7 +11,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, cint, flt, getdate, nowdate
 
-from restaurant_pos import insights, pnl, reports_ops as ops
+from restaurant_pos import erpnext_reports as erp, insights, pnl, reports_ops as ops
 from restaurant_pos.api import ADMIN, MANAGER, _outlet, _staff
 
 # Departments, shown as tabs on the report screen in this order
@@ -167,15 +167,23 @@ BILLS_IN = BILLS.replace("b.outlet=%(outlet)s", "b.outlet in %(outlets)s")
 
 @frappe.whitelist()
 def report_list():
+	"""Every report this user may open: the POS reports first, then ERPNext's own accounting, selling,
+	buying and stock reports (Admins only), grouped into the department tabs of the report screen."""
 	me = _staff(None, MANAGER)
 	order = list(GROUPS)
 	allowed = sorted(((k, v) for k, v in REPORTS.items() if me.role_type in v[1]), key=lambda kv: order.index(kv[1][2]))
 	o = _outlet() if any(k in FILTERS for k, _v in allowed) else None
-	return [
+	out = [
 		{"key": k, "title": _(v[0]), "group": v[2], "group_title": _(GROUPS[v[2]]), "hint": _(v[3]) if v[3] else None,
 		 "desc": _(META[k][0]), "src": META[k][1], "is_new": META[k][2], "filters": FILTERS[k](o) if k in FILTERS else None}
 		for k, v in allowed
 	]
+	if me.role_type in ADMIN:
+		try:
+			out += [dict(r, hint=None, is_new=0, filters=None, source="erpnext") for r in erp.catalog()]
+		except Exception:
+			frappe.log_error(title="Restaurant POS: ERPNext report list")
+	return out
 
 
 def _report_fn(report):
@@ -198,6 +206,8 @@ def _clean_filters(spec, raw):
 
 @frappe.whitelist()
 def get_report(report, from_date=None, to_date=None, filters=None):
+	if erp.is_erp(report):
+		return _erp_report(report, from_date, to_date)
 	if report not in REPORTS:
 		frappe.throw(_("Unknown report"))
 	_staff(None, REPORTS[report][1])
@@ -214,6 +224,18 @@ def get_report(report, from_date=None, to_date=None, filters=None):
 		out["filter_text"] = " · ".join(
 			f"{fl['label']}: {next(lab for v, lab in fl['options'] if str(v) == chosen[fl['key']])}" for fl in spec)
 	out.update(_report_fn(report)(*args))  # a report may set its own from/to (the calendar looks ahead)
+	return out
+
+
+def _erp_report(report, from_date, to_date):
+	"""One of ERPNext's own reports, run with the period chosen in the POS."""
+	_staff(None, ADMIN)
+	o = _outlet()
+	f, t = _period(from_date, to_date)
+	entry = erp._entry(report)
+	out = {"report": report, "title": entry["title"], "from_date": f, "to_date": t,
+		   "currency": frappe.get_cached_value("Company", o.company, "default_currency"), "outlet": o.outlet_name}
+	out.update(erp.run(report, o, f, t))
 	return out
 
 

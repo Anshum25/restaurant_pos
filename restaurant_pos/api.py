@@ -1127,8 +1127,9 @@ ONLINE_ACCEPT = tuple(dict.fromkeys(WAITER + KITCHEN))  # floor staff and the ki
 def online_waiting_list(outlet, with_items=False):
 	"""Delivery-app orders that arrived with "accept automatically" off and nobody accepted or rejected yet."""
 	rows = frappe.db.sql(
-		"""select o.name as `order`, o.channel_name as channel, o.channel_display_id as display, o.order_type,
-			o.creation, o.external_note as note
+		"""select o.name as `order`, o.channel_name as channel, o.channel_source, o.channel_display_id as display,
+			o.order_type, o.creation, o.external_note as note, o.external_total, o.external_paid, o.net_total,
+			o.customer, o.delivery_address
 		from `tabRPOS Order` o
 		where o.outlet=%s and o.status in ('Open', 'On Hold', 'Billed') and ifnull(o.external_order_id, '') != ''
 			and exists (select 1 from `tabRPOS Order Item` i where i.parent=o.name and i.parenttype='RPOS Order' and i.voided=0)
@@ -1146,6 +1147,17 @@ def online_waiting_list(outlet, with_items=False):
 		for w in rows:
 			w["items"] = items.get(w.order, [])
 	return rows
+
+
+@frappe.whitelist()
+def get_online_waiting(token=None):
+	"""Delivery-app orders waiting for someone to accept them, with their lines.
+
+	They are deliberately kept out of the kitchen display: the kitchen only sees a ticket once an
+	order has been accepted here, from the delivery pill in the top bar."""
+	_staff(token, ONLINE_ACCEPT)
+	o = _outlet()
+	return {"waiting": online_waiting_list(o.name, with_items=True), "server_time": now_datetime()}
 
 
 def _online_waiting(doc):
@@ -1347,11 +1359,18 @@ def get_kds(token, outlet=None, station=None):
 			rows[r.parent].append(r)
 		from restaurant_pos.prayer import to_ms
 
+		# which delivery app the ticket belongs to, so the kitchen sees the brand on the card
+		channels = {
+			r.name: (r.channel_name or r.channel_source)
+			for r in frappe.get_all("RPOS Order", filters={"name": ["in", list({k.order for k in kots})]},
+									fields=["name", "channel_name", "channel_source"])
+		}
 		for k in kots:
 			k["items"] = rows.get(k.name, [])
 			k["fire_at_ms"] = to_ms(k.fire_at) if k.status == "Held" else None
-	return {"kots": kots, "server_time": now_datetime(), "delay": _settings().kot_delay_minutes or 15,
-			"waiting": online_waiting_list(o.name, with_items=True)}
+			k["channel"] = channels.get(k.order)
+	# orders waiting to be accepted are deliberately not here: see get_online_waiting
+	return {"kots": kots, "server_time": now_datetime(), "delay": _settings().kot_delay_minutes or 15}
 
 
 @frappe.whitelist()

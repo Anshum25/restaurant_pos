@@ -177,7 +177,7 @@ class TestRestaurantPOS(TestCase):
 
 		frappe.set_user("Administrator")
 		today = frappe.utils.nowdate()
-		keys = [r["key"] for r in reports.report_list()]
+		keys = [r["key"] for r in reports.report_list() if not r["key"].startswith("erp:")]
 		self.assertEqual(set(keys), set(reports.REPORTS))
 		for key in keys:
 			for from_date in (today, frappe.utils.add_days(today, -89)):
@@ -190,6 +190,31 @@ class TestRestaurantPOS(TestCase):
 				for h in r.get("heatmaps", []):
 					for row in h["rows"]:
 						self.assertEqual(len(row["cells"]), len(h["cols"]), (key, h["title"]))
+
+	def test_erpnext_reports_are_listed_and_run(self):
+		"""ERPNext's own accounting, selling, buying and stock reports are offered to Admins and run
+		from the POS report screen with the POS period."""
+		from restaurant_pos import erpnext_reports, reports
+
+		frappe.set_user("Administrator")
+		today = frappe.utils.nowdate()
+		listed = [r for r in reports.report_list() if r["key"].startswith(erpnext_reports.PREFIX)]
+		self.assertTrue(listed, "no ERPNext reports were offered")
+		self.assertEqual({r["group"] for r in listed} - {g for g, _t, _m in erpnext_reports.GROUPS}, set())
+		# one well-known report of each department actually runs and comes back well-formed
+		wanted = ("Trial Balance", "Stock Balance", "Item-wise Sales History", "Purchase Order Analysis")
+		ran = 0
+		for r in listed:
+			if r["title"] not in wanted:
+				continue
+			out = reports.get_report(r["key"], frappe.utils.add_days(today, -30), today)
+			self.assertEqual(out["report"], r["key"])
+			for t in out["tables"]:
+				self.assertEqual(len(t["columns"]), len(t["types"]), r["title"])
+				for row in t["rows"]:
+					self.assertEqual(len(row), len(t["columns"]), r["title"])
+			ran += 1
+		self.assertTrue(ran, "none of the expected ERPNext reports were found")
 
 	def test_profit_and_loss_filters(self):
 		"""The P&L runs with every value of every filter, its statement adds up, and bad filter values fall back to defaults."""

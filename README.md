@@ -117,8 +117,11 @@ Chrome with `--kiosk-printing`.
 
 ## 4. Reports
 
-Open **Reports** in the portal sidebar (Managers and Admins). Pick a period (today, 7 / 30 / 90 days, this month or
-custom); every report exports to CSV and prints. Amounts in the Sufra reports are net of VAT.
+Open **Reports** in the portal sidebar (Managers and Admins). Every report is in one searchable list down the left:
+type a few letters to find it, star the ones you open every day (they move to **Favourites** at the top), and the last
+six you opened stay under **Recently opened**. Both lists are kept in that browser. On a narrow screen the list slides
+in over the report. Pick a period at the top (today, yesterday, 7 / 30 / 90 days, this month or custom); every report
+exports to CSV and prints. Amounts in the Sufra reports are net of VAT.
 
 | Group | Report | Reads | Who |
 |---|---|---|---|
@@ -164,6 +167,25 @@ To get the most out of them:
   assumptions: compare them with your own history.
 
 These reports implement the **Sufra RMS** report designs on the POS's own data.
+
+### ERPNext's own reports (Admins)
+
+Below the restaurant reports the list carries ERPNext's standard reports for the modules an owner actually asks for,
+each one tagged `ERP`:
+
+| Department | Where it comes from | Examples |
+|---|---|---|
+| Financial statements | Accounts | Balance Sheet, Profit and Loss Statement, Trial Balance, General Ledger, Cash Flow, Accounts Receivable / Payable, Gross Profit |
+| Accounting | Accounts | Sales / Purchase Register, Item-wise Sales & Purchase Tax, Payment Period, Bank Reconciliation, ... |
+| Selling | Selling | Item-wise Sales History, Sales Analytics, Customer Acquisition, Quotation Trends, ... |
+| Buying | Buying | Purchase Order Analysis, Item-wise Purchase History, Supplier Quotation Comparison, Purchase Analytics, ... |
+| Stock & inventory | Stock | Stock Balance, Stock Ledger, Stock Ageing, Stock Projected Qty, Batch-wise Balance, Item Shortage, ... |
+
+Nothing is hard-coded: the list is read from ERPNext's `Report` records each time, so a report your bench adds (or a
+custom report filed under one of these modules) appears by itself, and a disabled one disappears. The POS passes the
+company of the outlet and the period chosen at the top of the screen; every other filter keeps the ERPNext default.
+A report that needs a filter the POS cannot guess says so instead of failing silently. Only **Admins** see them -
+these reports cover the whole company, not one outlet.
 
 ## 5. How it posts to ERPNext
 
@@ -346,6 +368,16 @@ never arrive twice.
 
 Adding another aggregator = one module with `NAME`, `ready()`, `perform()`, `availability_jobs()` plus an entry in
 `channels.PROVIDERS`.
+
+**Accepting an order.** With *Accept orders automatically* off, a new order does **not** reach the kitchen display.
+It waits behind the delivery button in the top bar (`N to accept`), which opens **Incoming delivery orders**: the app's
+brand mark, the order number, how long it has been waiting, every line with its options and notes, the delivery address,
+the amount and whether it was paid online, plus any warning the aggregator raised (a platform total that differs from
+POS prices, for example). Only **Accept and send to kitchen** creates the kitchen tickets, so cooks never start on an
+order that is then rejected. The button rings and opens by itself when the screen is idle, and the kitchen display shows
+the same `N to accept` button next to its station filter. Every online order carries its app's brand mark - on the
+incoming panel, on the order screen, in the takeaway / delivery queue and on the kitchen ticket - so staff can tell
+at a glance which app sent it.
 
 **Grubtech setup**: give Grubtech the webhook base URL `https://<site>/grubtech` (it posts to `/orders` and
 `/orders/{id}/cancelled`) and the webhook key shown on the screen (sent by Grubtech as `X-API-KEY`). Enter the two API keys from the developer portal (Order Status API and Menu Item API;

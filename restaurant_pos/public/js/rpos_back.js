@@ -825,8 +825,9 @@ window.RPOSBack = {
 
 	// ================================================================== reports
 	// Server-driven (reports.get_report). Insights go behind the header bell (report_drawer).
-	// Blocks, in the order drawn: finding, kpis, scatter, heatmaps,
-	// columns, lines, charts, tables, actions ("What to do"), note. Chart styles follow the Sufra RMS report screen.
+	// Blocks, in the order drawn: finding, kpis, scatter, heatmaps, columns, lines, charts, tables,
+	// actions ("What to do"), note. Chart styles follow the Sufra RMS report screen. The list on the left
+	// carries both the POS reports and ERPNext's own (reports.report_list + erpnext_reports).
 	async go_reports() {
 		const $c = this.shell("reports", __("Reports"), this.outlet_sub(),
 			`<button class="rp-btn icon rp-rbell" data-rp="insights" title="${__("Insights")}" aria-label="${__("Insights")}">${icon("bell")}<span class="rp-belln"></span></button>
@@ -835,7 +836,11 @@ window.RPOSBack = {
 		this._rp_list = list;
 		this._rp = this._rp || { key: null, period: "7", from: null, to: null };
 		this._rp.fv = this._rp.fv || {}; // chosen filter values per report key
-		if (!list.some((r) => r.key === this._rp.key)) this._rp.key = list[0] && list[0].key;
+		this._rp.open = this._rp.open || {}; // which departments are unfolded in the list
+		this._rp.q = this._rp.q || "";
+		this._rp.fav = this.rp_pref("rpos_rfav", []).filter((k) => list.some((r) => r.key === k));
+		this._rp.recent = this.rp_pref("rpos_rrecent", []).filter((k) => list.some((r) => r.key === k));
+		if (!list.some((r) => r.key === this._rp.key)) this._rp.key = this._rp.recent[0] || (list[0] && list[0].key);
 		const groups = [];
 		list.forEach((r) => {
 			let g = groups.find((x) => x.key === r.group);
@@ -843,34 +848,65 @@ window.RPOSBack = {
 			g.items.push(r);
 		});
 		this._rp_groups = groups;
-		this._rp.last = this._rp.last || {}; // last report opened in each department
 		const cur = list.find((r) => r.key === this._rp.key);
 		this._rp.dept = cur ? cur.group : groups[0] && groups[0].key;
-		$c.html(`<div class="rp-scroll rp-pad rp-reports" style="flex:1">
-			<div class="rp-rnav"><div class="rp-hs"><button class="rp-hs-btn prev" data-hs="-1" aria-label="${__("Scroll left")}">${icon("chevron")}</button><nav class="rp-dtabs" role="tablist">${groups.map((g) => `<button role="tab" data-dept="${esc(g.key)}">${esc(g.title)}<span class="n">${g.items.length}</span></button>`).join("")}</nav><button class="rp-hs-btn next" data-hs="1" aria-label="${__("Scroll right")}">${icon("chevron")}</button></div>
-				<div class="rp-hs"><button class="rp-hs-btn prev" data-hs="-1" aria-label="${__("Scroll left")}">${icon("chevron")}</button><div class="rp-rchips"></div><button class="rp-hs-btn next" data-hs="1" aria-label="${__("Scroll right")}">${icon("chevron")}</button></div></div>
-			<div class="rp-rbar"><div class="rp-hs"><button class="rp-hs-btn prev" data-hs="-1" aria-label="${__("Scroll left")}">${icon("chevron")}</button><span class="rp-perseg">${this.report_periods()}</span><button class="rp-hs-btn next" data-hs="1" aria-label="${__("Scroll right")}">${icon("chevron")}</button></div>
-				<span class="rp-custom" style="display:${this._rp.period === "custom" ? "inline-flex" : "none"};gap:6px;align-items:center">${this.date_in("rp-from", this._rp.from || frappe.datetime.add_days(frappe.datetime.get_today(), -7))}<span>-</span>${this.date_in("rp-to", this._rp.to || frappe.datetime.get_today())}<button class="rp-btn sm" data-rp="go">${__("Show")}</button></span>
-				<span class="rp-rfilters"></span></div>
-			<div class="rp-rbody"></div></div>`);
+		$c.html(`<div class="rp-reports">
+			<aside class="rp-rail" role="navigation" aria-label="${__("Reports")}">
+				<div class="rp-rsearch">${icon("search")}<input class="rp-rq" type="search" autocomplete="off" placeholder="${__("Search {0} reports", [list.length])}" aria-label="${__("Search reports")}" value="${esc(this._rp.q)}"><button class="rp-x" data-rp="clearq" style="display:${this._rp.q ? "grid" : "none"}" aria-label="${__("Clear")}">${icon("x")}</button></div>
+				<div class="rp-rtree rp-scroll"></div></aside>
+			<div class="rp-rail-bg" data-rp="rail"></div>
+			<section class="rp-rmain">
+				<div class="rp-rbar"><button class="rp-btn sm ghost icon rp-railopen" data-rp="rail" aria-label="${__("All reports")}">${icon("list")}</button>
+					<div class="rp-hs"><button class="rp-hs-btn prev" data-hs="-1" aria-label="${__("Scroll left")}">${icon("chevron")}</button><span class="rp-perseg">${this.report_periods()}</span><button class="rp-hs-btn next" data-hs="1" aria-label="${__("Scroll right")}">${icon("chevron")}</button></div>
+					<span class="rp-custom" style="display:${this._rp.period === "custom" ? "inline-flex" : "none"};gap:6px;align-items:center">${this.date_in("rp-from", this._rp.from || frappe.datetime.add_days(frappe.datetime.get_today(), -7))}<span>-</span>${this.date_in("rp-to", this._rp.to || frappe.datetime.get_today())}<button class="rp-btn sm" data-rp="go">${__("Show")}</button></span>
+					<span class="rp-rfilters"></span></div>
+				<div class="rp-scroll rp-pad rp-rscroll" style="flex:1"><div class="rp-rbody"></div></div></section></div>`);
 		this.report_nav();
 		this.report_filters();
-		$c.on("click", "[data-dept]", (e) => {
-			const g = groups.find((x) => x.key === e.currentTarget.dataset.dept);
-			if (!g || g.key === this._rp.dept) return;
-			this._rp.dept = g.key;
-			const last = this._rp.last[g.key];
-			this._rp.key = g.items.some((r) => r.key === last) ? last : g.items[0].key;
+		// pick a report
+		$c.on("click", "[data-rk]", (e) => {
+			const key = e.currentTarget.dataset.rk;
+			this.$root.find(".rp-reports").removeClass("rail-open");
+			if (key === this._rp.key) return;
+			this._rp.key = key;
+			const r = (this._rp_list || []).find((x) => x.key === key);
+			if (r) this._rp.dept = r.group;
+			this._rp.recent = [key, ...this._rp.recent.filter((k) => k !== key)].slice(0, 8);
+			this.rp_pref("rpos_rrecent", this._rp.recent, true);
 			this.report_nav();
 			this.report_filters();
 			this.load_report();
 		});
-		$c.on("click", "[data-rk]", (e) => {
-			if (e.currentTarget.dataset.rk === this._rp.key) return;
-			this._rp.key = e.currentTarget.dataset.rk;
+		// star a report so it sits at the top of the list
+		$c.on("click", "[data-rfav]", (e) => {
+			e.stopPropagation();
+			const key = e.currentTarget.dataset.rfav;
+			this._rp.fav = this._rp.fav.includes(key) ? this._rp.fav.filter((k) => k !== key) : [key, ...this._rp.fav];
+			this.rp_pref("rpos_rfav", this._rp.fav, true);
 			this.report_nav();
-			this.report_filters();
-			this.load_report();
+		});
+		$c.on("click", "[data-rg]", (e) => {
+			const g = e.currentTarget.dataset.rg;
+			this._rp.open[g] = !this.report_group_open(g);
+			this.report_nav();
+		});
+		const search = () => {
+			this._rp.q = $c.find(".rp-rq").val() || "";
+			$c.find("[data-rp=clearq]").css("display", this._rp.q ? "grid" : "none");
+			this.report_nav();
+		};
+		$c.on("input", ".rp-rq", search);
+		$c.on("click", "[data-rp=clearq]", () => {
+			$c.find(".rp-rq").val("").focus();
+			search();
+		});
+		// on a phone the list slides in over the report
+		this.$root.off("click.rprail").on("click.rprail", "[data-rp=rail]", () => this.$root.find(".rp-reports").toggleClass("rail-open"));
+		$c.on("keydown", "[data-rk]", (e) => {
+			if (e.key === "Enter" || e.key === " ") {
+				e.preventDefault();
+				$(e.currentTarget).trigger("click");
+			}
 		});
 		$c.on("click", "[data-hs]", (e) => {
 			const el = $(e.currentTarget).siblings().not(".rp-hs-btn")[0];
@@ -930,20 +966,56 @@ window.RPOSBack = {
 		}
 		if (this._rp.key) this.load_report();
 	},
-	// department tabs and the report chips of the open department
+	// a small list kept in the browser (favourites, recently opened). Private mode just loses it.
+	rp_pref(key, value, write) {
+		try {
+			if (write) {
+				localStorage.setItem(key, JSON.stringify(value));
+				return value;
+			}
+			const v = JSON.parse(localStorage.getItem(key) || "null");
+			return Array.isArray(v) ? v : value;
+		} catch (e) {
+			return value;
+		}
+	},
+	report_group_open(key) {
+		const v = this._rp.open[key];
+		return v === undefined ? key === this._rp.dept || key === "__fav" : v;
+	},
+	// the report list: search hits, or favourites, recent and every department, each one foldable
 	report_nav() {
-		const g = (this._rp_groups || []).find((x) => x.key === this._rp.dept);
-		if (this._rp.key) this._rp.last[this._rp.dept] = this._rp.key;
-		this.$root.find("[data-dept]").each((i, el) => {
-			const on = el.dataset.dept === this._rp.dept;
-			el.classList.toggle("on", on);
-			el.setAttribute("aria-selected", on ? "true" : "false");
-		});
-		this.$root.find(".rp-rchips").html(g ? g.items.map((r) => `<button class="rp-rchip ${r.key === this._rp.key ? "on" : ""}" data-rk="${esc(r.key)}" title="${esc(r.desc || "")}">${esc(r.title)}</button>`).join("") : "");
+		const all = this._rp_list || [];
+		const q = (this._rp.q || "").trim().toLowerCase();
+		const fav = this._rp.fav || [];
+		const item = (r, sub) => `<div class="rp-ritem ${r.key === this._rp.key ? "on" : ""}" data-rk="${esc(r.key)}" role="button" tabindex="0" title="${esc(r.desc || "")}">
+			<span class="t"><b>${esc(r.title)}</b>${r.is_new ? `<i class="nw">${__("New")}</i>` : ""}${r.source === "erpnext" ? `<i class="erp">ERP</i>` : ""}${sub ? `<small>${esc(sub)}</small>` : ""}</span>
+			<span class="st ${fav.includes(r.key) ? "on" : ""}" data-rfav="${esc(r.key)}" role="button" tabindex="-1" aria-label="${__("Favourite")}">${icon("star")}</span></div>`;
+		const sect = (key, title, items) => {
+			if (!items.length) return "";
+			const open = this.report_group_open(key);
+			return `<section class="rp-rgrp ${open ? "open" : ""}"><button class="h" data-rg="${esc(key)}" aria-expanded="${open}">${icon("chevron")}<span>${esc(title)}</span><i class="n">${items.length}</i></button>
+				<div class="b">${items.map((r) => item(r)).join("")}</div></section>`;
+		};
+		let html;
+		if (q) {
+			const hits = all.filter((r) => `${r.title} ${r.group_title || ""} ${r.desc || ""}`.toLowerCase().includes(q));
+			html = hits.length
+				? `<section class="rp-rgrp open"><div class="h static">${__("{0} matching reports", [hits.length])}</div><div class="b">${hits.map((r) => item(r, r.group_title)).join("")}</div></section>`
+				: `<p class="rp-rnone">${__("No report matches your search.")}</p>`;
+		} else {
+			const by = (k) => all.find((r) => r.key === k);
+			html = sect("__fav", __("Favourites"), fav.map(by).filter(Boolean))
+				+ sect("__recent", __("Recently opened"), (this._rp.recent || []).map(by).filter(Boolean).slice(0, 6))
+				+ (this._rp_groups || []).map((g) => sect(g.key, g.title, g.items)).join("");
+		}
+		this.$root.find(".rp-rtree").html(html);
+		const $on = this.$root.find(".rp-ritem.on").first();
+		if ($on.length) $on[0].scrollIntoView({ block: "nearest" });
 		this.report_hs();
 	},
-	// rows that do not fit (tabs, chips, periods; mostly on phones) scroll sideways: arrows show only when there is more
-	// to see, and the selected item is brought into view
+	// the period row scrolls sideways when it does not fit (mostly on phones): arrows show only when there
+	// is more to see, and the chosen period is brought into view
 	report_hs() {
 		this.$root.find(".rp-hs").each((i, wrap) => {
 			const el = $(wrap).children().not(".rp-hs-btn")[0];
@@ -1289,11 +1361,11 @@ window.RPOSBack = {
 		const lead = r.layout === "tables-first" ? tables.shift() || "" : "";
 		const pair = r.layout === "grid-2" && charts.length && tables.length ? `<div class="rp-grid-2">${charts.shift()}${tables.shift()}</div>` : "";
 		const actions = (r.actions || []).length ? this.report_card(__("What to do"), "", `<div class="rp-actions">${r.actions.map((x) => `<div class="rp-action"><span class="ico">${icon(r.actions_icon || "clock")}</span><span>${esc(x)}</span></div>`).join("")}</div>`) : "";
+		const note = r.note ? `<p class="rp-rnote">${icon("info")}${esc(r.note)}</p>` : "";
 		$b.html(`${head}${finding}${kpis ? `<div class="rp-kpis">${kpis}</div>` : ""}${lead}
 			${(r.scatter || []).map((s) => this.report_scatter(s)).join("")}${(r.heatmaps || []).map((h) => this.report_heatmap(h)).join("")}
 			${(r.columns || []).map((c) => this.report_columns(c)).join("")}${(r.lines || []).map((l) => this.report_lines(l)).join("")}
-			${pair}${charts.join("")}${tables.join("")}${actions}
-			`);
+			${pair}${charts.join("")}${tables.join("")}${actions}${note}`);
 	},
 	export_report() {
 		const r = this._report;
@@ -1324,7 +1396,8 @@ window.RPOSBack = {
 			t.rows.forEach((x) => rows.push(x.map(num)));
 		});
 		if ((r.actions || []).length) rows.push([], [__("What to do")], ...r.actions.map((x) => [x]));
-		this.csv_download(`${r.report}_${r.from_date}_${r.to_date}.csv`, rows);
+		const slug = String(r.report).replace(/[^0-9A-Za-z]+/g, "_").replace(/^_|_$/g, "").toLowerCase();
+		this.csv_download(`${slug}_${r.from_date}_${r.to_date}.csv`, rows);
 	},
 	print_report() {
 		const r = this._report;

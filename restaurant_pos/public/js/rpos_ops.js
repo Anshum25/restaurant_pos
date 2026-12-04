@@ -193,7 +193,7 @@ window.RPOSOps = {
 		const tq = orders.filter((r) => r.order_type !== "Dine-in");
 		$p.find(".rp-tq-n").text(tq.length);
 		$p.find(".rp-tq-list").html(tq.length
-			? tq.map((r) => `<button class="rp-wl" data-tq="${esc(r.name)}"><div class="grow" style="text-align:left"><b>${esc(r.channel_name ? `${r.channel_name} #${r.channel_display_id || ""}` : __(r.order_type))}</b> <small style="display:inline">${esc(r.channel_name ? (r.external_paid ? __("paid online") : __("collect payment")) : r.name)}</small>
+			? tq.map((r) => `<button class="rp-wl" data-tq="${esc(r.name)}">${r.channel_name ? window.rp_channel_logo(r.channel_name, "sm") : ""}<div class="grow" style="text-align:left"><b>${esc(r.channel_name ? `${r.channel_name} #${r.channel_display_id || ""}` : __(r.order_type))}</b> <small style="display:inline">${esc(r.channel_name ? (r.external_paid ? __("paid online") : __("collect payment")) : r.name)}</small>
 				<small>${frappe.datetime.prettyDate(r.creation)}${r.customer && r.customer !== this.boot.outlet.customer ? " · " + esc(r.customer) : ""}</small></div>
 				<span class="rp-badge ${r.status === "On Hold" ? "warn" : ""}">${__(r.status)}</span><b class="rp-num">${this.fmt(r.net_total)}</b></button>`).join("")
 			: `<p class="rp-muted rp-pempty">${__("No open takeaway or delivery orders")}</p>`);
@@ -419,7 +419,11 @@ window.RPOSOps = {
 			prayer: [__("{0} prayer", [w.label]), __("until {0}", [t(w.end)]), p.hold ? __("Kitchen timers paused. New delivery tickets are held and fire in batches after the prayer.") : __("Kitchen timers paused.")],
 			bounce: [__("Post-prayer rush"), __("until {0}", [t(w.bounce_end)]), __("Held delivery tickets are firing in batches. Expect a dine-in and pickup surge.")],
 		}[ph.phase];
-		$b.attr("class", `rp-prayerbar ${ph.phase}`).html(`${icon("moon")}<b>${esc(msg[0])}</b><span>${esc(msg[1])}</span><small>${esc(msg[2])}</small>`);
+		// one line, read left to right: phase, time, what it means. Held delivery tickets get a shortcut
+		// to the kitchen display on the right, so the strip never leaves an empty middle.
+		const held = Number(p.held) || 0;
+		$b.attr("class", `rp-prayerbar ${ph.phase}`).html(`${icon("moon")}<b>${esc(msg[0])}</b><span class="t">${esc(msg[1])}</span><small title="${esc(msg[2])}">${esc(msg[2])}</small>`
+			+ (held && this.can("kitchen") ? `<button class="rp-pb-act" data-a="nav" data-s="kitchen" title="${__("Delivery tickets held for prayer")}">${icon("truck")}${held}</button>` : ""));
 		if (prev !== undefined && prev !== ph.phase) {
 			this.toast(`${msg[0]}: ${msg[2]}`);
 			if (ph.phase === "bounce" && frappe.utils.play_sound) frappe.utils.play_sound("alert");

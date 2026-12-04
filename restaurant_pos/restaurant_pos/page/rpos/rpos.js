@@ -1,7 +1,7 @@
 // Restaurant POS portal (/app/rpos). Full-screen app for Admin, Manager and Staff. Vanilla JS, no build step.
 // Back-office screens (floor editor, menu, purchasing, requests, reports, users, settings) live in
 // /assets/restaurant_pos/js/rpos_back.js and are mixed into the RPOS class.
-const RPOS_V = "2.0.0";
+const RPOS_V = "2.1.0";
 
 // Phones (and the Flutter WebView app): lay out at the device width, no accidental zoom, draw under notches
 function rp_viewport() {
@@ -30,6 +30,47 @@ frappe.pages["rpos"].on_page_show = function (wrapper) {
 
 const esc = (s) => frappe.utils.escape_html(s == null ? "" : String(s));
 const RP_COLORS = ["#0e5a4a", "#a3241c", "#2f4a86", "#c8962e", "#7d4f27", "#5c6b3a", "#6a3d7a", "#1f7a8c"];
+
+// Delivery apps. Staff must see which app sent an order before they touch it, so every online order
+// carries its brand mark: the app's colour and its initials. An app we do not know still gets a mark,
+// built from its name with a colour that stays the same for that name.
+const RP_CHANNELS = [
+	[/hunger\s*station|hungerstation/i, "HS", "#ff7a00", "HungerStation"],
+	[/jahez/i, "JZ", "#d81e4e", "Jahez"],
+	[/keeta/i, "KT", "#ffc700", "Keeta"],
+	[/talabat/i, "TB", "#ff5a00", "Talabat"],
+	[/deliveroo/i, "DL", "#00ccbc", "Deliveroo"],
+	[/careem/i, "CM", "#3bb54a", "Careem"],
+	[/noon/i, "NN", "#feee00", "Noon Food"],
+	[/uber/i, "UE", "#06c167", "Uber Eats"],
+	[/mrsool/i, "MR", "#00a1e0", "Mrsool"],
+	[/chefz/i, "CZ", "#1f1f1f", "The Chefz"],
+	[/to\s*you|toyou/i, "TY", "#e5322d", "ToYou"],
+	[/grubtech/i, "GT", "#2f4a86", "Grubtech"],
+	[/deliverect/i, "DR", "#6a3d7a", "Deliverect"],
+	[/eat\s*app/i, "EA", "#0e5a4a", "Eat App"],
+];
+// dark text on a light brand colour, white on a dark one
+function rp_on_color(hex) {
+	const n = parseInt(String(hex).replace("#", ""), 16);
+	const l = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+	return l > 0.62 ? "#1f1f1f" : "#fff";
+}
+function rp_channel(name) {
+	const s = String(name || "").trim();
+	const hit = RP_CHANNELS.find(([re]) => re.test(s));
+	if (hit) return { ini: hit[1], bg: hit[2], label: hit[3] };
+	let h = 0;
+	for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+	const ini = s.split(/[^0-9A-Za-z؀-ۿ]+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+	return { ini: ini || "ON", bg: s ? RP_COLORS[h % RP_COLORS.length] : "#5a6b63", label: s };
+}
+// brand mark for a delivery app. size: "sm" | "" | "lg"
+function channel_logo(name, size = "") {
+	const c = rp_channel(name);
+	const label = c.label || "Online";
+	return `<span class="rp-chlogo ${size}" style="--cbg:${c.bg};--cfg:${rp_on_color(c.bg)}" title="${esc(label)}" aria-label="${esc(label)}">${esc(c.ini)}</span>`;
+}
 
 // Feather-style line icons (MIT), drawn with currentColor.
 const RP_ICONS = {
@@ -71,6 +112,8 @@ const RP_ICONS = {
 	lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
 	package: '<line x1="16.5" y1="9.4" x2="7.5" y2="4.21"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>',
 	home: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
+	map: '<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>',
+	info: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>',
 	star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
 	flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
 	swap: '<polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>',
@@ -87,6 +130,7 @@ const icon = (n, cls = "") => `<svg class="rp-ic ${cls}" viewBox="0 0 24 24" ari
 // shared with /assets/restaurant_pos/js/rpos_back.js
 window.rp_esc = esc;
 window.rp_icon = icon;
+window.rp_channel_logo = channel_logo;
 window.RPOS_V = RPOS_V;
 
 // Sidebar: screen, label, icon, permission
@@ -448,6 +492,8 @@ class RPOS {
 			this.badges = await this.call("dashboard.get_badges", {}, false);
 			this.render_head_status();
 			this.render_side();
+			this.render_kds_waiting();
+			if (this._online_modal) this.online_panel_load();
 			// an online order nobody has seen yet (POS was closed, or the live message was missed): ask now
 			this._prompted = this._prompted || new Set();
 			const fresh = (this.badges.online_waiting || []).find((w) => !this._prompted.has(w.order));
@@ -593,8 +639,9 @@ class RPOS {
 		}
 		const $c = this.shell("kitchen", __("Kitchen display"), this.outlet_sub(),
 			`<button class="rp-btn" data-a="availability">${icon("slash")} ${__("Sold out items")}</button>`);
-		$c.html(`<div class="rp-floorbar"><div class="rp-seg rp-st"></div>
-			<div class="rp-legend" style="margin-left:auto"><span><i style="background:var(--rp-reserved)"></i>${__("New")}</span>
+		$c.html(`<div class="rp-floorbar rp-kdsbar"><div class="rp-seg rp-st"></div>
+			<button class="rp-btn gold sm rp-kwait" data-a="online_next" style="display:none">${icon("truck")} <span></span></button>
+			<div class="rp-legend"><span><i style="background:var(--rp-reserved)"></i>${__("New")}</span>
 			<span><i style="background:var(--rp-billed)"></i>${__("Cooking")}</span><span><i style="background:var(--rp-free)"></i>${__("Ready")}</span>
 			<span><i style="background:var(--rp-busy)"></i>${__("Late")}</span></div></div>
 			<div class="rp-scroll" style="flex:1"><div class="rp-kds"></div></div>`);
@@ -609,14 +656,6 @@ class RPOS {
 		});
 		$c.on("click", "[data-fire]", async (e) => {
 			await this.call("prayer.fire_now", { kot: e.currentTarget.dataset.fire });
-			this.load_kitchen();
-		});
-		$c.on("click", "[data-wacc]", async (e) => {
-			await this.online_accept(e.currentTarget.dataset.wacc);
-			this.load_kitchen();
-		});
-		$c.on("click", "[data-wrej]", async (e) => {
-			await this.online_reject(e.currentTarget.dataset.wrej);
 			this.load_kitchen();
 		});
 		$c.on("click", "[data-k]", async (e) => {
@@ -635,11 +674,6 @@ class RPOS {
 		this.k_offset = moment(data.server_time).diff(moment());
 		const before = new Map((this.kots || []).map((k) => [k.name, k.status]));
 		this.kots = data.kots;
-		const seen = new Set((this.k_waiting || []).map((w) => w.order));
-		this.k_waiting = data.waiting || [];
-		if (this.k_waiting.some((w) => !seen.has(w.order)) && (from_event || seen.size)) {
-			frappe.utils.play_sound && frappe.utils.play_sound("incoming-call");
-		}
 		// new tickets, and held (prayer) tickets that just fired, beep; fired ones print if auto-print is on
 		const fired = this.kots.filter((k) => k.status === "New" && before.get(k.name) === "Held");
 		if (from_event && this.kots.some((k) => k.status === "New" && (!before.has(k.name) || before.get(k.name) === "Held"))) {
@@ -665,22 +699,15 @@ class RPOS {
 				<small>${esc(k.held_for || "")} · ${__("fires")} ${esc(k.fire_at_ms ? this.ptime(k.fire_at_ms) : String(k.fire_at || "").slice(11, 16))}</small>
 				<button class="rp-btn sm" data-fire="${esc(k.name)}">${__("Fire now")}</button></div>`).join("")}</div></div>`);
 		}
-		const waiting_cards = (this.k_waiting || []).map((w) => `<div class="rp-kot Waiting" data-created="${esc(w.creation)}">
-			<div class="rp-kot-h"><div><b>${esc(w.channel || __("Online"))} #${esc(w.display || "")}</b><br><small>${esc(__(w.order_type || "Delivery"))} · ${__("Waiting to accept")}</small></div>
-			<div style="text-align:right"><span class="timer rp-num"></span><br><span class="rp-badge bad">${__("New order")}</span></div></div>
-			${(w.items || []).map((i) => `<div class="rp-kot-i"><span class="q">${i.qty}x</span><b>${esc(i.item_name)}</b>${i.variant ? ` (${esc(i.variant)})` : ""}
-				${i.modifiers ? `<div class="s">+ ${esc(i.modifiers)}</div>` : ""}${i.notes ? `<div class="nt">${__("Note")}: ${esc(i.notes)}</div>` : ""}</div>`).join("")}
-			${w.note ? `<div class="rp-kot-i"><div class="nt">${esc(w.note)}</div></div>` : ""}
-			<div class="rp-kot-f rp-kot-acc"><button class="rp-btn danger big" data-wrej="${esc(w.order)}">${icon("x")} ${__("Reject")}</button>
-				<button class="rp-btn green big" data-wacc="${esc(w.order)}">${icon("check")} ${__("Accept")}</button></div></div>`).join("");
+		this.render_kds_waiting();
 		this.$root.find(".rp-kds").html(
-			waiting_cards + (live.length
+			(live.length
 				? live
 						.map((k) => {
 							const [n, base] = next[k.status];
 							const label = k.status === "Ready" ? done_label(k) : base;
 							return `<div class="rp-kot ${k.status}" data-created="${esc(k.creation)}">
-							<div class="rp-kot-h"><div><b>${esc(k.table_name || k.order_type)}</b><br><small>${esc(k.name)} · ${__("Round")} ${k.round_no} · ${esc(k.waiter_name || "")}</small></div>
+							<div class="rp-kot-h"><div class="nm">${k.channel ? channel_logo(k.channel) : ""}<div><b>${esc(k.channel || k.table_name || k.order_type)}</b><br><small>${esc(k.name)} · ${__("Round")} ${k.round_no} · ${esc(k.waiter_name || "")}</small></div></div>
 							<div style="text-align:right"><span class="timer rp-num"></span><br><span class="rp-badge">${esc(k.station || "")}</span></div></div>
 							${k.items
 								.map(
@@ -691,7 +718,7 @@ class RPOS {
 							<div class="rp-kot-f"><button class="rp-btn ${k.status === "Preparing" ? "green" : "primary"} big block" data-k="${esc(k.name)}" data-next="${n}">${label}</button></div></div>`;
 						})
 						.join("")
-				: waiting_cards ? "" : `<div class="rp-empty" style="grid-column:1/-1">${icon("check")}${__("All caught up. No pending tickets.")}</div>`)
+				: `<div class="rp-empty" style="grid-column:1/-1">${icon("check")}${__("All caught up. No pending tickets.")}</div>`)
 		);
 		this.kitchen_tick();
 	}
@@ -1162,7 +1189,7 @@ class RPOS {
 				<div class="acts"><button class="rp-btn sm" data-a="guests">${icon("users")} ${o.guests}</button>
 				<button class="rp-btn sm" data-a="more">${icon("more")} ${__("More")}</button></div></div>
 			<div class="rp-lines">
-				${o.channel_name ? `<div class="rp-online"><span class="rp-badge dark">${icon("truck")} ${esc(o.channel_name)} #${esc(o.channel_display_id || "")}</span>
+				${o.channel_name ? `<div class="rp-online"><span class="rp-chname">${channel_logo(o.channel_name)}<b>${esc(o.channel_name)}</b><span class="rp-num">#${esc(o.channel_display_id || "")}</span></span>
 					${o.external_paid ? `<span class="rp-badge ok">${__("Paid online")}</span>` : `<span class="rp-badge warn">${__("Collect payment")}</span>`}
 					${o.delivery_address ? `<small>${esc(o.delivery_address).replace(/\n/g, " · ")}</small>` : ""}
 					${o.external_note ? `<small class="nt">${__("Note")}: ${esc(o.external_note)}</small>` : ""}
@@ -1281,17 +1308,82 @@ class RPOS {
 		});
 	}
 	// ------------------------------------------------------------ online orders waiting to be accepted
+	// A delivery-app order lands here first, behind the delivery pill in the top bar. Nothing reaches the
+	// kitchen display until someone accepts it, so the cooks never start on an order that is then rejected.
 	a_online_next() {
-		this.go_kitchen();
+		return this.online_panel();
+	}
+	// the "N to accept" button on the kitchen screen (the tickets themselves stay out of the queue)
+	render_kds_waiting() {
+		const n = ((this.badges || {}).online_waiting || []).length;
+		this.$root.find(".rp-kwait").toggle(n > 0).find("span").text(__("{0} to accept", [n]));
+	}
+	async online_panel() {
+		if (this._online_modal) return this.online_panel_load();
+		const m = (this._online_modal = this.modal({
+			title: __("Incoming delivery orders"),
+			wide: true,
+			body: `<div class="rp-incs"><div class="rp-empty">${__("Loading...")}</div></div>`,
+			on_close: () => (this._online_modal = null),
+		}));
+		m.$.addClass("rp-incs-modal");
+		m.$.on("click", "[data-wacc]", async (e) => {
+			const $b = $(e.currentTarget).prop("disabled", true);
+			await this.online_accept($b.attr("data-wacc"));
+			this.online_panel_load();
+		});
+		m.$.on("click", "[data-wrej]", async (e) => {
+			await this.online_reject(e.currentTarget.dataset.wrej);
+			this.online_panel_load();
+		});
+		return this.online_panel_load();
+	}
+	async online_panel_load() {
+		const m = this._online_modal;
+		if (!m) return;
+		let list = [];
+		try {
+			list = (await this.call("get_online_waiting", { token: this.tok() }, false)).waiting || [];
+		} catch (e) {
+			m.$.find(".rp-incs").html(`<div class="rp-empty">${__("Could not load the incoming orders.")}</div>`);
+			return;
+		}
+		(list || []).forEach((w) => this._prompted && this._prompted.add(w.order));
+		if (!list.length) {
+			m.$.find(".rp-incs").html(`<div class="rp-empty">${icon("check")}${__("No delivery orders are waiting. Accepted orders are on the kitchen display.")}</div>`);
+			if (this.screen === "kitchen") this.load_kitchen();
+			return;
+		}
+		m.$.find(".rp-incs").html(list.map((w) => this.online_card(w)).join(""));
+	}
+	online_card(w) {
+		const total = Number(w.external_total) || Number(w.net_total) || 0;
+		const mins = Math.max(0, Math.round((Date.now() - moment(w.creation).valueOf()) / 60000));
+		const items = (w.items || []);
+		const qty = items.reduce((a, i) => a + (Number(i.qty) || 0), 0);
+		return `<article class="rp-inc">
+			<header class="rp-inc-h">${channel_logo(w.channel || w.channel_source, "lg")}
+				<div class="nm"><b>${esc(w.channel || w.channel_source || __("Online"))} <span class="rp-num">#${esc(w.display || "")}</span></b>
+					<small>${esc(__(w.order_type || "Delivery"))} · ${__("{0} min ago", [mins])} · ${qty} ${__("items")}</small></div>
+				<div class="amt"><b class="rp-num">${this.fmt(total)}</b>
+					<span class="rp-badge ${w.external_paid ? "ok" : "warn"}">${w.external_paid ? __("Paid online") : __("Collect on delivery")}</span></div></header>
+			<div class="rp-inc-items">${items.map((i) => `<div class="rp-inc-i"><span class="q">${i.qty}x</span><span class="n"><b>${esc(i.item_name)}</b>${i.variant ? ` <em>(${esc(i.variant)})</em>` : ""}
+				${i.modifiers ? `<small>+ ${esc(i.modifiers)}</small>` : ""}${i.notes ? `<small class="nt">${__("Note")}: ${esc(i.notes)}</small>` : ""}</span></div>`).join("")
+				|| `<div class="rp-empty">${__("No lines on this order")}</div>`}</div>
+			${w.delivery_address ? `<p class="rp-inc-n">${icon("map")}${esc(String(w.delivery_address).split("\n").join(" · "))}</p>` : ""}
+			${w.note ? `<p class="rp-inc-n warn">${icon("alert")}${esc(w.note)}</p>` : ""}
+			<footer class="rp-inc-f"><button class="rp-btn danger big" data-wrej="${esc(w.order)}">${icon("x")} ${__("Reject")}</button>
+				<button class="rp-btn green big" data-wacc="${esc(w.order)}">${icon("check")} ${__("Accept and send to kitchen")}</button></footer></article>`;
 	}
 	online_order_prompt(d) {
-		// new delivery-app order waiting to be accepted: it shows as a card on the kitchen display
+		// a delivery-app order nobody has seen yet: ring, and open the panel unless the user is mid-task
 		this._prompted = this._prompted || new Set();
 		if (this._prompted.has(d.order)) return;
 		this._prompted.add(d.order);
-		if (this.screen === "kitchen") return this.load_kitchen(true); // the card beeps there
 		frappe.utils.play_sound && frappe.utils.play_sound("incoming-call");
-		this.toast(__("New {0} order #{1}: accept it on the kitchen display", [d.channel || __("online"), d.display || ""]));
+		const busy = this.dirty || this.editing || this.$root.find(".rp-modal-bg").length;
+		if (!busy && ["kitchen", "floor", "dashboard", "bills"].includes(this.screen)) return this.online_panel();
+		this.toast(__("New {0} order #{1}. Open the delivery button in the top bar to accept it.", [d.channel || __("online"), d.display || ""]));
 	}
 	async online_accept(order) {
 		try {

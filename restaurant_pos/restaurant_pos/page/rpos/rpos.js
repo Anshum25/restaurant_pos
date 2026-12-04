@@ -114,6 +114,7 @@ const RP_ICONS = {
 	home: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
 	map: '<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>',
 	info: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>',
+	restaurant: '<path d="M3 2v7a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V2"/><line x1="7" y1="2" x2="7" y2="22"/><path d="M21 15V2a5 5 0 0 0-5 5v6a2 2 0 0 0 2 2z"/><line x1="21" y1="15" x2="21" y2="22"/>',
 	star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
 	flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
 	swap: '<polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>',
@@ -461,7 +462,7 @@ class RPOS {
 			return v ? `<span class="rp-dotn ${k === "kitchen" && b.late ? "bad" : ""}">${v}</span>` : "";
 		};
 		const o = this.boot.outlet;
-		$s.html(`<div class="rp-brand"><div class="rp-logo">${esc((o.outlet_name || "R").trim()[0] || "R")}</div>
+		$s.html(`<div class="rp-brand"><div class="rp-logo" aria-hidden="true" title="${esc(o.outlet_name || "")}">${icon("restaurant")}</div>
 				<div class="bt"><b>${esc((o.outlet_name || "").split(" - ")[0])}</b><small>${esc((o.outlet_name || "").split(" - ")[1] || o.outlet_name_ar || "")}</small></div></div>
 			${RP_NAV.map(([g, items]) => {
 				const vis = items.filter(([, , , p]) => this.can(p));

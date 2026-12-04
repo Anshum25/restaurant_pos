@@ -53,6 +53,7 @@
 /* ------------------------------------------------------------------ sidebar */
 .rp-side { background: var(--rp-side); color: #cfdcd6; display: flex; flex-direction: column; align-items: stretch; padding: 12px 8px; gap: 4px; overflow-y: auto; }
 .rp-logo { display: grid; place-items: center; margin: 0 auto 12px; width: 48px; height: 48px; border-radius: 14px; background: var(--rp-brand); color: #fff; font: 700 20px/1 var(--rp-font); letter-spacing: -0.5px; }
+.rp-logo .rp-ic { width: 26px; height: 26px; stroke-width: 1.7; }
 .rp-nav { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border: 0; background: transparent; border-radius: 10px; color: inherit; font-size: 11px; font-weight: 500; }
 .rp-nav .rp-ic { width: 22px; height: 22px; }
 .rp-nav:hover { background: rgba(255, 255, 255, 0.06); color: #fff; }
@@ -594,6 +595,7 @@
 .rp-side::before { content: ""; display: block; height: 14px; }
 .rp-brand { display: flex; align-items: center; gap: 10px; padding: 2px 6px 10px; }
 .rp-brand .rp-logo { margin: 0; width: 36px; height: 36px; border-radius: 9px; font-size: 16px; background: var(--rp-brand); }
+.rp-brand .rp-logo .rp-ic { width: 20px; height: 20px; }
 .rp-brand b { display: block; font-size: 17px; line-height: 1.1; }
 .rp-brand small { display: block; color: var(--rp-muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rp-brand .bt { min-width: 0; }

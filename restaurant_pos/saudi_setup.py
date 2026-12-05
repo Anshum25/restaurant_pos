@@ -207,6 +207,7 @@ def run():
 			("Suppliers", lambda: _suppliers(ctx)),
 			("Raw materials", lambda: _materials(ctx)),
 			("Opening stock", lambda: _opening_stock(ctx)),
+			("Recipes (raw materials per plate)", lambda: _recipes(ctx)),
 			("Admin demo user", _users),
 		]
 		for label, fn in steps:
@@ -465,6 +466,67 @@ def _materials(ctx):
 						"category": cat, "uom": UOM[uom], "default_supplier": sup.get(s), "last_rate": rate,
 						"par_level": par}).insert(ignore_permissions=True)
 	return f"{len(MATERIALS)} materials"
+
+
+# Recipe of one plate of each MENU dish: (MATERIALS code, quantity in the material's unit: kg, L or pcs).
+# Pieces are whole numbers (the Nos unit allows no fractions); amounts are at most 3 decimals (1 g).
+RECIPES = {
+	"LMD": [("LAMB", 0.45), ("RICE", 0.25), ("SPC", 0.01), ("GHE", 0.02), ("ONI", 0.06), ("TOM", 0.05), ("CAR", 0.001), ("SLT", 0.005)],
+	"CMD": [("CHKW", 0.55), ("RICE", 0.2), ("SPC", 0.007), ("GHE", 0.015), ("ONI", 0.05), ("TOM", 0.04), ("SLT", 0.004)],
+	"KBS": [("CHKW", 0.5), ("RICE", 0.2), ("SPC", 0.007), ("GHE", 0.012), ("ONI", 0.06), ("TOM", 0.08), ("GAR", 0.005),
+			("CAR", 0.001), ("SLT", 0.004)],
+	"SLQ": [("CHKW", 0.4), ("RICE", 0.18), ("MLK", 0.3), ("BUT", 0.02), ("CRM", 0.03), ("CAR", 0.001), ("SLT", 0.004)],
+	"JRS": [("WHT", 0.12), ("CHKB", 0.08), ("YOG", 0.1), ("ONI", 0.04), ("GHE", 0.015), ("SPC", 0.004), ("SLT", 0.003)],
+	"MRG": [("LAMB", 0.25), ("FLR", 0.12), ("VEG", 0.15), ("TOM", 0.1), ("ONI", 0.06), ("SPC", 0.006), ("SLT", 0.004)],
+	"MXG": [("LAMB", 0.18), ("BEEF", 0.15), ("CHKB", 0.15), ("ONI", 0.06), ("TOM", 0.08), ("GAR", 0.01), ("OIL", 0.02),
+			("SPC", 0.005), ("SLT", 0.005), ("KHB", 2)],
+	"TWK": [("CHKB", 0.25), ("YOG", 0.05), ("GAR", 0.01), ("LEM", 0.03), ("OIL", 0.02), ("POT", 0.15), ("FRY", 0.03),
+			("SLT", 0.004), ("KHB", 1)],
+	"KFT": [("BEEF", 0.22), ("ONI", 0.05), ("PAR", 0.01), ("TOM", 0.08), ("SPC", 0.004), ("SLT", 0.004), ("KHB", 1)],
+	"HMS": [("CPEA", 0.15), ("THN", 0.04), ("LEM", 0.02), ("GAR", 0.005), ("OIL", 0.015), ("SLT", 0.002), ("KHB", 1)],
+	"MTB": [("EGP", 0.25), ("THN", 0.03), ("YOG", 0.04), ("LEM", 0.015), ("GAR", 0.005), ("OIL", 0.01), ("KHB", 1)],
+	"FTS": [("LET", 0.08), ("TOM", 0.08), ("CUC", 0.08), ("ONI", 0.03), ("PAR", 0.02), ("MNT", 0.005), ("LEM", 0.02),
+			("OIL", 0.02), ("FRY", 0.02), ("KHB", 1)],
+	"SMB": [("FLR", 0.1), ("AKW", 0.08), ("PAR", 0.005), ("FRY", 0.05), ("EGG", 1)],
+	"FRS": [("POT", 0.3), ("FRY", 0.05), ("SLT", 0.003)],
+	"SHK": [("EGG", 3), ("TOM", 0.2), ("ONI", 0.05), ("OIL", 0.015), ("GAR", 0.005), ("SLT", 0.003), ("KHB", 2)],
+	"FUL": [("FAVA", 0.2), ("OIL", 0.02), ("LEM", 0.02), ("GAR", 0.005), ("TOM", 0.05), ("SLT", 0.003), ("KHB", 2)],
+	"MTQ": [("FLR", 0.1), ("BEEF", 0.08), ("ONI", 0.04), ("FRY", 0.04), ("SPC", 0.002), ("EGG", 1)],
+	"KNF": [("KNF", 0.12), ("SWC", 0.12), ("BUT", 0.04), ("SUG", 0.06), ("PIS", 0.01)],
+	"LQM": [("FLR", 0.12), ("SUG", 0.02), ("FRY", 0.06), ("DBS", 0.05), ("SES", 0.005)],
+	"UMA": [("FLR", 0.08), ("BUT", 0.03), ("MLK", 0.25), ("CRM", 0.05), ("SUG", 0.04), ("PIS", 0.015)],
+	"QHW": [("COF", 0.025), ("CAR", 0.006), ("DAT", 0.1)],
+	"KRK": [("TEA", 0.005), ("EVP", 0.06), ("SUG", 0.015), ("CAR", 0.001)],
+	"SPL": [("COF", 0.018), ("MLK", 0.2), ("EVP", 0.03)],
+	"LMN": [("LEM", 0.08), ("MNT", 0.01), ("SUG", 0.03)],
+	"LBN": [("YOG", 0.2), ("SLT", 0.001)],
+	"WTR": [("WTR", 1)],
+}
+
+
+def _recipes(ctx):
+	"""Default recipe (BOM) for every Sufra dish that has none yet. A recipe made by the restaurant is never replaced;
+	one failing dish is reported, the others are still created."""
+	from restaurant_pos.recipes import save_recipe
+
+	done, kept, failed = 0, 0, []
+	for code, lines in RECIPES.items():
+		item = f"SUF-{code}"
+		if not frappe.db.exists("Item", item):
+			continue
+		if frappe.db.exists("BOM", {"item": item, "docstatus": 1}):
+			kept += 1
+			continue
+		frappe.db.savepoint("rpos_recipe")
+		try:
+			save_recipe(item, [{"item": f"RM-{m}", "qty": q} for m, q in lines], ctx.company)
+			done += 1
+		except Exception as e:
+			frappe.db.rollback(save_point="rpos_recipe")
+			frappe.clear_messages()
+			frappe.log_error(title=f"Restaurant POS Saudi setup: recipe {code}")
+			failed.append(f"{code} ({strip_html(str(e))[:120]})")
+	return f"{done} recipes" + (f", {kept} kept" if kept else "") + (f"; failed: {', '.join(failed)}" if failed else "")
 
 
 def _opening_stock(ctx):

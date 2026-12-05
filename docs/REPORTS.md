@@ -212,6 +212,16 @@ Ramadan days are found automatically from the Hijri calendar.
 **Shows:** each dish's popularity against its profit per plate, sorted into stars, plowhorses, puzzles and dogs, with advice for each.
 **Best with:** 30 days or more.
 
+### Recipe cost & profit per dish *(Admin)*
+**For:** knowing what each dish costs to make and what it earns, e.g. how much chicken, rice and spice go into a Chicken Kabsa and what is left after paying for them.
+**Shows:** every raw material in each dish's recipe with its quantity and cost per plate and for all the plates sold in the period, the selling price without VAT, and the profit and margin per plate and in total. Also the raw materials all the dishes sold used, and which dishes have no recipe yet.
+**Filters:**
+- Outlet
+- Material cost: current cost (stock value, else last purchase price), average purchase price in the period, or the cost saved in the recipe
+- Dish: all dishes, or one dish for its recipe card
+
+Recipes are entered in **Menu**: edit a dish and add the raw materials of one plate under **Recipe**.
+
 ### Recipe vs actual usage *(Admin)*
 **For:** finding stock that disappears.
 **Shows:** what the recipes say you should have used against what actually left stock.

@@ -273,3 +273,56 @@ class TestRestaurantPOS(TestCase):
 		r = reports.get_report("pnl", start, today, json.dumps({"cost_basis": "nonsense", "outlet": "no such outlet"}))
 		self.assertEqual(r["filters"]["cost_basis"], "recipe")
 		self.assertEqual(r["filters"]["outlet"], next(fl["default"] for fl in spec if fl["key"] == "outlet"))
+
+	def test_recipe_editor_and_costing(self):
+		"""A recipe saved from the dish form becomes the dish's default BOM; saving it unchanged keeps that BOM, changing
+		it replaces the BOM and switches the old one off, clearing it leaves no recipe. The Recipe cost & profit report
+		prices the materials and works out the profit per plate, with every filter value."""
+		import json
+
+		from restaurant_pos import backoffice, purchasing, recipes, reports
+
+		frappe.set_user("Administrator")
+		mat = frappe.db.get_value("RPOS Raw Material", {"item_name": "RPOS Test Rice"}, "name") or purchasing.save_material(
+			json.dumps({"item_name": "RPOS Test Rice", "uom": "Kg", "last_rate": 10}))
+		frappe.db.set_value("RPOS Raw Material", mat, "last_rate", 10)
+		dish = "RPOS-TEST-PANEER"
+
+		def save(lines):
+			backoffice.save_menu_item(json.dumps({"name": dish, "item_name": dish, "category": "RPOS Test Cat", "rate": 0, "recipe": lines}))
+
+		save([{"item": mat, "qty": 0.25}])
+		first = frappe.db.get_value("Item", dish, "default_bom")
+		self.assertTrue(first)
+		self.assertEqual([(r.item, r.qty) for r in recipes.recipes([dish])[dish]["rows"]], [(mat, 0.25)])
+		save([{"item": mat, "qty": "0.25"}])  # unchanged
+		self.assertEqual(frappe.db.get_value("Item", dish, "default_bom"), first)
+		save([{"item": mat, "qty": 0.3}])
+		second = frappe.db.get_value("Item", dish, "default_bom")
+		self.assertNotEqual(second, first)
+		self.assertEqual(frappe.db.get_value("BOM", first, "is_active"), 0)
+		with self.assertRaises(frappe.ValidationError):
+			save([{"item": "RPOS-TEST-LASSI", "qty": 1}])  # a dish, not a raw material
+
+		today = frappe.utils.nowdate()
+		start = frappe.utils.add_days(today, -30)
+		r = reports.get_report("recipe_cost", start, today, json.dumps({"dish": dish, "basis": "current"}))
+		card = r["tables"][0]
+		self.assertEqual(len(card["row_cls"]), len(card["rows"]))
+		lines = {row[0]: row for row in card["rows"]}
+		self.assertAlmostEqual(lines["RPOS Test Rice"][4], 3.0)  # 0.3 kg x 10 per kg
+		cost, price, profit = (lines[frappe._(x)][4] for x in ("Ingredient cost", "Selling price (without VAT)", "Profit (margin %)"))
+		self.assertAlmostEqual(cost, 3.0)
+		self.assertAlmostEqual(profit, price - cost, places=6)
+		for fl in reports.FILTERS["recipe_cost"](reports._outlet()):
+			for value, _label in fl["options"][:4]:
+				r = reports.get_report("recipe_cost", start, today, json.dumps({fl["key"]: value}))
+				self.assertEqual(r["filters"][fl["key"]], str(value))
+				for t in r["tables"]:
+					self.assertEqual(len(t["columns"]), len(t["types"]), (fl["key"], value, t["title"]))
+					for row in t["rows"]:
+						self.assertEqual(len(row), len(t["columns"]), (fl["key"], value, t["title"]))
+
+		save([])
+		self.assertFalse(recipes.recipes([dish]))
+		self.assertFalse(frappe.db.get_value("Item", dish, "default_bom"))

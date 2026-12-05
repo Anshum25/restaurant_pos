@@ -92,11 +92,15 @@ def list_materials(txt=None, low_only=0):
 		order_by="category asc, item_name asc", limit=2000,
 	)
 	stock = _stock_map([r.item for r in rows], o.warehouse)
+	from restaurant_pos.recipes import current_rates
+
+	costs = current_rates([r.item for r in rows], [o.warehouse])
 	suppliers = dict(frappe.get_all("Supplier", filters={"name": ["in", [r.default_supplier for r in rows if r.default_supplier] or [""]]},
 									fields=["name", "supplier_name"], as_list=True))
 	out = []
 	for r in rows:
 		r.on_hand = flt(stock.get(r.item))
+		r.cost = costs[r.item][0] if r.item in costs else 0.0  # current cost per unit (stock value, else last rate)
 		r.supplier_name = suppliers.get(r.default_supplier)
 		r.suggest = max(0, flt(r.par_level) - r.on_hand) if flt(r.par_level) else 0
 		r.low = bool(flt(r.par_level)) and r.on_hand < flt(r.par_level) * 0.5

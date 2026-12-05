@@ -111,7 +111,8 @@ def create_sufra_dishes():
 # --------------------------------------------------------------------------- menu
 @frappe.whitelist()
 def get_menu_admin():
-	_staff(None, MANAGER)
+	"""Menu items for the menu screen; for Admins also each dish's recipe (raw materials per plate, current cost)."""
+	me = _staff(None, MANAGER)
 	items = frappe.get_all(
 		"RPOS Menu Item",
 		fields=["name", "item", "item_name", "item_name_ar", "category", "food_type", "available", "disabled", "rate",
@@ -127,8 +128,17 @@ def get_menu_admin():
 		groups.setdefault(m.parent, []).append(m.modifier_group)
 	for i in items:
 		i.modifier_groups = groups.get(i.name, [])
+	vat = None
+	if me.role_type in ADMIN:  # cost data is for Admins only, like the cost reports
+		from restaurant_pos import recipes
+
+		recs = recipes.editor_recipes([i.item for i in items], o.warehouse)
+		for i in items:
+			i.recipe = recs.get(i.item, [])
+		vat = recipes.included_tax(o)
 	return {
 		"items": items,
+		"vat_included": vat,
 		"modifier_groups": frappe.get_all("RPOS Modifier Group", pluck="name", order_by="name asc"),
 		"outlet": o.name,
 		"categories": frappe.get_all(
@@ -144,7 +154,8 @@ def get_menu_admin():
 
 @frappe.whitelist()
 def save_menu_item(data):
-	"""Create or update a menu item (creates the ERPNext sales Item for new dishes)."""
+	"""Create or update a menu item (creates the ERPNext sales Item for new dishes).
+	`recipe` [{item, qty}] (raw materials for one plate), when given, becomes the dish's recipe (see recipes.save_recipe)."""
 	staff = _staff(None, ADMIN)
 	d = frappe._dict(_json(data, {}))
 	item_name = (d.item_name or "").strip()
@@ -185,6 +196,10 @@ def save_menu_item(data):
 		valid = set(frappe.get_all("RPOS Modifier Group", pluck="name"))
 		doc.set("modifier_groups", [{"modifier_group": g} for g in d.modifier_groups if g in valid])
 	doc.save(ignore_permissions=True)
+	if d.get("recipe") is not None:
+		from restaurant_pos import recipes
+
+		recipes.save_recipe(doc.item, d.recipe, _outlet().company)
 	if d.image and frappe.db.get_value("Item", doc.item, "image") != d.image:
 		frappe.db.set_value("Item", doc.item, "image", d.image)
 	frappe.clear_document_cache("RPOS Menu Item", doc.name)

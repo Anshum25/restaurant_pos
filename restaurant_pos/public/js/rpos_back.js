@@ -323,13 +323,14 @@ window.RPOSBack = {
 			$c.find(".rp-mcats").html([{ name: "", category_name: __("All") }, ...data.categories]
 				.map((c) => `<button class="rp-pill ${cat === c.name ? "on" : ""}" data-mc="${esc(c.name)}">${esc(c.category_name)}</button>`).join(""));
 			const list = data.items.filter((i) => (!cat || i.category === cat) && (!q || `${i.item_name} ${i.item_name_ar || ""} ${i.item}`.toLowerCase().includes(q.toLowerCase())));
+			const costs = data.vat_included != null; // Admins get each dish's recipe and the VAT in menu prices
 			$c.find(".rp-mlist").html(list.length
-				? `<table class="rp-tbl"><thead><tr><th></th><th>${__("Dish")}</th><th>${__("Category")}</th><th>${__("Station")}</th><th class="r">${__("kcal")}</th><th class="r">${__("Price")}</th><th>${__("Status")}</th></tr></thead><tbody>
+				? `<table class="rp-tbl"><thead><tr><th></th><th>${__("Dish")}</th><th>${__("Category")}</th><th>${__("Station")}</th><th class="r">${__("kcal")}</th><th class="r">${__("Price")}</th>${costs ? `<th class="r">${__("Recipe cost")}</th>` : ""}<th>${__("Status")}</th></tr></thead><tbody>
 					${list.map((i) => `<tr class="${admin ? "click" : ""}" data-mi="${esc(i.name)}">
 						<td>${i.image ? `<img class="thumb" src="${esc(i.image)}" loading="lazy" alt="">` : `<span class="thumb"></span>`}</td>
 						<td><b>${esc(i.item_name)}</b>${i.is_signature ? ` <span class="rp-badge warn">${__("Signature")}</span>` : ""}${i.item_name_ar ? `<div class="ar rp-muted" style="text-align:left">${esc(i.item_name_ar)}</div>` : ""}</td>
 						<td>${esc(catname(i.category))}</td><td class="rp-muted">${esc(i.station || "")}</td><td class="r">${i.calories || ""}</td>
-						<td class="r"><b>${this.fmt(i.rate)}</b></td>
+						<td class="r"><b>${this.fmt(i.rate)}</b></td>${costs ? `<td class="r">${this.recipe_cost_cell(i, data.vat_included)}</td>` : ""}
 						<td>${i.disabled ? `<span class="rp-badge">${__("Hidden")}</span>` : `<button class="rp-btn sm" data-av="${esc(i.name)}">${i.available ? `<span class="rp-badge ok">${__("Available")}</span>` : `<span class="rp-badge bad">${__("Sold out")}</span>`}</button>`}</td></tr>`).join("")}</tbody></table>`
 				: `<div class="rp-empty">${icon("book")}${__("No dishes found")}${!data.items.length && admin ? `<p>${__("Create the 26 Sufra dishes with photos, Arabic names and calories.")}</p><button class="rp-btn primary" data-mn="sufra">${icon("download")} ${__("Create Sufra dishes")}</button>` : ""}</div>`);
 		};
@@ -358,6 +359,9 @@ window.RPOSBack = {
 	dish_form(d) {
 		const data = this._menu;
 		let image = d.image || "";
+		// recipe = raw materials for one plate (Admins; saved as the dish's ERPNext BOM)
+		const with_recipe = data.vat_included != null;
+		const recipe = (d.recipe || []).map((r) => ({ ...r }));
 		const m = this.modal({
 			title: d.name ? __("Edit dish") : __("Add dish"),
 			wide: true,
@@ -379,9 +383,11 @@ window.RPOSBack = {
 				${d.name ? `<label class="rp-check"><input type="checkbox" class="f-dis" ${d.disabled ? "checked" : ""}> ${__("Hide from the POS menu")}</label>` : ""}
 				${(this.boot.outlets || []).length > 1 ? `<label class="rp-check"><input type="checkbox" class="f-all" ${d.name && !d.outlet ? "checked" : ""}> ${__("Sell in all branches (otherwise only this branch)")}</label>` : ""}
 				${(data.modifier_groups || []).length ? `<div class="rp-label">${__("Options the guest can choose")}</div>
-				<div class="rp-opts">${data.modifier_groups.map((g) => `<label class="rp-opt" style="flex-direction:row;gap:6px"><input type="checkbox" class="f-mod" value="${esc(g)}" ${(d.modifier_groups || []).includes(g) ? "checked" : ""}> ${esc(g)}</label>`).join("")}</div>` : ""}`,
+				<div class="rp-opts">${data.modifier_groups.map((g) => `<label class="rp-opt" style="flex-direction:row;gap:6px"><input type="checkbox" class="f-mod" value="${esc(g)}" ${(d.modifier_groups || []).includes(g) ? "checked" : ""}> ${esc(g)}</label>`).join("")}</div>` : ""}
+				${with_recipe ? this.recipe_section_html(recipe) : ""}`,
 			footer: `<button class="rp-btn primary big" data-ok>${__("Save dish")}</button>`,
 		});
+		if (with_recipe) this.bind_recipe(m, recipe, data.vat_included);
 		const show = () => m.$.find(".f-ph").html(image ? `<img src="${esc(image)}" alt="">` : `<span class="none">${icon("image")}</span>`);
 		m.$.on("change", ".f-file", async (e) => {
 			try {
@@ -412,12 +418,88 @@ window.RPOSBack = {
 					food_type: d.food_type || "None",
 					modifier_groups: m.$.find(".f-mod:checked").map((i, el) => el.value).get(),
 					...(m.$.find(".f-all").length ? { all_outlets: m.$.find(".f-all").is(":checked") ? 1 : 0 } : {}),
+					...(with_recipe ? { recipe: recipe.filter((r) => Number(r.qty) > 0).map((r) => ({ item: r.item, qty: r.qty })) } : {}),
 				},
 			});
 			m.close(true);
 			this.toast(__("Dish saved"));
 			await this.load_boot(true);
 			this.back_to("dishes", () => this.go_menu());
+		});
+	},
+	// ---- recipe: raw materials for one plate of a dish, with cost and margin (recipes.py)
+	recipe_cost(rows) {
+		return rows.reduce((s, r) => s + (Number(r.qty) || 0) * (Number(r.cost) || 0), 0);
+	},
+	// menu list cell: cost per plate and food cost % of the price without VAT, or "No recipe"
+	recipe_cost_cell(i, vat) {
+		if (!(i.recipe || []).length) return `<span class="rp-muted">${__("No recipe")}</span>`;
+		const cost = this.recipe_cost(i.recipe);
+		const net = (Number(i.rate) || 0) / (1 + (Number(vat) || 0) / 100);
+		return `${this.fmt(cost)}${net ? ` <small class="rp-muted">${this.num((cost / net) * 100, 0)}%</small>` : ""}`;
+	},
+	recipe_section_html(rows) {
+		return `<div class="rp-label" style="margin-top:14px">${__("Recipe: raw materials for one plate")}</div>
+			<p class="rp-muted" style="font-size:12px;margin:0 0 8px">${__("Enter each quantity in the material's own unit, e.g. 0.25 for 250 g when the unit is Kg. Used for food cost, margins and the Recipe cost & profit report.")}</p>
+			<div class="rp-searchbox" style="margin-bottom:8px">${icon("search")}<input class="rc-q" placeholder="${__("Search raw materials to add")}"></div>
+			<div class="rc-res" style="max-height:170px;overflow:auto;margin-bottom:8px"></div>
+			<table class="rp-tbl"><thead><tr><th>${__("Material")}</th><th class="r">${__("Qty per plate")}</th><th>${__("Unit")}</th><th class="r">${__("Cost per unit")}</th><th class="r">${__("Cost")}</th><th></th></tr></thead>
+			<tbody class="rc-rows">${this.recipe_rows_html(rows)}</tbody></table>
+			<div class="rp-sum rc-sum" style="margin-top:10px"></div>`;
+	},
+	recipe_rows_html(rows) {
+		if (!rows.length) return `<tr><td colspan="6" class="rp-muted" style="text-align:center;padding:18px">${__("No recipe yet. Search above to add the raw materials that go into one plate.")}</td></tr>`;
+		return rows.map((r, i) => `<tr><td><b>${esc(r.item_name)}</b></td>
+			<td class="r"><input type="number" min="0" step="any" data-rq="${i}" value="${esc(r.qty)}"></td>
+			<td class="rp-muted">${esc(r.uom || "")}</td><td class="r">${this.fmt(r.cost)}</td>
+			<td class="r rc-cost">${this.fmt((Number(r.qty) || 0) * (Number(r.cost) || 0))}</td>
+			<td class="r"><button class="rp-btn sm ghost" data-rdel="${i}" title="${__("Remove")}">${icon("x")}</button></td></tr>`).join("");
+	},
+	bind_recipe(m, rows, vat) {
+		let timer;
+		const sum = () => {
+			const cost = this.recipe_cost(rows);
+			const net = (Number(m.$.find(".f-rate").val()) || 0) / (1 + (Number(vat) || 0) / 100);
+			const profit = net - cost;
+			m.$.find(".rc-sum").html(rows.length ? `<div><span>${__("Ingredient cost per plate")}</span><span>${this.fmt(cost)}</span></div>
+				${net ? `<div><span>${__("Selling price without VAT")}</span><span>${this.fmt(net)}</span></div>
+				<div class="gt"><span>${__("Profit per plate")}</span><span class="${profit < 0 ? "neg" : ""}">${this.fmt(profit)} (${this.num((profit / net) * 100, 1)}%)</span></div>` : ""}` : "");
+		};
+		const redraw = () => {
+			m.$.find(".rc-rows").html(this.recipe_rows_html(rows));
+			sum();
+		};
+		sum();
+		m.$.on("input", ".f-rate", sum);
+		m.$.on("input", ".rc-q", (e) => {
+			clearTimeout(timer);
+			timer = setTimeout(async () => {
+				const q = e.target.value.trim();
+				if (!q) return m.$.find(".rc-res").html("");
+				const list = await this.call("purchasing.list_materials", { txt: q }, false);
+				m._rc_list = list;
+				m.$.find(".rc-res").html(list.slice(0, 30).map((x) => `<button class="rp-list-row" data-radd="${esc(x.item)}"><span class="grow"><b>${esc(x.item_name)}</b> ${x.item_name_ar ? `<span class="ar rp-muted">${esc(x.item_name_ar)}</span>` : ""}<br>
+					<small>${esc(x.category || "")} · ${esc(x.uom || "")}</small></span><span class="rp-muted">${this.fmt(x.cost || x.last_rate)} / ${esc(x.uom || "")}</span></button>`).join("") || `<small class="rp-muted">${__("No match")}</small>`);
+			}, 250);
+		});
+		m.$.on("click", "[data-radd]", (e) => {
+			const x = (m._rc_list || []).find((r) => r.item === e.currentTarget.dataset.radd);
+			if (!x) return;
+			if (!rows.some((r) => r.item === x.item)) rows.push({ item: x.item, item_name: x.item_name, uom: x.uom, qty: "", cost: x.cost || x.last_rate || 0 });
+			m.$.find(".rc-q").val("");
+			m.$.find(".rc-res").html("");
+			redraw();
+			m.$.find(`[data-rq="${rows.findIndex((r) => r.item === x.item)}"]`).trigger("focus");
+		});
+		m.$.on("input", "[data-rq]", (e) => {
+			const r = rows[e.target.dataset.rq];
+			r.qty = e.target.value;
+			$(e.target).closest("tr").find(".rc-cost").text(this.fmt((Number(r.qty) || 0) * (Number(r.cost) || 0)));
+			sum();
+		});
+		m.$.on("click", "[data-rdel]", (e) => {
+			rows.splice(Number(e.currentTarget.dataset.rdel), 1);
+			redraw();
 		});
 	},
 	categories_form() {
@@ -1158,6 +1240,7 @@ window.RPOSBack = {
 		if (t === "int") return this.num(v);
 		if (t === "float") return this.num(v, 2);
 		if (t === "qty") return this.num(v, Number.isInteger(Math.round(+v * 1000) / 1000) ? 0 : 2);
+		if (t === "measure") return this.num(v, ((+v).toFixed(4).replace(/\.?0+$/, "").split(".")[1] || "").length);
 		if (t === "pct" || t === "sbar") return this.num(v, 1) + "%";
 		if (t === "spct") return (v > 0 ? "+" : v < 0 ? "−" : "") + this.num(Math.abs(v), 1) + "%";
 		if (t === "mins") return this.report_mins(v);

@@ -24,6 +24,7 @@ On the first `bench migrate` after this version, the `saudi_demo_setup` patch bu
 * 26 dishes in 6 categories with photos, Arabic names and calories, plus modifiers (rice choice, spice level, sides)
 * 3 floors (Ground, Family, Rooftop) with 38 tables at their real position and size
 * 9 suppliers, 47 raw materials with par levels, last rates and opening stock
+* a recipe for every dish (raw materials per plate), saved as its default BOM; a recipe you already made is kept
 * demo user `admin@rpos.local` (its password is printed once in the migrate output)
 
 The previous menu items are hidden (not deleted) the first time it runs. Calorie values are estimates; confirm them
@@ -132,6 +133,7 @@ exports to CSV and prints. Amounts in the Sufra reports are net of VAT.
 | | **Sales per labor hour** by weekday and hour | RPOS Bill + HRMS Employee Checkin (else the hourly demand map) | Manager |
 | Profit | **Profit & loss**: revenue, cost of sales, gross profit, operating expenses and net profit, by day / week / month, with filters for outlet (or all outlets), channel, cost-of-sales basis, comparison period and accounting expenses | RPOS Bill, BOM / Stock Ledger / RPOS Purchase, RPOS Staff, delivery platform terms, GL Entry | Admin |
 | | **Menu engineering**: stars / plowhorses / puzzles / dogs with what to do | RPOS Bill Item + default BOM cost | Admin |
+| | **Recipe cost & profit per dish**: every raw material in each dish's recipe with quantity and cost per plate and for all plates sold, selling price, profit and margin; pick one dish for its recipe card. Material cost: current (stock value, else last purchase price), average purchase price of the period, or as saved in the recipe | default BOM, RPOS Raw Material, Bin, RPOS Purchase, RPOS Bill Item | Admin |
 | | **Recipe vs actual usage**: ingredients used beyond what the recipes explain | BOM, Stock Ledger Entry (outlet warehouse) | Admin |
 | | **Delivery profit**: where each riyal goes per platform (food, commission, promo, packaging, profit) | RPOS Bill, BOM cost, Settings > Delivery platforms | Admin |
 | | **Prime cost trend**: food + labor as % of net sales by day | BOM cost, Salary Slip (if HRMS) | Admin |
@@ -147,8 +149,10 @@ exports to CSV and prints. Amounts in the Sufra reports are net of VAT.
 
 To get the most out of them:
 
-* **Recipes**: give each menu Item a default **BOM**. Food cost, margins, menu engineering and recipe variance use it.
-  Dishes without one count as zero cost and the report says how many.
+* **Recipes**: in **Menu**, edit a dish and add the raw materials of one plate under **Recipe** (quantity in each
+  material's own unit, e.g. 0.25 Kg). It is saved as the dish's default **BOM**; a changed recipe becomes a new BOM
+  and the old one is switched off. Food cost, margins, menu engineering, recipe variance and the recipe cost report use
+  it. Dishes without one count as zero cost and the report says how many.
 * **Outlet coordinates**: set latitude / longitude in **Settings** for prayer times (empty = Riyadh).
 * **Waste**: record spoiled stock as a Stock Entry of type **Wastage** (created on install) from the outlet warehouse.
 * **Labor and Saudization**: on the **Users** screen an Admin enters each person's job title, monthly wage, GOSI wage,

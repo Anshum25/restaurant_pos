@@ -11,7 +11,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, cint, flt, getdate, nowdate
 
-from restaurant_pos import erpnext_reports as erp, insights, pnl, reports_ops as ops
+from restaurant_pos import erpnext_reports as erp, insights, pnl, recipes, reports_ops as ops
 from restaurant_pos.api import ADMIN, MANAGER, _outlet, _staff
 
 # Departments, shown as tabs on the report screen in this order
@@ -62,6 +62,7 @@ REPORTS = {
 	"vat": ("VAT & ZATCA", ADMIN, "accounting", None),
 	"prime": ("Prime cost trend", ADMIN, "accounting", None),
 	"menu_eng": ("Menu engineering", ADMIN, "accounting", "Best with 30 days or more"),
+	"recipe_cost": ("Recipe cost & profit per dish", ADMIN, "accounting", None),
 	"control": ("Voids & discounts", MANAGER, "audit", None),
 	"loss": ("Loss prevention", MANAGER, "audit", None),
 	"customers": ("Customer spend", MANAGER, "customers", None),
@@ -82,6 +83,8 @@ META = {
 	"pnl": ("Revenue, cost of sales, gross profit, operating expenses and net profit, for one outlet or the whole restaurant.",
 			["RPOS Bill", "BOM / Stock Ledger / RPOS Purchase", "RPOS Staff", "RPOS Delivery Platform", "GL Entry"], 1),
 	"menu_eng": ("Popularity vs contribution margin for every dish, with what to do about each.", ["RPOS Bill Item", "BOM", "Item"], 0),
+	"recipe_cost": ("How much of each raw material goes into every dish, what it costs, and the profit and margin each plate makes.",
+					["BOM (recipe)", "RPOS Raw Material", "Bin / RPOS Purchase", "RPOS Bill Item"], 1),
 	"variance": ("Where stock disappears beyond what recipes explain.", ["Stock Ledger Entry", "Stock Reconciliation", "BOM"], 0),
 	"delivery": ("Where every delivery riyal goes, platform by platform.", ["RPOS Bill (Delivery)", "RPOS Delivery Platform", "BOM"], 0),
 	"prime": ("Food plus labor as a share of sales, day by day.", ["RPOS Bill Item", "BOM", "Salary Slip", "RPOS Staff"], 0),
@@ -125,6 +128,7 @@ MAX_DAYS = 400
 # The report function then gets a 4th argument {filter key: chosen value}.
 FILTERS = {
 	"pnl": pnl.filters,
+	"recipe_cost": recipes.filters,
 	"sales": ops.with_filters(),
 	"items": ops.with_filters(),
 	"bills": ops.with_filters(ops.ORDER_TYPE_FILTER),
@@ -200,7 +204,7 @@ def report_list(all_erp=0):
 
 def _report_fn(report):
 	return (globals().get(f"_r_{report}") or getattr(ops, f"_r_{report}", None) or getattr(pnl, f"_r_{report}", None)
-			or getattr(insights, f"_r_{report}"))
+			or getattr(recipes, f"_r_{report}", None) or getattr(insights, f"_r_{report}"))
 
 
 def _clean_filters(spec, raw):

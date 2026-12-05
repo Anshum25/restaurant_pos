@@ -513,6 +513,7 @@ body.rp-resizing * { cursor: col-resize !important; }
 .rp-toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 1060; padding: 12px 18px; border-radius: 10px; background: var(--rp-ink); color: #fff; font-weight: 500; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3); max-width: 90vw; }
 .rp-sum > div { display: flex; justify-content: space-between; padding: 4px 0; gap: 10px; }
 .rp-sum .gt { margin-top: 6px; padding-top: 10px; border-top: 2px solid var(--rp-ink); font-size: 18px; font-weight: 700; }
+.rp-sum .neg { color: #a3241c; }
 .rp-pay { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 .rp-paymode { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
 .rp-paymode .lbl { min-width: 150px; justify-content: flex-start; }

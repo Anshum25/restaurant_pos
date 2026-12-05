@@ -209,7 +209,8 @@ body.rp-resizing * { cursor: col-resize !important; }
 .rp-spin { width: 12px; height: 12px; flex: none; border: 2px solid var(--rp-line-2); border-top-color: var(--rp-brand); border-radius: 50%; animation: rp-spin 0.9s linear infinite; }
 .rp-rnone { padding: 24px 16px; margin: 0; color: var(--rp-muted); font-size: 13px; text-align: center; }
 .rp-rgrp + .rp-rgrp { border-top: 1px solid var(--rp-sunk); }
-.rp-rgrp .h { display: flex; align-items: center; gap: 8px; width: 100%; padding: 11px 14px; border: 0; background: transparent; color: var(--rp-muted); font-size: 11.5px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase; text-align: left; }
+.rp-rgrp .h { display: flex; align-items: center; gap: 8px; width: 100%; padding: 11px 14px; border: 0; background: transparent; color: var(--rp-muted); font-size: 11.5px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase; text-align: left; transition: background-color 0.12s, color 0.12s; }
+@media (hover: hover) { .rp-rgrp .h:not(.static):hover { background: #f6f8f5; color: var(--rp-ink-2); cursor: pointer; } }
 .rp-rgrp .h span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .rp-rgrp .h .rp-ic { width: 14px; height: 14px; flex: none; transition: transform 0.15s; }
 .rp-rgrp.open .h .rp-ic { transform: rotate(90deg); }
@@ -217,10 +218,20 @@ body.rp-resizing * { cursor: col-resize !important; }
 .rp-rgrp .h .n { font-style: normal; min-width: 20px; padding: 1px 6px; border-radius: 999px; background: var(--rp-sunk); color: var(--rp-muted); font-size: 10.5px; text-align: center; }
 .rp-rgrp .b { display: none; padding-bottom: 6px; }
 .rp-rgrp.open .b { display: block; }
-.rp-ritem { position: relative; display: flex; align-items: center; gap: 6px; padding: 7px 10px 7px 16px; margin: 0 8px 2px; border-radius: 8px; cursor: pointer; }
-.rp-ritem:hover { background: var(--rp-sunk); }
-.rp-ritem.on { background: var(--rp-brand-soft); }
-.rp-ritem.on::before { content: ""; position: absolute; left: 4px; top: 8px; bottom: 8px; width: 3px; border-radius: 3px; background: var(--rp-brand); }
+.rp-ritem { position: relative; display: flex; align-items: center; gap: 6px; padding: 7px 10px 7px 16px; margin: 0 8px 2px; border-radius: 8px; cursor: pointer; transition: background-color 0.12s, box-shadow 0.12s; }
+.rp-ritem::before { content: ""; position: absolute; left: 4px; top: 8px; bottom: 8px; width: 3px; border-radius: 3px; background: var(--rp-brand); opacity: 0; transition: opacity 0.12s; }
+.rp-ritem .t b { transition: color 0.12s; }
+/* the row under the pointer (or keyboard focus) is tinted, so moving down the list is easy to follow */
+@media (hover: hover) {
+	.rp-ritem:hover { background: #eef5f1; }
+	.rp-ritem:hover::before { opacity: 0.35; }
+	.rp-ritem:hover .t b { color: var(--rp-brand); }
+}
+.rp-ritem:focus-visible { outline: none; background: #eef5f1; box-shadow: inset 0 0 0 1px var(--rp-brand); }
+.rp-ritem:focus-visible::before { opacity: 0.35; }
+.rp-ritem:focus-visible .t b { color: var(--rp-brand); }
+.rp-ritem.on, .rp-ritem.on:hover { background: var(--rp-brand-soft); }
+.rp-ritem.on::before { opacity: 1; }
 .rp-ritem .t { flex: 1; min-width: 0; }
 .rp-ritem .t b { display: block; font-size: 13.5px; font-weight: 500; color: var(--rp-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rp-ritem.on .t b { color: var(--rp-brand); font-weight: 600; }

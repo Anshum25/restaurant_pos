@@ -14,7 +14,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, getdate, now_datetime, nowdate
 
-from restaurant_pos.api import ADMIN, MANAGER, _json, _log, _outlet, _publish, _staff
+from restaurant_pos.api import ADMIN, MANAGER, _as_system, _json, _log, _outlet, _publish, _staff
 from restaurant_pos.backoffice import create_item, unique_item_code
 
 LIST_LIMIT = 50
@@ -386,7 +386,8 @@ def receive_purchase(name, items=None):
 	if cint(o.get("post_purchase_receipt")) and o.warehouse:
 		frappe.db.savepoint("rpos_pr")
 		try:
-			doc.purchase_receipt = _make_purchase_receipt(doc, o)
+			doc.purchase_receipt = _as_system(_make_purchase_receipt, doc, o)
+			frappe.db.set_value("Purchase Receipt", doc.purchase_receipt, "owner", frappe.session.user, update_modified=False)
 			note = _("Stock updated: Purchase Receipt {0}").format(doc.purchase_receipt)
 		except Exception as e:
 			frappe.db.rollback(save_point="rpos_pr")

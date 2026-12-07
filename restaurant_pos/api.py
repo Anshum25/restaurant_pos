@@ -166,6 +166,26 @@ def _staff(token=None, allowed=WAITER):
 	return staff
 
 
+def _as_system(fn, *args, **kwargs):
+	"""Run one ERPNext posting step as the system user, after the caller has checked the POS role.
+
+	POS users have no ERPNext roles, and some ERPNext helpers check permissions with no way to skip it.
+	frappe.set_user() also replaces the session id, session data and form_dict, which would sign the real
+	user out at the end of the request, so everything is saved and restored in place."""
+	local = frappe.local
+	if local.session.user == "Administrator":
+		return fn(*args, **kwargs)
+	session, saved, form = local.session, dict(local.session), local.form_dict
+	frappe.set_user("Administrator")
+	try:
+		return fn(*args, **kwargs)
+	finally:
+		frappe.set_user(saved["user"])  # clears the per-user permission caches
+		session.clear()
+		session.update(saved)
+		local.form_dict = form
+
+
 def on_session_creation(login_manager=None):
 	"""POS-only users (no System Manager) land on the POS screen right after logging in at /login."""
 	user = frappe.session.user
@@ -175,6 +195,14 @@ def on_session_creation(login_manager=None):
 	if roles & POS_ROLES and "System Manager" not in roles:
 		if frappe.db.get_value("User", user, "default_app") != "restaurant_pos":
 			frappe.db.set_value("User", user, "default_app", "restaurant_pos", update_modified=False)
+
+
+def get_home_page(user):
+	"""Hook get_website_user_home_page: POS-only users go straight to the POS after login. None = Frappe's default."""
+	if user in ("Administrator", "Guest"):
+		return None
+	roles = set(frappe.get_roles(user))
+	return "desk/rpos" if roles & POS_ROLES and "System Manager" not in roles else None
 
 
 def _check_pin(staff_name, pin):
@@ -1434,6 +1462,8 @@ def _selling_price_list(preferred, currency):
 def build_invoice(bill, o):
 	"""Build an (unsaved) standard Sales Invoice for a bill. ERPNext computes all taxes/totals."""
 	si = frappe.new_doc("Sales Invoice")
+	# POS users have no ERPNext roles; the POS role was already checked by the calling endpoint
+	si.flags.ignore_permissions = True
 	si.company = o.company
 	si.customer = bill.customer
 	si.posting_date = nowdate()
@@ -1779,7 +1809,7 @@ def _settle(staff, bill, payments, idempotency_key=None, extra_modes=None, requi
 	for p in pays:
 		if p["amount"] <= 0:
 			continue
-		pe_name = None if p["is_credit"] else _make_payment_entry(si, p, b)
+		pe_name = None if p["is_credit"] else _post_payment(si, p, b)
 		b.append("payments", {"mode_of_payment": p["mode_of_payment"], "amount": p["amount"],
 							  "reference": p["reference"], "is_credit": p["is_credit"], "payment_entry": pe_name})
 	b.sales_invoice = si.name
@@ -1812,6 +1842,13 @@ def _settle(staff, bill, payments, idempotency_key=None, extra_modes=None, requi
 		_eatapp("order_event", order.name, "update")
 	_publish(o.name, "tables", by=staff.name)
 	return {"bill": get_bill(b.name), "order": _order_dict(order), "change": change}
+
+
+def _post_payment(si, p, bill):
+	name = _as_system(_make_payment_entry, si, p, bill)
+	# keep the cashier, not the system user, as the creator
+	frappe.db.set_value("Payment Entry", name, "owner", frappe.session.user, update_modified=False)
+	return name
 
 
 def _make_payment_entry(si, p, bill):

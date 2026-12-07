@@ -17,6 +17,18 @@
 		const route = frappe.get_route() || [];
 		if (route[0] !== "rpos") frappe.set_route("rpos");
 	}
+	// Stop other desk pages BEFORE they are drawn. Redirecting only after "page-change" is too late: a list or
+	// form that is still loading can be drawn over the POS although the address already says /desk/rpos.
+	if (window.frappe && frappe.router && frappe.router.render) {
+		const render = frappe.router.render;
+		frappe.router.render = function () {
+			if (pos_only() && (this.current_route || [])[0] !== "rpos") {
+				window.location.replace("/desk/rpos");
+				return;
+			}
+			return render.apply(this, arguments);
+		};
+	}
 	$(document).on("page-change", guard);
 	$(document).on("app_ready", guard);
 	$(() => setTimeout(guard, 0));

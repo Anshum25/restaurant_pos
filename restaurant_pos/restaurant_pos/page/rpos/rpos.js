@@ -17,9 +17,9 @@ function rp_viewport() {
 frappe.pages["rpos"].on_page_load = function (wrapper) {
 	rp_viewport();
 	frappe.require(
-		["/assets/restaurant_pos/css/rpos.css", "/assets/restaurant_pos/js/rpos_back.js", "/assets/restaurant_pos/js/rpos_ops.js", "/assets/restaurant_pos/js/rpos_eatapp.js", "/assets/restaurant_pos/js/rpos_moyasar.js"],
+		["/assets/restaurant_pos/css/rpos.css", "/assets/restaurant_pos/js/rpos_back.js", "/assets/restaurant_pos/js/rpos_ops.js", "/assets/restaurant_pos/js/rpos_import.js", "/assets/restaurant_pos/js/rpos_eatapp.js", "/assets/restaurant_pos/js/rpos_moyasar.js"],
 		() => {
-			Object.assign(RPOS.prototype, window.RPOSBack || {}, window.RPOSOps || {}, window.RPOSEatApp || {}, window.RPOSMoyasar || {});
+			Object.assign(RPOS.prototype, window.RPOSBack || {}, window.RPOSOps || {}, window.RPOSImport || {}, window.RPOSEatApp || {}, window.RPOSMoyasar || {});
 			wrapper.rpos = new RPOS(wrapper);
 		}
 	);

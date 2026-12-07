@@ -13,6 +13,7 @@
   "supplier",
   "status",
   "material_request",
+  "legacy_no",
   "cb1",
   "order_date",
   "expected_date",
@@ -75,6 +76,13 @@
    "label": "Material Request",
    "options": "RPOS Material Request",
    "read_only": 1
+  },
+  {
+   "fieldname": "legacy_no",
+   "fieldtype": "Data",
+   "label": "Number in previous system",
+   "read_only": 1,
+   "search_index": 1
   },
   {
    "fieldname": "cb1",
@@ -186,7 +194,7 @@
  "issingle": 0,
  "istable": 0,
  "links": [],
- "modified": "2026-11-30 18:00:00.000000",
+ "modified": "2026-12-07 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Purchase",

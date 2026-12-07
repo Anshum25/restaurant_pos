@@ -71,6 +71,36 @@ The installer:
    modifier groups (spice level, add-ons).
 5. Each tablet/counter logs in once as a desk user with **RPOS User**. Staff then tap their name and enter their PIN.
 
+### Moving from another system (Admins)
+
+**Masters > Import data** brings in the data of the previous POS from Excel (.xlsx) or CSV.
+
+1. **Download a template**: one workbook with a sheet per module, or Excel / CSV per module. Required headings are marked
+   with `*`; the Excel files have drop-downs with your existing records, notes on every column and a *Read me* sheet.
+   An export of the old system also works: common English and Arabic headings are recognised.
+2. **Upload and match**: check which column of the file belongs to which of ours, and correct it if needed.
+3. **Check**: runs every rule without saving and lists each refused line with the reason.
+4. **Import**: runs in the background (the `long` queue). Refused lines can be downloaded, corrected and uploaded again.
+
+| Section | Templates |
+|---|---|
+| Organisation | Branches |
+| Menu | Kitchen stations, Menu categories, Modifiers, Dishes, Dish portions |
+| Purchasing & recipes | Suppliers, Raw materials, Recipes, Opening stock |
+| Floor, staff & service | Floors, Tables, Users, Delivery platforms, Discount reasons |
+| Guests | Customers, Reservations |
+| History | Past sales, Past purchases |
+
+* Importing the same file twice creates nothing twice. Existing records are updated; an empty cell changes nothing.
+* A bill or recipe with one bad line is refused as a whole, never saved in half.
+* **Opening stock is posted** to ERPNext (Stock Reconciliation). **Past sales and purchases are not**: they only feed the
+  POS reports, because the old system's accounts already contain them.
+* Limits: 10 MB per file, 20,000 lines per sheet. Split longer histories, for example by month, without cutting a bill in two.
+* Not imported: payment methods (set up in ERPNext with their accounts) and unpaid customer or supplier balances (use
+  ERPNext's *Opening Invoice Creation Tool*).
+
+Columns, headings and rules live in `restaurant_pos/importer/schema.py`; templates, matching and help all follow from it.
+
 ### Three user types
 
 Everything runs on **/app/rpos**. Admins and Managers create logins on the **Users** screen.
@@ -227,7 +257,8 @@ bench --site test-site run-tests --app restaurant_pos
 
 The tests cover server pricing, KOT creation, the stale-version guard, discount, split bill, short payment,
 that a retried settlement does not create a duplicate invoice, and that every report runs. Prayer times, Hijri
-dates and the risk score have plain unit tests: `python -m unittest restaurant_pos.tests.test_saudi_time`.
+dates and the risk score have plain unit tests: `python -m unittest restaurant_pos.tests.test_saudi_time`,
+and so do the import templates (needs `openpyxl`): `python -m unittest restaurant_pos.tests.test_importer_core`.
 
 ## 7. Upgrade / uninstall
 

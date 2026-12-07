@@ -706,6 +706,7 @@ window.RPOSOps = {
 				["suppliers", "truck", __("Suppliers"), __("Who you buy from")],
 				["materials", "package", __("Raw materials"), __("Stock items and par levels")],
 			]],
+			...(admin ? [[__("Setup"), [["import", "upload", __("Import data"), __("Excel / CSV templates")]]]] : []),
 		];
 	},
 	async go_masters(key) {
@@ -718,6 +719,10 @@ window.RPOSOps = {
 			</aside><section class="rp-mpane"></section></div>`);
 		$c.on("click", "[data-mk]", (e) => this.open_master(e.currentTarget.dataset.mk));
 		this.open_master(key || this._mkey || "dishes");
+		this.masters_counts();
+	},
+	masters_counts() {
+		const $c = this.$root;
 		this.call("backoffice.get_masters_summary", {}, false).then((r) => {
 			const n = r.counts;
 			const map = { dishes: n.dishes, categories: n.categories, modifiers: n.modifiers, stations: n.stations, floors: n.tables,
@@ -736,7 +741,11 @@ window.RPOSOps = {
 		this.$root.find(".rp-msub-i").each((i, el) => el.classList.toggle("on", el.dataset.mk === key));
 		// a fresh element every time, so handlers from the previous list never stack up
 		const $pane = this.$root.find(".rp-mpane");
-		$pane.html(`<div class="rp-mpane-h"><b>${item[2]}</b><small>${esc(item[3])}</small></div>`);
+		$pane.html(`<div class="rp-mpane-h"><b>${item[2]}</b><small>${esc(item[3])}</small><span class="grow"></span>${this.import_button(key)}</div>`);
+		$pane.find("[data-imp-open]").on("click", (e) => {
+			this._imp_open = e.currentTarget.dataset.impOpen;
+			this.open_master("import");
+		});
 		const $body = $(`<div class="rp-mpane-b"></div>`).appendTo($pane);
 		const fn = {
 			dishes: () => this.go_menu($body),
@@ -750,6 +759,7 @@ window.RPOSOps = {
 			branches: () => this.master_branches($body),
 			suppliers: () => this.master_suppliers($body),
 			materials: () => this.master_materials($body),
+			import: () => this.master_import($body),
 		}[key];
 		fn && fn();
 	},

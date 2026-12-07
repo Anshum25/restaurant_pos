@@ -92,14 +92,14 @@ def _r_bills(o, f, t, fv=None):
 	rows = _sql(f"""select b.name, timestamp(b.posting_date, b.posting_time) ts, b.order_type, b.table_name,
 		{CHANNEL} channel, o.channel_display_id display, coalesce(c.customer_name, b.customer) customer,
 		b.waiter, b.settled_by, b.net_total, b.discount_amount, b.tax_amount, b.tip_amount, b.payable_amount,
-		b.print_count, b.sales_invoice, b.outlet,
+		b.print_count, coalesce(nullif(b.sales_invoice, ''), b.legacy_no) sales_invoice, b.outlet,
 		(select group_concat(concat(pm.mode_of_payment, if(pm.is_credit, ' (credit)', '')) separator ', ')
 			from `tabRPOS Bill Payment` pm where pm.parent=b.name and pm.parenttype='RPOS Bill') payments
 		from `tabRPOS Bill` b left join `tabRPOS Order` o on o.name=b.`order` left join `tabCustomer` c on c.name=b.customer
 		where {SCOPE}{extra} order by b.posting_date desc, b.posting_time desc limit {MAX_ROWS + 1}""", p)
 	tot = _sql(f"""select count(*) n, coalesce(sum(b.net_total),0) gross, coalesce(sum(b.discount_amount),0) disc,
 		coalesce(sum(b.tax_amount),0) tax, coalesce(sum(b.tip_amount),0) tips, coalesce(sum(b.payable_amount),0) total,
-		coalesce(sum(b.print_count > 1),0) reprinted, coalesce(sum(ifnull(b.sales_invoice,'')=''),0) no_invoice
+		coalesce(sum(b.print_count > 1),0) reprinted, coalesce(sum(ifnull(b.sales_invoice,'')='' and ifnull(b.legacy_no,'')=''),0) no_invoice
 		{BILLS}{extra}""", p)[0]
 	names = _staff_names()
 	many = len(p["outlets"]) > 1

@@ -780,7 +780,7 @@ def _r_calendar(o, f, t):
 			"title": _("Demand index, next {0} days").format(horizon), "sub": _("Darker = busier · 1.00 = an average day"),
 			"legend": _("Ramadan days"),
 			"cols": [_(x) for x in st.WEEKDAYS_SUN0], "type": "float",
-			"rows": [{"label": w.strftime("%d-%m"), "cells": [
+			"rows": [{"label": w.strftime("%d %b"), "cells": [
 				{"v": index[w + timedelta(days=i)], "t": str((w + timedelta(days=i)).day), "o": 1 if st.hijri(w + timedelta(days=i))[1] == 9 else 0}
 				if (w + timedelta(days=i)) in index else None
 				for i in range(7)]} for w in weeks],

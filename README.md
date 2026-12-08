@@ -184,6 +184,13 @@ To get the most out of them:
   and the old one is switched off. Food cost, margins, menu engineering, recipe variance and the recipe cost report use
   it. Dishes without one count as zero cost and the report says how many.
 * **Outlet coordinates**: set latitude / longitude in **Settings** for prayer times (empty = Riyadh).
+* **Time and dates**: the site runs on **Asia/Riyadh**. A migrate sets it there once if it is on another zone,
+  says so in the log, and clears the prayer-time cache so it is refetched against the right clock. Everything on
+  screen is read on the restaurant's clock, never the till's: a till in another country, or with a clock that is
+  simply wrong, still shows Riyadh time, the right prayer phase and the right ticket ages, because boot sends the
+  server's time and the restaurant's UTC offset and the browser corrects for its own error. Dates are shown in one
+  format everywhere, `08 Dec 2026`, with the month spelled rather than numbered: `12/07/2026` reads as two different
+  days either side of the Gulf.
 * **Waste**: record spoiled stock as a Stock Entry of type **Wastage** (created on install) from the outlet warehouse.
 * **Labor and Saudization**: on the **Users** screen an Admin enters each person's job title, monthly wage, GOSI wage,
   Saudi nationality and Qiwa documentation (Admins only see these). Set the GOSI rates and expat levy in **Settings**.

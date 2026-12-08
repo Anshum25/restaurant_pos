@@ -340,7 +340,7 @@ def _r_item_time(o, f, t, fv=None):
 		labels = [_(st.WEEKDAYS_SUN0[c]) for c in cols]
 	else:
 		cols = [str(d) for d in st.daterange(getdate(f), getdate(t))]
-		labels = [getdate(c).strftime("%d-%m") for c in cols]
+		labels = [getdate(c).strftime("%d %b") for c in cols]
 	dishes = sorted(totals, key=lambda d: -totals[d])[:60]
 	typ = "qty" if measure == "qty" else "currency"
 	col_tot = [sum(cells[d].get(c, 0) for d in cells) for c in cols]
@@ -779,7 +779,7 @@ def _r_growth(o, f, t, fv=None):
 			kpi(_("Net sales"), a.net, b.net, "currency"), kpi(_("Bills"), a.bills, b.bills, "int"),
 			kpi(_("Average bill"), a.avg, b.avg, "currency"), kpi(_("Guests"), a.guests, b.guests, "int"),
 		],
-		"lines": [{"title": _("Net sales by day"), "type": "currency", "labels": [d.strftime("%d-%m") for d in cur_days],
+		"lines": [{"title": _("Net sales by day"), "type": "currency", "labels": [d.strftime("%d %b") for d in cur_days],
 				   "series": [{"name": _("This period"), "values": [day_a.get(d, 0) for d in cur_days], "color": "#0e5a4a"},
 							  {"name": _("Compared period"), "values": [day_b.get(prev_days[i], 0) if i < len(prev_days) else None
 																		for i in range(len(cur_days))], "color": "#b9a36b"}]}],

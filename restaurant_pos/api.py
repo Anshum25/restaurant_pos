@@ -375,9 +375,40 @@ def get_boot():
 		"pending_requests": frappe.db.count("RPOS Material Request", {"outlet": o.name, "status": "Pending"})
 		if me.role_type in MANAGER else 0,
 		"today": _today_info(o),
+		"clock": _clock_boot(o),
 		"prayer": _prayer_boot(o),
 		"moyasar": _moyasar_boot(o, me),
 	}
+
+
+def _clock_boot(o):
+	"""The clocks the screens need, so nothing on screen depends on the till's own clock.
+
+	A till can sit in another country or simply have a wrong clock, and either way the user must
+	still read the restaurant's time and see the right prayer phase. `server_time` lets the browser
+	measure its own error once at boot and correct for it; the two offsets let it render an instant
+	on the restaurant's clock (what staff read) or the site's (what bills are recorded in).
+	"""
+	from datetime import datetime
+
+	from frappe.utils import get_system_timezone
+
+	from restaurant_pos.prayer import _tz, outlet_now, outlet_tz
+
+	try:
+		on = outlet_now(o.name)
+		# the site's time zone, which is what Frappe stores Datetime fields in -- not the OS clock
+		srv = datetime.now(_tz(get_system_timezone()))
+		return {
+			"server_time": now_datetime().isoformat(timespec="seconds"),
+			"server_offset": int(srv.utcoffset().total_seconds() // 60),
+			"outlet_offset": int(on.utcoffset().total_seconds() // 60),
+			"outlet_tz": outlet_tz(o.name),
+			"site_tz": get_system_timezone(),
+		}
+	except Exception:
+		frappe.log_error(title="Restaurant POS: clock boot")
+		return {}
 
 
 def _moyasar_boot(o, me):

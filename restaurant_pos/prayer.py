@@ -18,7 +18,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import frappe
 from frappe import _
-from frappe.utils import add_days, cint, flt, get_system_timezone, getdate, nowdate
+from frappe.utils import add_days, cint, flt, get_system_timezone, getdate
 
 from restaurant_pos import saudi_time as st
 
@@ -33,6 +33,24 @@ def _tz(name):
 		return ZoneInfo(name or DEFAULT_TZ)
 	except (ZoneInfoNotFoundError, ValueError):
 		return ZoneInfo(DEFAULT_TZ)
+
+
+def outlet_tz(outlet=None):
+	"""The clock the restaurant itself runs on. Always Saudi time.
+
+	Deliberately not the site's time zone: a bench may have been installed in another country and
+	left there, and anchoring a prayer window to it shifts every window by the difference between
+	the two zones -- which shows prayers as "Done" hours before they happen. Also not the time zone
+	the prayer-times API reports, which it infers from the outlet's coordinates and gets wrong when
+	those coordinates are wrong. If outlets outside Saudi Arabia are ever supported, this is the one
+	place that has to learn about them.
+	"""
+	return DEFAULT_TZ
+
+
+def outlet_now(outlet=None):
+	"""Now, on the restaurant's clock."""
+	return datetime.now(_tz(outlet_tz(outlet)))
 
 
 def _coords(o):
@@ -59,17 +77,20 @@ def _settings():
 
 
 # --------------------------------------------------------------------------- schedule (API + cache)
-def _fetch_month(lat, lng, year, month):
+def _fetch_month(lat, lng, year, month, tz=None):
 	import requests
 
+	# timezonestring is sent explicitly: without it the API returns the times in whatever zone it
+	# infers from the coordinates, so one mistyped latitude silently moves every prayer of the month.
+	tz = tz or DEFAULT_TZ
 	r = requests.get(API.format(year=year, month=month),
-					 params={"latitude": lat, "longitude": lng, "method": 4}, timeout=15)
+					 params={"latitude": lat, "longitude": lng, "method": 4, "timezonestring": tz}, timeout=15)
 	r.raise_for_status()
 	out = {}
 	for d in r.json().get("data") or []:
 		day = datetime.strptime(d["date"]["gregorian"]["date"], "%d-%m-%Y").date()
 		t = d["timings"]
-		out[day] = ({k: t[k.title()][:5] for k in PRAYERS}, (d.get("meta") or {}).get("timezone") or DEFAULT_TZ)
+		out[day] = ({k: t[k.title()][:5] for k in PRAYERS}, tz)
 	return out
 
 
@@ -80,13 +101,14 @@ def refresh_schedule(outlet=None, days=CACHE_DAYS):
 	for name in outlets:
 		o = frappe.get_cached_doc("RPOS Outlet", name)
 		lat, lng = _coords(o)
-		start = getdate(nowdate())
+		tz = outlet_tz(name)
+		start = outlet_now(name).date()
 		end = add_days(start, days - 1)
 		got, source = {}, "AlAdhan (Umm al-Qura)"
 		try:
 			months = {(start.year, start.month), (end.year, end.month)}
 			for y, m in sorted(months):
-				got.update(_fetch_month(lat, lng, y, m))
+				got.update(_fetch_month(lat, lng, y, m, tz))
 		except Exception as e:
 			frappe.log_error(title=f"Restaurant POS: prayer times API failed for {name}")
 			source = "Local calculation (API unavailable)"
@@ -94,11 +116,11 @@ def refresh_schedule(outlet=None, days=CACHE_DAYS):
 		for i in range(days):
 			day = add_days(start, i)
 			if day in got:
-				times, tz = got[day]
+				times, _tz_reported = got[day]
 				src = source
 			else:
 				pt = st.prayer_times(day, lat, lng)
-				times, tz, src = {k: st.clock(pt[k]) for k in PRAYERS}, DEFAULT_TZ, "Local calculation"
+				times, src = {k: st.clock(pt[k]) for k in PRAYERS}, "Local calculation"
 			key = f"{name}::{day}"  # one row per outlet and date, even if refreshes overlap
 			for dup in frappe.get_all("RPOS Prayer Time", filters={"outlet": name, "date": day, "name": ["!=", key]}, pluck="name"):
 				frappe.delete_doc("RPOS Prayer Time", dup, ignore_permissions=True, force=True)
@@ -120,10 +142,13 @@ def times_for(outlet, day):
 	"""({prayer: 'HH:MM'}, timezone, source) for one day: cache first, else local calculation."""
 	row = frappe.db.get_value("RPOS Prayer Time", {"outlet": outlet, "date": day}, [*PRAYERS, "timezone", "source"], as_dict=True)
 	if row and all(row.get(k) for k in PRAYERS):
-		return {k: row[k] for k in PRAYERS}, row.timezone or DEFAULT_TZ, row.source
+		# The stored timezone is recorded for diagnosis only. Anchoring to it would make a row
+		# cached while the API reported another zone move that whole day's windows, so the times
+		# are read as what they are: wall-clock times on the restaurant's own clock.
+		return {k: row[k] for k in PRAYERS}, outlet_tz(outlet), row.source
 	lat, lng = _coords(frappe.get_cached_doc("RPOS Outlet", outlet))
 	pt = st.prayer_times(getdate(day), lat, lng)
-	return {k: st.clock(pt[k]) for k in PRAYERS}, DEFAULT_TZ, "Local calculation"
+	return {k: st.clock(pt[k]) for k in PRAYERS}, outlet_tz(outlet), "Local calculation"
 
 
 # --------------------------------------------------------------------------- phases
@@ -131,7 +156,9 @@ def windows(outlet, around=None):
 	"""Prayer windows from yesterday to tomorrow as aware datetimes (enough to answer "what phase is it now")."""
 	cfg = _settings()
 	out = []
-	base = getdate(around) if around else getdate(nowdate())
+	# the restaurant's date: on a bench in another time zone the server's date can already be
+	# tomorrow (or still yesterday) while the restaurant is mid-service
+	base = getdate(around) if around else outlet_now(outlet).date()
 	for offset in (-1, 0, 1):
 		day = add_days(base, offset)
 		times, tz, source = times_for(outlet, day)

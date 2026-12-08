@@ -1,7 +1,7 @@
 // Restaurant POS portal (/app/rpos). Full-screen app for Admin, Manager and Staff. Vanilla JS, no build step.
 // Back-office screens (floor editor, menu, purchasing, requests, reports, users, settings) live in
 // /assets/restaurant_pos/js/rpos_back.js and are mixed into the RPOS class.
-const RPOS_V = "2.1.0";
+const RPOS_V = "2.2.0";
 
 // Phones (and the Flutter WebView app): lay out at the device width, no accidental zoom, draw under notches
 function rp_viewport() {
@@ -29,6 +29,11 @@ frappe.pages["rpos"].on_page_show = function (wrapper) {
 };
 
 const esc = (s) => frappe.utils.escape_html(s == null ? "" : String(s));
+// One date format for the whole app. The month is spelled, never a number: "12/07/2026" reads as
+// two different days either side of the Gulf, and the screens are read by people used to both.
+const RP_DATE = "DD MMM YYYY";
+const RP_TIME = "HH:mm";
+const RP_DATETIME = RP_DATE + " " + RP_TIME;
 const RP_COLORS = ["#0e5a4a", "#a3241c", "#2f4a86", "#c8962e", "#7d4f27", "#5c6b3a", "#6a3d7a", "#1f7a8c"];
 
 // Delivery apps. Staff must see which app sent an order before they touch it, so every online order
@@ -182,7 +187,18 @@ class RPOS {
 		this.bind_events();
 		this.bind_realtime();
 		this.load_boot();
-		this._clock = setInterval(() => this.$root.find(".rp-clock").text(moment().format("dddd D MMMM · HH:mm")), 20000);
+	}
+
+	// The header clock. Restarted rather than stacked, so a re-opened page cannot leave an old
+	// ticker writing into a detached header while the visible one stands still.
+	start_clock() {
+		clearInterval(this._clock);
+		const tick = () => {
+			const $c = this.$root.find(".rp-clock");
+			if ($c.length) $c.text(this.clock_text(true));
+		};
+		this._clock = setInterval(tick, 10000);
+		tick();
 	}
 
 	// ------------------------------------------------------------ phone layout
@@ -252,6 +268,67 @@ class RPOS {
 	}
 	num(v, d = 0) {
 		return format_number(v || 0, null, d);
+	}
+
+	// ---------------------------------------------------------------- one clock, one date format
+	// Nothing on screen is allowed to depend on the till's own clock. A till may sit in another
+	// country, or just be wrong, and the staff must still read the restaurant's time: boot sends
+	// the server's time and the restaurant's UTC offset, and every date and time goes through here.
+	clock() {
+		return (this.boot && this.boot.clock) || {};
+	}
+	// minutes east of UTC for the restaurant, falling back to the till's own zone if boot failed
+	out_off() {
+		const v = this.clock().outlet_offset;
+		return v == null ? -new Date().getTimezoneOffset() : v;
+	}
+	// minutes east of UTC for the site, which is the clock bills are recorded in
+	srv_off() {
+		const v = this.clock().server_offset;
+		return v == null ? this.out_off() : v;
+	}
+	// how wrong this till's clock is, measured once at boot
+	skew() {
+		return this._skew || 0;
+	}
+	// the real instant now, whatever the till believes
+	now() {
+		return Date.now() + this.skew();
+	}
+	// an instant, as a moment reading the restaurant's clock
+	at(ms) {
+		return moment.utc(ms + this.out_off() * 60000);
+	}
+	// a naive server datetime string ("YYYY-MM-DD HH:mm:ss") as a true instant
+	srv_ms(v) {
+		return moment.utc(v).valueOf() - this.srv_off() * 60000;
+	}
+	// a Date or Datetime field from the server, on the restaurant's clock.
+	// A Date is a calendar day, not an instant, so it is never shifted between zones.
+	d(v, fmt) {
+		if (v == null || v === "") return "-";
+		const str = String(v).trim();
+		if (str.length <= 10) {
+			const day = moment(str, "YYYY-MM-DD", true);
+			return day.isValid() ? day.format(RP_DATE) : str;
+		}
+		const m = this.at(this.srv_ms(str));
+		return m.isValid() ? m.format(fmt || RP_DATE) : str;
+	}
+	d_dt(v) {
+		return this.d(v, RP_DATETIME);
+	}
+	d_time(v) {
+		const s = this.d(v, RP_DATETIME);
+		return s.length > RP_DATE.length ? s.slice(RP_DATE.length + 1) : s;
+	}
+	// the header clock, on the restaurant's clock
+	// today, on the restaurant's calendar
+	today() {
+		return this.at(this.now()).format("YYYY-MM-DD");
+	}
+	clock_text(long) {
+		return this.at(this.now()).format(long ? "dddd D MMMM · HH:mm" : "ddd D MMM · HH:mm");
 	}
 	toast(msg) {
 		this.$root.find(".rp-toast").remove();
@@ -370,6 +447,10 @@ class RPOS {
 	async load_boot(silent) {
 		this.boot = await this.call("get_boot", {}, !silent);
 		if (this.boot.needs_setup) return this.render_setup();
+		// how far this till's clock is from the server's, so every time on screen can correct for it
+		const st = (this.boot.clock || {}).server_time;
+		this._skew = st ? moment.utc(st).valueOf() - this.srv_off() * 60000 - Date.now() : 0;
+		this.start_clock();
 		this.session = Object.assign({ token: "user" }, this.boot.me);
 		if (silent && this.screen === "order") return this.render_order();
 		if (silent && this.screen) return this.render_side();
@@ -429,7 +510,7 @@ class RPOS {
 				<div class="rp-head-r">
 					<div class="acts">${acts}</div>
 					<div class="rp-hstat"></div>
-					<span class="rp-today"><b class="rp-clock">${moment().format("ddd D MMM · HH:mm")}</b><small>${esc(t.hijri || "")}</small></span>
+					<span class="rp-today"><b class="rp-clock">${esc(this.clock_text(true))}</b><small>${esc(t.hijri || "")}</small></span>
 					${t.prayer ? `<span class="rp-today rp-prayer">${icon("moon")}<span><b>${esc(__(t.prayer))} ${esc(t.prayer_at)}</b><small>${__("in {0} min", [Math.max(0, t.prayer_in)])}</small></span></span>` : ""}
 				</div>
 			</header>
@@ -672,7 +753,7 @@ class RPOS {
 		if (this.screen !== "kitchen") return;
 		const data = await this.call("get_kds", { token: this.tok(), station: this.station || null }, false);
 		this.k_delay = data.delay;
-		this.k_offset = moment(data.server_time).diff(moment());
+		this.k_offset = this.srv_ms(data.server_time) - Date.now();
 		const before = new Map((this.kots || []).map((k) => [k.name, k.status]));
 		this.kots = data.kots;
 		// new tickets, and held (prayer) tickets that just fired, beep; fired ones print if auto-print is on
@@ -729,9 +810,9 @@ class RPOS {
 		// during the prayer window non-urgent timers are paused: no ticket turns "late"
 		const paused = this.prayer_now && this.prayer_now().phase === "prayer";
 		const wins = ((this.boot.prayer || {}).enabled && (this.boot.prayer || {}).windows) || [];
-		const real_now = Date.now();
+		const real_now = now.valueOf();
 		this.$root.find(".rp-kot").each((i, el) => {
-			let mins = Math.floor(now.diff(moment(el.dataset.created), "seconds") / 60);
+			let mins = Math.floor((real_now - this.srv_ms(el.dataset.created)) / 60000);
 			// prayer time does not count towards a ticket's age (timers are paused, not just hidden)
 			const created = real_now - mins * 60000;
 			const off = wins.reduce((a, w) => a + Math.max(0, Math.min(real_now, w.end) - Math.max(created, w.at)), 0);
@@ -1359,7 +1440,7 @@ class RPOS {
 	}
 	online_card(w) {
 		const total = Number(w.external_total) || Number(w.net_total) || 0;
-		const mins = Math.max(0, Math.round((Date.now() - moment(w.creation).valueOf()) / 60000));
+		const mins = Math.max(0, Math.round((this.now() - this.srv_ms(w.creation)) / 60000));
 		const items = (w.items || []);
 		const qty = items.reduce((a, i) => a + (Number(i.qty) || 0), 0);
 		return `<article class="rp-inc">
@@ -1826,7 +1907,7 @@ class RPOS {
 			const f = rows.filter((r) => !q || `${r.name} ${r.table_name} ${r.sales_invoice}`.toLowerCase().includes(q.toLowerCase()));
 			$c.find(".rp-bills").html(f.length
 				? `<table class="rp-tbl"><thead><tr><th>${__("Bill")}</th><th>${__("Table / type")}</th><th>${__("Time")}</th><th>${__("Invoice")}</th><th class="r">${__("Amount")}</th><th></th></tr></thead><tbody>
-					${f.map((r) => `<tr><td><b>${esc(r.name)}</b></td><td>${esc(r.table_name || r.order_type || "")}</td><td>${esc(frappe.datetime.str_to_user(r.posting_date))} ${esc((r.posting_time || "").slice(0, 5))}</td>
+					${f.map((r) => `<tr><td><b>${esc(r.name)}</b></td><td>${esc(r.table_name || r.order_type || "")}</td><td>${esc(this.d(r.posting_date))} ${esc((r.posting_time || "").slice(0, 5))}</td>
 						<td class="rp-muted">${esc(r.sales_invoice || "")}</td><td class="r"><b>${this.fmt(r.payable_amount)}</b></td>
 						<td class="r"><button class="rp-btn sm" data-b="${esc(r.name)}">${icon("printer")} ${__("Reprint")}</button></td></tr>`).join("")}</tbody></table>`
 				: `<div class="rp-empty">${icon("receipt")}${__("No bills yet")}</div>`);
@@ -1861,7 +1942,7 @@ class RPOS {
 		const m = this.modal({
 			title: __("Close shift {0}", [s.name]),
 			wide: true,
-			body: `<div class="rp-kpis"><div class="rp-kpi"><small>${__("Opened")}</small><b style="font-size:15px">${frappe.datetime.str_to_user(s.opening_time)}</b></div>
+			body: `<div class="rp-kpis"><div class="rp-kpi"><small>${__("Opened")}</small><b style="font-size:15px">${this.d_dt(s.opening_time)}</b></div>
 				<div class="rp-kpi"><small>${__("Bills")}</small><b>${s.bill_count}</b></div><div class="rp-kpi"><small>${__("Sales")}</small><b>${this.fmt(s.total_sales)}</b></div>
 				<div class="rp-kpi"><small>${__("Opening cash")}</small><b>${this.fmt(s.opening_cash)}</b></div></div>
 				<p class="rp-muted">${__("Count the money for each payment method and enter it below.")}</p>

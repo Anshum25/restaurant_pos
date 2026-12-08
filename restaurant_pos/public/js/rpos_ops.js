@@ -52,7 +52,7 @@ window.RPOSOps = {
 			return it && it.item_name_ar ? it.item_name_ar : "";
 		};
 		const qty = (b.items || []).reduce((s, i) => s + (Number(i.qty) || 0), 0);
-		const when = `${frappe.datetime.str_to_user(b.posting_date)} ${(b.posting_time || "").slice(0, 5)}`;
+		const when = `${this.d(b.posting_date)} ${(b.posting_time || "").slice(0, 5)}`;
 		const rows = [
 			[paid ? __("Bill No") : __("Order"), paid ? b.sales_invoice || b.name : b.order || b.name],
 			[__("Date"), when],
@@ -177,7 +177,7 @@ window.RPOSOps = {
 		const [wl, orders, ft] = await Promise.all([this.call("get_waitlist", {}, false), this.call("get_active_orders", {}, false),
 			this.call("dashboard.floor_today", { floor: this.floor || null }, false)]);
 		this._waitlist = wl.rows;
-		const off = moment(wl.server_time).diff(moment());
+		const off = this.srv_ms(wl.server_time) - Date.now();
 		const now = moment().add(off, "ms");
 		const $p = this.$root.find(".rp-fpanel");
 		$p.find(".rp-wl-n").text(wl.rows.length);
@@ -300,7 +300,7 @@ window.RPOSOps = {
 				${card(__("Low stock"), __("Below 60% of par level"), `<div class="rp-card-b">${m.low_stock.map((x) => `<div class="rp-lowrow"><div><span>${esc(x.name)}</span><b>${format_number(x.on_hand, null, 1)} / ${format_number(x.par, null, 0)} ${esc(x.uom || "")}</b></div><i><em style="width:${Math.min(100, x.pct)}%"></em></i></div>`).join("") || empty(__("Stock is above par"))}</div>`,
 					m.low_stock.length && this.can("manage") ? `<div class="acts"><button class="rp-btn sm" data-a="nav" data-s="requests">${__("Request")}</button></div>` : "")}
 			</div>
-			${card(__("Coming up on the Saudi calendar"), __("Plan menus, staff and stock ahead"), `<div class="rp-events">${d.events.map((e) => `<div class="rp-dec"><span class="ic info">${icon("clock")}</span><div class="grow"><b>${esc(e.title)} · ${esc(frappe.datetime.str_to_user(e.date))}</b><small>${esc(e.impact || "")} · ${esc(e.action)}</small></div><span class="rp-badge">${e.days} d</span></div>`).join("") || `<div class="rp-empty">${__("Nothing in the next 120 days")}</div>`}</div>`)}`);
+			${card(__("Coming up on the Saudi calendar"), __("Plan menus, staff and stock ahead"), `<div class="rp-events">${d.events.map((e) => `<div class="rp-dec"><span class="ic info">${icon("clock")}</span><div class="grow"><b>${esc(e.title)} · ${esc(this.d(e.date))}</b><small>${esc(e.impact || "")} · ${esc(e.action)}</small></div><span class="rp-badge">${e.days} d</span></div>`).join("") || `<div class="rp-empty">${__("Nothing in the next 120 days")}</div>`}</div>`)}`);
 	},
 	nice_max(v) {
 		if (!(v > 0)) return 100;
@@ -329,7 +329,7 @@ window.RPOSOps = {
 		// shade prayer windows (adhan -> end of prayer) behind the lines: the dip and the bounce become visible
 		const P = this.boot.prayer || {};
 		const shour = (ms) => { // hour of day on the server clock (the clock bills are recorded in)
-			const d = moment.utc(ms + (P.server_offset || 0) * 60000);
+			const d = moment.utc(ms + this.srv_off() * 60000);
 			return d.hours() + d.minutes() / 60;
 		};
 		const pr = (P.windows || []).filter((w) => w.today).map((w) => {
@@ -368,7 +368,7 @@ window.RPOSOps = {
 		const p = info || this.boot.prayer || {};
 		const wins = (p.windows || []).filter((w) => w.today);
 		if (!wins.length) return `<div class="rp-empty">${__("Prayer times are not available yet")}</div>`;
-		const now = Date.now();
+		const now = this.now();
 		const t = (ms) => this.ptime(ms);
 		return `<div class="rp-prhythm">${wins.map((w) => {
 			const state = now >= w.bounce_end ? ["done", __("Done")] : now >= w.end ? ["bounce", __("Rush now")] : now >= w.at ? ["prayer", __("Prayer now")]
@@ -380,15 +380,14 @@ window.RPOSOps = {
 		<div class="rp-kvrow" style="padding:10px 16px 0"><span>${icon("truck")} ${__("Delivery tickets held now")}</span><b>${p.held || 0}</b></div>
 		<p class="rp-muted" style="margin:6px 16px 12px;font-size:12px">${__("Source")}: ${esc(p.source || "-")} · ${p.enabled ? __("automation on") : __("automation off")}${p.hold ? " · " + __("holding delivery in prayer") : ""}</p></div>`;
 	},
-	// time on the outlet's clock (prayer times are local to the restaurant, whatever the browser's time zone)
+	// time on the restaurant's clock, whatever the till's time zone
 	ptime(ms) {
-		const off = (this.boot.prayer || {}).outlet_offset;
-		return off == null ? moment(ms).format("HH:mm") : moment.utc(ms + off * 60000).format("HH:mm");
+		return this.at(ms).format(RP_TIME);
 	},
 	prayer_now() {
 		const p = (this.boot && this.boot.prayer) || {};
 		const wins = p.windows || [];
-		const now = Date.now();
+		const now = this.now();
 		if (p.enabled) {
 			for (const w of wins) {
 				if (now >= w.pre && now < w.at) return { phase: "pre", w };
@@ -412,7 +411,7 @@ window.RPOSOps = {
 		this._last_phase = ph.phase;
 		if (!ph.phase) return $b.removeClass("pre prayer bounce").html("");
 		const w = ph.w;
-		const mins = (ms) => Math.max(0, Math.round((ms - Date.now()) / 60000));
+		const mins = (ms) => Math.max(0, Math.round((ms - this.now()) / 60000));
 		const t = (ms) => this.ptime(ms);
 		const msg = {
 			pre: [__("Prep mode"), __("{0} at {1}, in {2} min", [w.label, w.adhan, mins(w.at)]), __("Restock stations, pre-portion sides, clear pending tickets.")],

@@ -49,7 +49,7 @@ window.RPOSOpening = {
 		this.toast(__("Draft saved"));
 	},
 	async ob_post() {
-		if (!(await this.confirm(__("Post the opening balance as of {0} to the accounts?", [frappe.datetime.str_to_user(this._ob.date)])))) return;
+		if (!(await this.confirm(__("Post the opening balance as of {0} to the accounts?", [this.d(this._ob.date)])))) return;
 		this.ob_show(await this.call(API + "save_opening", { data: this.ob_args(), post: 1 }));
 		this.toast(__("Opening balance posted"));
 	},

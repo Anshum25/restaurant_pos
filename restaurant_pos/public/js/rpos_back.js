@@ -573,7 +573,7 @@ window.RPOSBack = {
 		this.$root.find(".rp-mrlist").html(this._mr_rows.length
 			? `<table class="rp-tbl"><thead><tr><th>${__("Request")}</th><th>${__("Raised")}</th><th>${__("By")}</th><th>${__("Priority")}</th><th>${__("Needed by")}</th><th class="r">${__("Items")}</th><th class="r">${__("Est. value")}</th><th>${__("Status")}</th></tr></thead><tbody>
 				${this._mr_rows.map((r) => `<tr class="click" data-mr="${esc(r.name)}"><td><b>${esc(r.name)}</b></td><td>${frappe.datetime.prettyDate(r.creation)}</td><td>${esc(r.requested_by_name || "")}</td>
-					<td>${r.priority === "Urgent" ? `<span class="rp-badge bad">${__("Urgent")}</span>` : __("Normal")}</td><td>${r.required_by ? esc(frappe.datetime.str_to_user(r.required_by)) : "-"}</td>
+					<td>${r.priority === "Urgent" ? `<span class="rp-badge bad">${__("Urgent")}</span>` : __("Normal")}</td><td>${r.required_by ? esc(this.d(r.required_by)) : "-"}</td>
 					<td class="r">${r.item_count}</td><td class="r">${this.fmt(r.total_estimate)}</td><td>${this.badge_for(r.status)}</td></tr>`).join("")}</tbody></table>`
 			: `<div class="rp-empty">${icon("clipboard")}${__("No requests here")}</div>`);
 		this.$root.find(".rp-mrmore").html(res.more ? `<button class="rp-btn" data-more>${__("Load more")}</button>` : "");
@@ -681,9 +681,9 @@ window.RPOSBack = {
 			title: `${d.name} · ${__(d.status)}`,
 			xwide: true,
 			body: `<div class="rp-steps">${steps.map((s, i) => `<span class="${d.status === "Rejected" || d.status === "Cancelled" ? (i === 0 ? "bad" : "") : i <= idx ? "done" : ""}">${i === 0 ? __("Requested") : __(s)}</span>`).join("")}</div>
-				<div class="rp-grid3" style="margin-bottom:12px"><div><div class="rp-label">${__("Requested by")}</div>${esc(d.requested_by_name || "")}<br><small class="rp-muted">${frappe.datetime.str_to_user(d.creation)}</small></div>
-				<div><div class="rp-label">${__("Priority / needed by")}</div>${d.priority === "Urgent" ? `<span class="rp-badge bad">${__("Urgent")}</span>` : __("Normal")} · ${d.required_by ? esc(frappe.datetime.str_to_user(d.required_by)) : "-"}</div>
-				<div><div class="rp-label">${__("Decision")}</div>${d.approved_by_name ? `${esc(d.approved_by_name)}<br><small class="rp-muted">${frappe.datetime.str_to_user(d.approved_on)}</small>` : "-"}</div></div>
+				<div class="rp-grid3" style="margin-bottom:12px"><div><div class="rp-label">${__("Requested by")}</div>${esc(d.requested_by_name || "")}<br><small class="rp-muted">${this.d_dt(d.creation)}</small></div>
+				<div><div class="rp-label">${__("Priority / needed by")}</div>${d.priority === "Urgent" ? `<span class="rp-badge bad">${__("Urgent")}</span>` : __("Normal")} · ${d.required_by ? esc(this.d(d.required_by)) : "-"}</div>
+				<div><div class="rp-label">${__("Decision")}</div>${d.approved_by_name ? `${esc(d.approved_by_name)}<br><small class="rp-muted">${this.d_dt(d.approved_on)}</small>` : "-"}</div></div>
 				${d.notes ? `<p><b>${__("Note")}:</b> ${esc(d.notes)}</p>` : ""}${d.decision_note ? `<p><b>${__("Admin note")}:</b> ${esc(d.decision_note)}</p>` : ""}
 				<table class="rp-tbl"><thead><tr><th>${__("Material")}</th><th class="r">${__("On hand")}</th><th class="r">${__("Requested")}</th><th class="r">${__("Approved")}</th><th class="r">${__("Est. rate")}</th><th class="r">${__("Est. amount")}</th></tr></thead><tbody>
 				${d.items.map((i) => `<tr><td><b>${esc(i.item_name)}</b> <small class="rp-muted">${esc(i.uom || "")}</small></td><td class="r">${this.num(i.on_hand, 2)}</td><td class="r">${this.num(i.qty, 2)}</td>
@@ -755,8 +755,8 @@ window.RPOSBack = {
 			$t.html(this.seg_html(["", "Ordered", "Received", "Cancelled"].map((s) => [s, `${s ? __(s) : __("All")}${s && res.summary[s] ? ` (${res.summary[s]})` : ""}`]), this._pur_status, "data-pus"));
 			$b.html(`<div class="rp-card">${this._pu_rows.length
 				? `<table class="rp-tbl"><thead><tr><th>${__("Order")}</th><th>${__("Supplier")}</th><th>${__("Ordered")}</th><th>${__("Expected")}</th><th>${__("From request")}</th><th class="r">${__("Total")}</th><th>${__("Status")}</th></tr></thead><tbody>
-					${this._pu_rows.map((r) => `<tr class="click" data-po="${esc(r.name)}"><td><b>${esc(r.name)}</b></td><td>${esc(r.supplier_name || r.supplier)}</td><td>${esc(frappe.datetime.str_to_user(r.order_date))}</td>
-						<td>${r.expected_date ? esc(frappe.datetime.str_to_user(r.expected_date)) : "-"}</td><td class="rp-muted">${esc(r.material_request || "")}</td><td class="r"><b>${this.fmt(r.grand_total)}</b></td><td>${this.badge_for(r.status)}</td></tr>`).join("")}</tbody></table>`
+					${this._pu_rows.map((r) => `<tr class="click" data-po="${esc(r.name)}"><td><b>${esc(r.name)}</b></td><td>${esc(r.supplier_name || r.supplier)}</td><td>${esc(this.d(r.order_date))}</td>
+						<td>${r.expected_date ? esc(this.d(r.expected_date)) : "-"}</td><td class="rp-muted">${esc(r.material_request || "")}</td><td class="r"><b>${this.fmt(r.grand_total)}</b></td><td>${this.badge_for(r.status)}</td></tr>`).join("")}</tbody></table>`
 				: `<div class="rp-empty">${icon("truck")}${__("No purchase orders")}</div>`}</div>
 				${res.more ? `<div style="text-align:center;margin-top:12px"><button class="rp-btn" data-pmore>${__("Load more")}</button></div>` : ""}`);
 			$t.off("click").on("click", "[data-pus]", (e) => ((this._pur_status = e.currentTarget.dataset.pus), this.load_purchasing()));
@@ -868,7 +868,7 @@ window.RPOSBack = {
 			title: `${d.name} · ${d.supplier_name || d.supplier}`,
 			xwide: true,
 			body: `<div class="rp-grid3" style="margin-bottom:12px"><div><div class="rp-label">${__("Status")}</div>${this.badge_for(d.status)}</div>
-				<div><div class="rp-label">${__("Ordered / expected")}</div>${esc(frappe.datetime.str_to_user(d.order_date))} · ${d.expected_date ? esc(frappe.datetime.str_to_user(d.expected_date)) : "-"}</div>
+				<div><div class="rp-label">${__("Ordered / expected")}</div>${esc(this.d(d.order_date))} · ${d.expected_date ? esc(this.d(d.expected_date)) : "-"}</div>
 				<div><div class="rp-label">${__("From request")}</div>${esc(d.material_request || "-")}</div></div>
 				${d.notes ? `<p><b>${__("Notes")}:</b> ${esc(d.notes)}</p>` : ""}
 				<table class="rp-tbl"><thead><tr><th>${__("Material")}</th><th class="r">${__("Ordered")}</th><th class="r">${__("Received")}</th><th class="r">${__("Rate")}</th><th class="r">${__("Amount")}</th></tr></thead><tbody>
@@ -898,7 +898,7 @@ window.RPOSBack = {
 		m.$.on("click", "[data-print]", () => {
 			const o = this.boot.outlet;
 			this.print_html(`<h1>${__("PURCHASE ORDER")}</h1><div class="c">${esc(o.outlet_name)}</div>${o.vat_number ? `<div class="c">${__("VAT No")}: ${esc(o.vat_number)}</div>` : ""}<hr>
-				<table><tr><td>${esc(d.name)}</td><td class="r">${esc(frappe.datetime.str_to_user(d.order_date))}</td></tr><tr><td colspan="2">${__("Supplier")}: ${esc(d.supplier_name || d.supplier)}</td></tr></table><hr>
+				<table><tr><td>${esc(d.name)}</td><td class="r">${esc(this.d(d.order_date))}</td></tr><tr><td colspan="2">${__("Supplier")}: ${esc(d.supplier_name || d.supplier)}</td></tr></table><hr>
 				<table>${d.items.map((i) => `<tr><td colspan="3">${esc(i.item_name)}</td></tr><tr><td>${this.num(i.qty, 2)} ${esc(i.uom || "")} x ${format_number(i.rate, null, 2)}</td><td></td><td class="r">${format_number(i.amount, null, 2)}</td></tr>`).join("")}</table><hr>
 				<table><tr><td>${__("Net")}</td><td class="r">${format_number(d.net_total, null, 2)}</td></tr><tr><td>${__("VAT")}</td><td class="r">${format_number(d.tax_amount, null, 2)}</td></tr>
 				<tr class="big"><td>${__("TOTAL")}</td><td class="r">${this.fmt(d.grand_total)}</td></tr></table>`);
@@ -1245,7 +1245,8 @@ window.RPOSBack = {
 		if (t === "spct") return (v > 0 ? "+" : v < 0 ? "−" : "") + this.num(Math.abs(v), 1) + "%";
 		if (t === "mins") return this.report_mins(v);
 		if (t === "times") return this.num(v, 1) + "×";
-		if (t === "datetime" || t === "date") return esc(frappe.datetime.str_to_user(v));
+		if (t === "datetime") return esc(this.d_dt(v));
+		if (t === "date") return esc(this.d(v));
 		return esc(v);
 	},
 	// round axis maximum: 1, 2, 2.5, 5 or 10 x a power of ten (same rule as the Sufra charts)
@@ -1495,7 +1496,7 @@ window.RPOSBack = {
 		}
 		const r = this._report;
 		const list = (r && r.insights) || [];
-		$d.find(".rp-drawer-b").html(r ? `<p class="rp-muted" style="margin:0 0 12px">${esc(r.title)} · ${esc(frappe.datetime.str_to_user(r.from_date))} - ${esc(frappe.datetime.str_to_user(r.to_date))}</p>
+		$d.find(".rp-drawer-b").html(r ? `<p class="rp-muted" style="margin:0 0 12px">${esc(r.title)} · ${esc(this.d(r.from_date))} - ${esc(this.d(r.to_date))}</p>
 			${list.length ? list.map((x) => `<div class="rp-insight">${icon("bell")}<span>${esc(x)}</span></div>`).join("") : `<div class="rp-empty">${__("Nothing to flag for this period")}</div>`}`
 			: `<div class="rp-empty">${__("Loading...")}</div>`);
 	},
@@ -1504,7 +1505,7 @@ window.RPOSBack = {
 		const fmt = (v, t) => this.report_fmt(v, t);
 		const meta = (this._rp_list || []).find((x) => x.key === r.report) || {};
 		const head = `<div class="rp-rhead"><div class="grow"><h2>${esc(r.title)}</h2>${meta.desc ? `<p>${esc(meta.desc)}</p>` : ""}</div>
-			<div class="rp-rmeta"><span class="rp-rdates">${esc(frappe.datetime.str_to_user(r.from_date))} – ${esc(frappe.datetime.str_to_user(r.to_date))}</span>${r.filter_text ? `<span class="rp-rfilt">${esc(r.filter_text)}</span>` : ""}${meta.hint ? `<span class="rp-badge info">${esc(meta.hint)}</span>` : ""}</div></div>`;
+			<div class="rp-rmeta"><span class="rp-rdates">${esc(this.d(r.from_date))} – ${esc(this.d(r.to_date))}</span>${r.filter_text ? `<span class="rp-rfilt">${esc(r.filter_text)}</span>` : ""}${meta.hint ? `<span class="rp-badge info">${esc(meta.hint)}</span>` : ""}</div></div>`;
 		const finding = r.finding ? `<p class="rp-finding">${esc(r.finding)}</p>` : "";
 		const kpis = (r.kpis || []).map((k) => `<div class="rp-kpi ${k.type === "text" ? "txt" : ""}"><small>${esc(k.label)}</small><b title="${fmt(k.value, k.type)}">${k.value == null ? "-" : fmt(k.value, k.type)}</b>
 			${k.delta != null ? `<span class="d ${k.delta >= 0 ? "up" : "down"}">${k.delta >= 0 ? "+" : ""}${this.num(k.delta, 1)}% ${esc(k.delta_label || __("vs previous period"))}</span>` : ""}

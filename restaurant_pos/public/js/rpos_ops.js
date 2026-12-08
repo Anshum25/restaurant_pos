@@ -706,6 +706,7 @@ window.RPOSOps = {
 				["suppliers", "truck", __("Suppliers"), __("Who you buy from")],
 				["materials", "package", __("Raw materials"), __("Stock items and par levels")],
 			]],
+			...(admin ? [[__("Accounts"), [["opening", "clipboard", __("Opening balance"), __("Starting cash and bank")]]]] : []),
 			...(admin ? [[__("Setup"), [["import", "upload", __("Import data"), __("Excel / CSV templates")]]]] : []),
 		];
 	},
@@ -759,6 +760,7 @@ window.RPOSOps = {
 			branches: () => this.master_branches($body),
 			suppliers: () => this.master_suppliers($body),
 			materials: () => this.master_materials($body),
+			opening: () => this.master_opening($body),
 			import: () => this.master_import($body),
 		}[key];
 		fn && fn();

@@ -88,11 +88,12 @@ def _unit_costs(item_codes):
 
 def _rates():
 	"""GOSI employer % and expat levy from RPOS Settings (fractions / amount per month)."""
+	# 0 is a real choice ("no levy"); install.ensure_workforce_defaults fills in values that were never set
 	g = frappe.db.get_single_value
 	return {
-		"saudi": flt(g("RPOS Settings", "gosi_saudi_percent") or 12) / 100,
-		"expat": flt(g("RPOS Settings", "gosi_expat_percent") or 2) / 100,
-		"levy": flt(g("RPOS Settings", "expat_levy") or 800),
+		"saudi": flt(g("RPOS Settings", "gosi_saudi_percent")) / 100,
+		"expat": flt(g("RPOS Settings", "gosi_expat_percent")) / 100,
+		"levy": flt(g("RPOS Settings", "expat_levy")),
 	}
 
 
@@ -113,7 +114,8 @@ def _workforce(o, outlet_only=False):
 		gross = slips.get(s.employee) if s.employee in slips else flt(s.monthly_wage)
 		saudi = cint(s.is_saudi)
 		gosi = (flt(s.gosi_wage) or gross) * (rates["saudi"] if saudi else rates["expat"])
-		levy = 0 if saudi else rates["levy"]
+		# no wage = a login, not a paid employee (Administrator, owner): no levy either
+		levy = rates["levy"] if gross and not saudi else 0
 		people.append({"name": s.staff_name, "role": s.job_title or _(s.role_type or ""), "saudi": saudi,
 					   "qiwa": saudi and cint(s.qiwa_documented), "gross": gross, "gosi": gosi, "levy": levy,
 					   "total": gross + gosi + levy, "has_wage": bool(gross), "from_slip": s.employee in slips})

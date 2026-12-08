@@ -104,7 +104,9 @@ jobs:
           SSH_USER: ${{ secrets.SSH_USER || 'skydot' }}
           BENCH_PATH: ${{ vars.BENCH_PATH }}
           SITE_NAME: ${{ vars.SITE_NAME }}
-          RESTART_CMD: ${{ vars.RESTART_CMD || 'bench restart' }}
+          # 'none' unless the RESTART_CMD variable says otherwise. Never a bench-wide restart:
+          # this bench runs more than RMS. Use a command that reloads only RMS's own processes.
+          RESTART_CMD: ${{ vars.RESTART_CMD || 'none' }}
           RUN_BENCH_STEPS: ${{ vars.RUN_BENCH_STEPS || '0' }}
         run: |
           ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes \

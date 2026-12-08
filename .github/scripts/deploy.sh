@@ -7,7 +7,10 @@
 #                BRANCH          (default: main)
 #                RUN_BENCH_STEPS (default: 0 = only sync code; 1 = also migrate,
 #                                 build, clear cache and restart)
-#                RESTART_CMD     (default: "bench restart"; "none" to skip)
+#                RESTART_CMD     (default: "none" = restart nothing. NEVER put a bench-wide
+#                                 restart here: this bench runs more than this app. Set it to the
+#                                 command that reloads only RMS, e.g.
+#                                 "sudo supervisorctl restart <bench>-web:")
 #
 # Everything lives inside main() so bash has read the whole script before any
 # command runs (the script arrives on stdin, which a command could otherwise eat).
@@ -39,7 +42,9 @@ harden_ssh_keys() {
 main() {
 	local app_name="${APP_NAME:-restaurant_pos}"
 	local branch="${BRANCH:-main}"
-	local restart_cmd="${RESTART_CMD:-bench restart}"
+	# Default to restarting nothing. A bench-wide "bench restart" would bounce every site and worker
+	# on this bench, not just RMS, so it is never the default: the deploy says what still has to be done.
+	local restart_cmd="${RESTART_CMD:-none}"
 
 	# bench / node / yarn are often only on the login PATH; non-interactive SSH needs this.
 	export PATH="$HOME/.local/bin:/usr/local/bin:$PATH"
@@ -80,7 +85,7 @@ main() {
 
 	if [ "${RUN_BENCH_STEPS:-0}" != "1" ]; then
 		echo "==> Code synced to $current."
-		echo "    Run migrate / build / restart on the server yourself"
+		echo "    Run migrate / build / reload RMS on the server yourself"
 		echo "    (or set the RUN_BENCH_STEPS=1 repo variable to automate them)."
 		return 0
 	fi
@@ -102,7 +107,9 @@ main() {
 	bench --site "$SITE_NAME" clear-cache </dev/null
 	bench --site "$SITE_NAME" clear-website-cache </dev/null
 
-	if [ "$restart_cmd" != "none" ]; then
+	if [ "$restart_cmd" = "none" ]; then
+		echo "==> No restart configured (RESTART_CMD). Reload RMS yourself so the new Python is picked up."
+	else
 		echo "==> $restart_cmd"
 		eval "$restart_cmd" </dev/null
 	fi

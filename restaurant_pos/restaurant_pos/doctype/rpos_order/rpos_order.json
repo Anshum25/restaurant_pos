@@ -40,9 +40,11 @@
   "external_total",
   "channel_status",
   "external_note",
+  "end_customer",
   "eat_reservation_id",
   "reservation",
-  "eat_ticket_status"
+  "eat_ticket_status",
+  "qr_pending"
  ],
  "fields": [
   {
@@ -248,6 +250,14 @@
    "read_only": 1
   },
   {
+   "fieldname": "end_customer",
+   "fieldtype": "Link",
+   "label": "Guest (platform orders)",
+   "options": "Customer",
+   "read_only": 1,
+   "description": "The person who ordered on the delivery app, when the platform sends a real phone number. The bill stays on the platform."
+  },
+  {
    "fieldname": "eat_reservation_id",
    "fieldtype": "Data",
    "label": "Eat App Reservation ID",
@@ -266,13 +276,19 @@
    "fieldtype": "Data",
    "label": "Eat App Ticket Status",
    "read_only": 1
+  },
+  {
+   "fieldname": "qr_pending",
+   "fieldtype": "Check",
+   "label": "Guest order waiting for staff",
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 0,
  "istable": 0,
  "links": [],
- "modified": "2026-12-02 12:00:00.000000",
+ "modified": "2026-12-08 15:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Order",

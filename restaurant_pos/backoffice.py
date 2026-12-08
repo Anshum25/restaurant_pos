@@ -234,13 +234,15 @@ def save_category(data):
 OUTLET_FIELDS = (
 	"outlet_name_ar", "address", "phone", "vat_number", "cr_number", "bill_footer",
 	"print_width", "auto_print_kot", "table_cleaning_after_payment", "purchase_tax_rate", "post_purchase_receipt",
-	"disable_rounding", "latitude", "longitude",
+	"post_purchase_invoice", "disable_rounding", "latitude", "longitude",
 )
 SETTINGS_FIELDS = (
 	"require_shift", "void_needs_manager_pin", "max_discount_without_pin", "reprint_needs_manager_pin", "kot_delay_minutes",
 	"gosi_saudi_percent", "gosi_expat_percent", "expat_levy",
 	"prayer_automation", "pre_prayer_minutes", "prayer_window_minutes", "bounce_minutes", "hold_delivery_in_prayer",
 	"fire_batch_size", "fire_stagger_minutes",
+	"consume_stock_on_sale",
+	"qr_ordering", "qr_orders_need_accept", "auto_enroll_loyalty",
 )
 PLATFORM_FIELDS = ("customer", "commission_percent", "promo_percent", "cost_per_order")
 

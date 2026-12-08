@@ -850,8 +850,10 @@ def _r_stock(o, f, t, fv=None):
 def _r_suppliers(o, f, t, fv=None):
 	"""Per supplier: bought in the POS, invoiced and paid in the period, and what is still owed today."""
 	p = {"company": o.company, "from": f, "to": t, "outlets": _outlets(o, fv), "today": nowdate()}
-	bought = {r.k: flt(r.v) for r in _sql("""select pu.supplier k, sum(pu.grand_total) v from `tabRPOS Purchase` pu
-		where pu.outlet in %(outlets)s and pu.status='Received' and date(pu.received_on) between %(from)s and %(to)s group by pu.supplier""", p)}
+	from restaurant_pos.insights import RECEIVED
+
+	bought = {r.k: flt(r.v) for r in _sql(f"""select rcv.supplier k, sum(rcv.grand) v from {RECEIVED}
+		where rcv.outlet in %(outlets)s and rcv.d between %(from)s and %(to)s group by rcv.supplier""", p)}
 	invoiced = {r.k: flt(r.v) for r in _sql("""select pi.supplier k, sum(pi.grand_total) v from `tabPurchase Invoice` pi
 		where pi.docstatus=1 and pi.company=%(company)s and pi.posting_date between %(from)s and %(to)s group by pi.supplier""", p)}
 	paid = {r.k: flt(r.v) for r in _sql("""select pe.party k, sum(pe.paid_amount) v from `tabPayment Entry` pe
@@ -879,4 +881,90 @@ def _r_suppliers(o, f, t, fv=None):
 		}],
 		"note": _("Invoiced, paid and owed come from accounting (Purchase Invoices and Payment Entries of company {0}); "
 				  "received comes from the POS purchases of the chosen outlet.").format(o.company),
+	}
+
+
+# --------------------------------------------------------------------------- supplier statement of account
+def supplier_filter(o):
+	"""Supplier select for the statement (the suppliers of the company's ledger, then every enabled supplier)."""
+	rows = frappe.db.sql("""select s.name, s.supplier_name from `tabSupplier` s where s.disabled=0
+		order by exists (select 1 from `tabGL Entry` g where g.party_type='Supplier' and g.party=s.name and g.company=%s) desc,
+		s.supplier_name limit 1000""", o.company)
+	return [{"key": "supplier", "label": _("Supplier"), "default": "",
+			 "options": [["", _("Choose a supplier")], *[[n, label or n] for n, label in rows]]}]
+
+
+def _voucher_details(lines):
+	"""Supplier invoice number, payment reference or remark for each voucher on the statement."""
+	by_type = defaultdict(set)
+	for r in lines:
+		by_type[r.voucher_type].add(r.voucher_no)
+	out = {}
+	if by_type.get("Purchase Invoice"):
+		for r in _sql("""select name, bill_no, due_date, is_return from `tabPurchase Invoice` where name in %(n)s""",
+					  {"n": tuple(by_type["Purchase Invoice"])}):
+			bits = [_("Debit note") if r.is_return else _("Invoice")]
+			if r.bill_no:
+				bits.append(_("supplier no. {0}").format(r.bill_no))
+			if r.due_date and not r.is_return:
+				bits.append(_("due {0}").format(frappe.format_value(r.due_date, {"fieldtype": "Date"})))
+			out[("Purchase Invoice", r.name)] = ", ".join(bits)
+	if by_type.get("Payment Entry"):
+		for r in _sql("""select name, payment_type, mode_of_payment, reference_no from `tabPayment Entry` where name in %(n)s""",
+					  {"n": tuple(by_type["Payment Entry"])}):
+			label = _("Payment") if r.payment_type == "Pay" else _("Refund from supplier")
+			out[("Payment Entry", r.name)] = " ".join(x for x in (label, r.mode_of_payment, r.reference_no and f"({r.reference_no})") if x)
+	if by_type.get("Journal Entry"):
+		for r in _sql("""select name, user_remark from `tabJournal Entry` where name in %(n)s""", {"n": tuple(by_type["Journal Entry"])}):
+			out[("Journal Entry", r.name)] = (r.user_remark or _("Journal Entry"))[:140]
+	return out
+
+
+def _r_supplier_statement(o, f, t, fv=None):
+	"""Statement of account for one supplier: opening balance, every ledger line with a running balance, closing balance."""
+	sup = (fv or {}).get("supplier") or ""
+	if not sup or not frappe.db.exists("Supplier", sup):
+		return {"kpis": [], "charts": [], "tables": [], "note": _("Choose a supplier to see their statement of account.")}
+	name = frappe.db.get_value("Supplier", sup, "supplier_name") or sup
+	p = {"company": o.company, "party": sup, "from": f, "to": t, "today": nowdate()}
+	base = """from `tabGL Entry` g where g.company=%(company)s and g.party_type='Supplier' and g.party=%(party)s and g.is_cancelled=0"""
+	# what we owe the supplier = credit - debit on their payable account
+	opening = flt(frappe.db.sql(f"select coalesce(sum(g.credit - g.debit), 0) {base} and g.posting_date < %(from)s", p)[0][0])
+	lines = _sql(f"""select g.posting_date, g.voucher_type, g.voucher_no, sum(g.debit) debit, sum(g.credit) credit, min(g.creation) created
+		{base} and g.posting_date between %(from)s and %(to)s
+		group by g.posting_date, g.voucher_type, g.voucher_no order by g.posting_date, created, g.voucher_no""", p)
+	details = _voucher_details(lines)
+	rows, bal = [[f, _("Opening balance"), "", "", None, None, opening]], opening
+	for r in lines:
+		bal = flt(bal + flt(r.credit) - flt(r.debit), 2)
+		rows.append([r.posting_date, _(r.voucher_type), r.voucher_no, details.get((r.voucher_type, r.voucher_no), ""),
+					 flt(r.debit) or None, flt(r.credit) or None, bal])
+	debits, credits = sum(flt(r.debit) for r in lines), sum(flt(r.credit) for r in lines)
+	rows.append([t, _("Closing balance"), "", "", debits or None, credits or None, bal])
+	open_inv = _sql("""select name, bill_no, posting_date, due_date, grand_total, outstanding_amount,
+		datediff(%(today)s, due_date) days_over from `tabPurchase Invoice`
+		where docstatus=1 and company=%(company)s and supplier=%(party)s and outstanding_amount != 0
+		order by due_date, posting_date""", p)
+	overdue = sum(flt(r.outstanding_amount) for r in open_inv if cint(r.days_over) > 0)
+	return {
+		"kpis": [
+			{"label": _("Opening balance"), "value": opening, "type": "currency"},
+			{"label": _("Invoiced"), "value": credits, "type": "currency"},
+			{"label": _("Paid / returned"), "value": debits, "type": "currency"},
+			{"label": _("Closing balance"), "value": bal, "type": "currency"},
+			{"label": _("Overdue today"), "value": overdue, "type": "currency"},
+		],
+		"charts": [],
+		"tables": [
+			{"title": _("Statement of account: {0}").format(name),
+			 "columns": [_("Date"), _("Type"), _("Document"), _("Details"), _("Debit (paid)"), _("Credit (invoiced)"), _("Balance")],
+			 "types": ["date", "text", "text", "text", "currency", "currency", "currency"], "rows": rows},
+			{"title": _("Open invoices"),
+			 "columns": [_("Invoice"), _("Supplier no."), _("Date"), _("Due"), _("Amount"), _("Outstanding"), _("Days overdue")],
+			 "types": ["text", "text", "date", "date", "currency", "currency", "int"],
+			 "rows": [[r.name, r.bill_no, r.posting_date, r.due_date, r.grand_total, r.outstanding_amount, max(cint(r.days_over), 0) or None]
+					  for r in open_inv]},
+		],
+		"note": _("From the accounting ledger of {0} (Purchase Invoices, debit notes, Payment Entries and Journal Entries). "
+				  "Balance = what is owed to the supplier; a negative balance is an advance or credit with them.").format(o.company),
 	}

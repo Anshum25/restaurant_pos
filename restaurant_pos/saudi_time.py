@@ -12,6 +12,20 @@ Pure Python (no Frappe import) so it can be unit-tested without a bench.
 import math
 from datetime import date, timedelta
 
+MONTHS_SHORT = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+
+def fmt_date(d, year=True):
+	"""A date in the POS's one format, "08 Dec 2026" (rpos.js RP_DATE), whatever the server locale or
+	System Settings say. Accepts a date / datetime or a "YYYY-MM-DD..." string; "" for nothing."""
+	if not d:
+		return ""
+	if isinstance(d, str):
+		d = date.fromisoformat(d[:10])
+	out = f"{d.day:02d} {MONTHS_SHORT[d.month - 1]}"
+	return f"{out} {d.year}" if year else out
+
+
 # Riyadh (used when an outlet has no coordinates)
 DEFAULT_LAT = 24.7136
 DEFAULT_LNG = 46.6753
@@ -140,7 +154,11 @@ def hijri(day):
 
 def hijri_label(day):
 	y, m, d = hijri(day)
-	return f"{d} {HIJRI_MONTHS[m - 1]} {y}"
+	try:  # translated on the Arabic screen; this module also works without frappe
+		from frappe import _
+	except ImportError:
+		_ = str
+	return f"{d} {_(HIJRI_MONTHS[m - 1])} {y}"
 
 
 HIJRI_SOURCE = "Umm al-Qura" if _Gregorian is not None else "arithmetic Hijri calendar (may differ by one day)"

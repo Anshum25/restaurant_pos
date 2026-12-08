@@ -12,3 +12,7 @@ restaurant_pos.patches.saudi_menu_retry
 restaurant_pos.patches.saudi_timezone
 restaurant_pos.patches.prayer_schedule
 restaurant_pos.patches.moyasar_setup
+restaurant_pos.patches.riyadh_everywhere
+restaurant_pos.patches.merge_dessert_stations
+restaurant_pos.patches.remove_indian_branch
+restaurant_pos.patches.delete_empty_orders

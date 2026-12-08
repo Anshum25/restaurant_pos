@@ -12,7 +12,10 @@
   "amount",
   "reference",
   "is_credit",
-  "payment_entry"
+  "payment_entry",
+  "approval_code",
+  "card_last4",
+  "terminal"
  ],
  "fields": [
   {
@@ -46,13 +49,29 @@
    "label": "Payment Entry",
    "options": "Payment Entry",
    "read_only": 1
+  },
+  {
+   "fieldname": "approval_code",
+   "fieldtype": "Data",
+   "label": "Approval code"
+  },
+  {
+   "fieldname": "card_last4",
+   "fieldtype": "Data",
+   "label": "Card last 4",
+   "length": 4
+  },
+  {
+   "fieldname": "terminal",
+   "fieldtype": "Data",
+   "label": "Terminal"
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 0,
  "istable": 1,
  "links": [],
- "modified": "2026-11-29 12:00:00.000000",
+ "modified": "2026-12-08 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Bill Payment",

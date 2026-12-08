@@ -24,7 +24,12 @@
   "total_difference",
   "closing_notes",
   "sb_pay",
-  "payments"
+  "payments",
+  "sb_count",
+  "cash_count",
+  "cash_refunds",
+  "cb_count",
+  "variance_approved_by"
  ],
  "fields": [
   {
@@ -126,13 +131,42 @@
    "fieldtype": "Table",
    "label": "Payment Modes",
    "options": "RPOS Shift Payment"
+  },
+  {
+   "fieldname": "sb_count",
+   "fieldtype": "Section Break",
+   "label": "Drawer count"
+  },
+  {
+   "fieldname": "cash_count",
+   "fieldtype": "Code",
+   "label": "Denomination count (JSON)",
+   "options": "JSON",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cash_refunds",
+   "fieldtype": "Currency",
+   "label": "Cash refunds paid out",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_count",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "variance_approved_by",
+   "fieldtype": "Link",
+   "label": "Variance approved by",
+   "options": "RPOS Staff",
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 0,
  "istable": 0,
  "links": [],
- "modified": "2026-11-29 12:30:00.000000",
+ "modified": "2026-12-08 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Shift",

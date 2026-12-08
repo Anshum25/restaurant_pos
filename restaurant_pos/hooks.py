@@ -18,7 +18,7 @@ add_to_apps_screen = [
 ]
 
 # POS users (Admin / Manager / Staff) stay inside the POS portal and never see the ERPNext desk
-app_include_js = ["/assets/restaurant_pos/js/rpos_guard.js?v=2"]
+app_include_js = ["/assets/restaurant_pos/js/rpos_guard.js?v=3"]
 app_include_css = ["/assets/restaurant_pos/css/rpos_guard.css"]
 
 # POS users land directly on /app/rpos after logging in at /login
@@ -52,9 +52,14 @@ scheduler_events = {
 		],
 		"*/15 * * * *": ["restaurant_pos.moyasar.reconcile.run"],
 	},
+	# Stock: retry bills whose recipe ingredients could not be taken out of stock (consumption.py)
+	"hourly": ["restaurant_pos.consumption.retry_failed_all"],
 	"daily": ["restaurant_pos.prayer.refresh_schedule", "restaurant_pos.eatapp.inbound.purge_pii",
 			  "restaurant_pos.channels.queue.purge"],
 }
 
 # Grubtech posts to <our base URL>/orders and /orders/{id}/cancelled, so /grubtech/... is served by our own handler
 page_renderer = ["restaurant_pos.channels.grubtech.GrubtechRenderer"]
+
+# version stamp for the POS asset URLs (see api.extend_bootinfo)
+extend_bootinfo = "restaurant_pos.api.extend_bootinfo"

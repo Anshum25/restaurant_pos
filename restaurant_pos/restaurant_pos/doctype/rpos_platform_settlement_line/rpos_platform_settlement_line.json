@@ -1,0 +1,113 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-08 15:00:00.000000",
+ "custom": 0,
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "external_order_id",
+  "order",
+  "order_date",
+  "gross",
+  "pos_amount",
+  "commission",
+  "other_fees",
+  "vat_on_fees",
+  "net_payout",
+  "expected_commission",
+  "difference",
+  "match_status",
+  "note"
+ ],
+ "fields": [
+  {
+   "fieldname": "external_order_id",
+   "fieldtype": "Data",
+   "label": "Platform order ID",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "order",
+   "fieldtype": "Link",
+   "label": "POS order",
+   "options": "RPOS Order",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "order_date",
+   "fieldtype": "Date",
+   "label": "Order date"
+  },
+  {
+   "fieldname": "gross",
+   "fieldtype": "Currency",
+   "label": "Gross",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "pos_amount",
+   "fieldtype": "Currency",
+   "label": "POS amount"
+  },
+  {
+   "fieldname": "commission",
+   "fieldtype": "Currency",
+   "label": "Commission charged",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "other_fees",
+   "fieldtype": "Currency",
+   "label": "Other fees"
+  },
+  {
+   "fieldname": "vat_on_fees",
+   "fieldtype": "Currency",
+   "label": "VAT on fees"
+  },
+  {
+   "fieldname": "net_payout",
+   "fieldtype": "Currency",
+   "label": "Net payout"
+  },
+  {
+   "fieldname": "expected_commission",
+   "fieldtype": "Currency",
+   "label": "Expected commission",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "difference",
+   "fieldtype": "Currency",
+   "label": "Difference",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "match_status",
+   "fieldtype": "Select",
+   "label": "Match",
+   "options": "Matched\nNot in POS\nAmount differs\nMissing from statement",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "note",
+   "fieldtype": "Data",
+   "label": "Note"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "issingle": 0,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-08 15:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Restaurant POS",
+ "name": "RPOS Platform Settlement Line",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

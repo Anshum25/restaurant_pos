@@ -14,6 +14,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, getdate, now_datetime, nowdate
 
+from restaurant_pos import erp_sync
 from restaurant_pos.api import ADMIN, MANAGER, _as_system, _json, _log, _outlet, _publish, _staff
 from restaurant_pos.backoffice import create_item, unique_item_code
 
@@ -97,17 +98,117 @@ def list_materials(txt=None, low_only=0):
 	costs = current_rates([r.item for r in rows], [o.warehouse])
 	suppliers = dict(frappe.get_all("Supplier", filters={"name": ["in", [r.default_supplier for r in rows if r.default_supplier] or [""]]},
 									fields=["name", "supplier_name"], as_list=True))
+	items = {i.name: i for i in frappe.get_all("Item", filters={"name": ["in", [r.item for r in rows] or [""]]},
+											  fields=["name", "disabled", "is_stock_item"])}
 	out = []
 	for r in rows:
+		it = items.get(r.item)
+		# a material ERPNext cannot receive into the store (a menu dish picked by mistake, a disabled item)
+		r.blocked = (_("Item missing in ERPNext") if not it else _("Disabled in ERPNext") if it.disabled
+					 else _("Not a stock item") if not it.is_stock_item else None)
 		r.on_hand = flt(stock.get(r.item))
 		r.cost = costs[r.item][0] if r.item in costs else 0.0  # current cost per unit (stock value, else last rate)
 		r.supplier_name = suppliers.get(r.default_supplier)
 		r.suggest = max(0, flt(r.par_level) - r.on_hand) if flt(r.par_level) else 0
 		r.low = bool(flt(r.par_level)) and r.on_hand < flt(r.par_level) * 0.5
-		if cint(low_only) and not r.suggest:
+		if cint(low_only) and (not r.suggest or r.blocked):
 			continue
 		out.append(r)
+	if txt and not cint(low_only):
+		out = [r for r in out if not (r.blocked and r.blocked != _("Not a stock item"))]  # disabled / missing: hide
+		out.extend(_erp_items(txt, {r.item for r in rows}, o.warehouse))
 	return out
+
+
+def _erp_items(txt, skip, warehouse, limit=30):
+	"""ERPNext Items that can be bought but are not raw materials of the POS yet. Picking one in a request or a
+	purchase registers it as a raw material (see _ensure_raw_material)."""
+	rows = frappe.get_all(
+		"Item",
+		# stock items, plus menu items without a recipe (they may be bought ready-made: water, laban...; they come
+		# back "blocked" until an Admin marks them so, see make_stock_item). Dishes cooked from a recipe never do.
+		filters={"disabled": 0, "has_variants": 0, "is_fixed_asset": 0, "name": ["not in", (list(skip) + _not_buyable()) or [""]]},
+		or_filters={"item_name": ["like", f"%{txt}%"], "name": ["like", f"%{txt}%"]},
+		fields=["name", "item_name", "item_group", "stock_uom", "last_purchase_rate", "valuation_rate", "is_stock_item",
+				"is_purchase_item"],
+		order_by="is_stock_item desc, is_purchase_item desc, item_name asc", limit=limit,
+	)
+	stock = _stock_map([r.name for r in rows], warehouse)
+	return [frappe._dict(name=None, item=r.name, item_name=r.item_name, item_name_ar=None, category=r.item_group,
+						 blocked=None if r.is_stock_item else _("Not a stock item"),
+						 uom=r.stock_uom, default_supplier=None, last_rate=flt(r.last_purchase_rate) or flt(r.valuation_rate),
+						 cost=flt(r.valuation_rate) or flt(r.last_purchase_rate), par_level=0, on_hand=flt(stock.get(r.name)),
+						 suggest=0, low=False, from_erp=1)
+			for r in rows]
+
+
+def _not_buyable():
+	"""Items never offered for buying: dishes with a recipe (buy their ingredients) and the service / packaging
+	charge items."""
+	from restaurant_pos.ksa import coa
+
+	return frappe.get_all("BOM", filters={"is_active": 1, "docstatus": 1}, pluck="item", distinct=True) + [c[0] for c in coa.CHARGE_ITEMS.values()]
+
+
+def _check_buyable(item):
+	"""ERPNext only receives stock items that are purchase items: refuse dishes and disabled items up front (they
+	used to be ordered fine and then fail at receiving), and switch on "purchase item" for a stock item if needed."""
+	it = frappe.db.get_value("Item", item, ["item_name", "disabled", "is_stock_item", "is_purchase_item"], as_dict=True)
+	if not it:
+		frappe.throw(_("Item {0} does not exist").format(item))
+	if it.disabled:
+		frappe.throw(_("{0} is disabled in ERPNext. Enable the item or choose another material").format(it.item_name))
+	if not it.is_stock_item:
+		frappe.throw(_("{0} is not a stock item (a menu dish or a service), so it cannot be bought into the store. Choose the raw material instead").format(it.item_name))
+	if not it.is_purchase_item:
+		frappe.db.set_value("Item", item, "is_purchase_item", 1)
+	return it
+
+
+def _ensure_raw_material(item):
+	"""An ERPNext Item used in a request or purchase becomes a raw material of the POS (par levels, last rate)."""
+	_check_buyable(item)
+	if frappe.db.exists("RPOS Raw Material", item):
+		return
+	it = frappe.db.get_value("Item", item, ["item_name", "stock_uom", "item_group", "disabled", "last_purchase_rate",
+											"valuation_rate"], as_dict=True)
+	frappe.get_doc({"doctype": "RPOS Raw Material", "item": item, "item_name": it.item_name, "uom": it.stock_uom,
+					"category": it.item_group, "last_rate": flt(it.last_purchase_rate) or flt(it.valuation_rate)}).insert(
+		ignore_permissions=True)
+
+
+@frappe.whitelist(methods=["POST"])
+def make_stock_item(item):
+	"""A menu item bought ready-made (bottled water, laban, soft drinks): turn its ERPNext Item into a stock item that
+	is bought and sold, so it can be ordered and received into the store. On a sale it then leaves the store itself
+	(consumption.ingredients). ERPNext only allows this while the item has no submitted transactions."""
+	_staff(None, ADMIN)
+	it = frappe.db.get_value("Item", item, ["item_name", "disabled", "is_stock_item", "is_fixed_asset", "has_variants"], as_dict=True)
+	if not it:
+		frappe.throw(_("Item {0} does not exist").format(item))
+	if it.disabled:
+		frappe.throw(_("{0} is disabled in ERPNext").format(it.item_name))
+	if it.is_fixed_asset or it.has_variants:
+		frappe.throw(_("{0} cannot be a stock item").format(it.item_name))
+	if frappe.db.exists("BOM", {"item": item, "docstatus": 1, "is_active": 1}):
+		frappe.throw(_("{0} is made from a recipe in the kitchen: order its ingredients instead").format(it.item_name))
+	if not it.is_stock_item:
+		def convert():
+			doc = frappe.get_doc("Item", item)
+			doc.is_stock_item = 1
+			doc.is_purchase_item = 1
+			doc.save(ignore_permissions=True)
+
+		try:
+			_as_system(convert)
+		except frappe.ValidationError as e:
+			frappe.clear_messages()
+			frappe.throw(_("ERPNext cannot make {0} a stock item: {1}. Create a separate material for it instead (Add material).")
+						 .format(it.item_name, frappe.utils.strip_html(str(e))[:250]))
+	else:
+		frappe.db.set_value("Item", item, "is_purchase_item", 1)
+	_ensure_raw_material(item)
+	return True
 
 
 @frappe.whitelist()
@@ -147,6 +248,7 @@ def _material_rows(lines, rate_field="rate"):
 		qty = flt(ln.get("qty"))
 		if not item or qty <= 0:
 			continue
+		_ensure_raw_material(item)
 		m = frappe.db.get_value("RPOS Raw Material", item, ["item_name", "uom", "last_rate"], as_dict=True)
 		if not m:
 			frappe.throw(_("{0} is not a raw material").format(item))
@@ -184,8 +286,9 @@ def create_material_request(items, priority="Normal", required_by=None, notes=No
 			"items": [dict(r, approved_qty=r["qty"]) for r in _material_rows(_json(items, []))],
 		}
 	).insert(ignore_permissions=True)
+	erp_note = erp_sync.mr_raised(doc, o)
 	_publish(o.name, "purchasing", request=doc.name, status="Pending", by=staff.name, who=staff.staff_name)
-	return _mr_dict(doc)
+	return dict(_mr_dict(doc), erp_note=erp_note)
 
 
 @frappe.whitelist()
@@ -262,8 +365,9 @@ def decide_material_request(name, action, items=None, note=None):
 	doc.approved_on = now_datetime()
 	doc.decision_note = note or None
 	doc.save(ignore_permissions=True)
+	erp_note = erp_sync.mr_approved(doc, _outlet(doc.outlet)) if doc.status == "Approved" else erp_sync.mr_dropped(doc)
 	_publish(doc.outlet, "purchasing", request=doc.name, status=doc.status, by=staff.name, who=staff.staff_name)
-	return _mr_dict(doc)
+	return dict(_mr_dict(doc), erp_note=erp_note)
 
 
 @frappe.whitelist()
@@ -276,6 +380,7 @@ def cancel_material_request(name):
 		frappe.throw(_("Only the requester or an Admin can cancel this request"))
 	doc.status = "Cancelled"
 	doc.save(ignore_permissions=True)
+	erp_sync.mr_dropped(doc)
 	_publish(doc.outlet, "purchasing", request=doc.name, status="Cancelled", by=staff.name)
 	return True
 
@@ -322,8 +427,11 @@ def create_purchase(supplier, items, expected_date=None, notes=None, material_re
 		mr.status = "Ordered"
 		mr.purchase = doc.name
 		mr.save(ignore_permissions=True)
+	erp_note = erp_sync.po_placed(doc, o, mr)
+	if erp_note:
+		frappe.db.set_value("RPOS Purchase", doc.name, "stock_note", erp_note, update_modified=False)
 	_publish(o.name, "purchasing", purchase=doc.name, status="Ordered", by=staff.name)
-	return _purchase_dict(doc)
+	return dict(_purchase_dict(doc), erp_note=erp_note)
 
 
 @frappe.whitelist()
@@ -357,53 +465,89 @@ def get_purchase(name):
 	return _purchase_dict(doc)
 
 
+OPEN_PURCHASE = ("Ordered", "Partly Received")
+
+
 @frappe.whitelist()
-def receive_purchase(name, items=None):
-	"""Goods arrived. Records received quantities and posts an ERPNext Purchase Receipt (stock in)."""
+def receive_purchase(name, items=None, supplier_invoice_no=None, close=0):
+	"""Goods arrived: one delivery of a purchase. Records the quantities of THIS delivery and posts an ERPNext
+	Purchase Receipt for them (stock in), then its Purchase Invoice (supplier payable + input VAT) when the outlet
+	posts invoices.
+
+	`items` = [{name: purchase item row, received_qty: qty in this delivery, rate}]; rows left out get what is still
+	open. A purchase with quantities still to come stays "Partly Received" and can be received again; `close=1` (or
+	everything delivered) marks it "Received", and what never came is simply not received."""
 	staff = _staff(None, MANAGER)
 	doc = frappe.get_doc("RPOS Purchase", name, for_update=True)
 	if doc.outlet != _outlet().name:
 		frappe.throw(_("This purchase belongs to another outlet"))
 	o = _outlet(doc.outlet)
-	if doc.status != "Ordered":
+	if doc.status not in OPEN_PURCHASE:
 		frappe.throw(_("Purchase {0} is {1}").format(doc.name, doc.status))
 	got = {r.get("name"): r for r in _json(items, [])}
+	now = {}
 	for it in doc.items:
+		left = max(0, flt(it.qty) - flt(it.received_qty))
 		r = got.get(it.name)
-		it.received_qty = max(0, flt(r.get("received_qty"))) if r else flt(it.qty)
+		qty = max(0, flt(r.get("received_qty"))) if r and r.get("received_qty") not in (None, "") else left
 		if r and r.get("rate") not in (None, ""):
 			it.rate = flt(r.get("rate"))
-	if not any(flt(it.received_qty) > 0 for it in doc.items):
+		if qty > 0:
+			now[it.name] = qty
+			it.received_qty = flt(flt(it.received_qty) + qty, 6)
+	if not now:
 		frappe.throw(_("Enter the received quantities"))
-	doc.status = "Received"
+	complete = cint(close) or all(flt(it.received_qty) >= flt(it.qty) for it in doc.items)
+	doc.status = "Received" if complete else "Partly Received"
+	inv_no = (supplier_invoice_no or "").strip()[:140] or None
+	if inv_no and doc.meta.has_field("supplier_invoice_no"):
+		doc.supplier_invoice_no = inv_no
 	doc.received_by = staff.name
 	doc.received_on = now_datetime()
 	for it in doc.items:
-		if flt(it.rate):
+		if flt(it.rate) and it.name in now:
 			frappe.db.set_value("RPOS Raw Material", it.item, "last_rate", flt(it.rate), update_modified=False)
 
+	net = flt(sum(now[it.name] * flt(it.rate) for it in doc.items if it.name in now), 2)
+	delivery = {"received_on": doc.received_on, "received_by": staff.name, "supplier_invoice_no": inv_no,
+				"net_amount": net, "grand_amount": flt(net * (1 + flt(doc.tax_rate) / 100), 2),
+				"lines": ", ".join(f"{now[it.name]:g} x {it.item_name or it.item}" for it in doc.items if it.name in now)[:1000]}
 	note = None
 	if cint(o.get("post_purchase_receipt")) and o.warehouse:
 		frappe.db.savepoint("rpos_pr")
 		try:
-			doc.purchase_receipt = _as_system(_make_purchase_receipt, doc, o)
+			doc.purchase_receipt = _as_system(_make_purchase_receipt, doc, o, now)
+			delivery["purchase_receipt"] = doc.purchase_receipt
 			frappe.db.set_value("Purchase Receipt", doc.purchase_receipt, "owner", frappe.session.user, update_modified=False)
 			note = _("Stock updated: Purchase Receipt {0}").format(doc.purchase_receipt)
+			if cint(o.get("post_purchase_invoice")) and doc.meta.has_field("purchase_invoice"):
+				from restaurant_pos.ksa.posting import purchase_invoice
+
+				doc.purchase_invoice = _as_system(purchase_invoice, doc, o)
+				delivery["purchase_invoice"] = doc.purchase_invoice
+				frappe.db.set_value("Purchase Invoice", doc.purchase_invoice, "owner", frappe.session.user, update_modified=False)
+				note += ". " + _("Supplier payable and input VAT: Purchase Invoice {0}").format(doc.purchase_invoice)
 		except Exception as e:
 			frappe.db.rollback(save_point="rpos_pr")
 			frappe.clear_messages()
 			frappe.log_error(title=f"Restaurant POS: Purchase Receipt for {doc.name} failed")
 			note = _("Received in POS, but ERPNext stock was not updated: {0}").format(frappe.utils.strip_html(str(e))[:300])
+	delivery["stock_note"] = note
+	if doc.meta.has_field("deliveries"):
+		doc.append("deliveries", delivery)
 	doc.stock_note = note
 	doc.save(ignore_permissions=True)
+	erp_sync.po_received(doc)  # closed short: close the rest of the ERPNext order
 	if doc.material_request:
 		frappe.db.set_value("RPOS Material Request", doc.material_request, "status", "Received")
-	_log("Staff Change", o.name, staff.name, amount=doc.grand_total, details=f"Received purchase {doc.name}")
-	_publish(o.name, "purchasing", purchase=doc.name, status="Received", by=staff.name)
+	_log("Staff Change", o.name, staff.name, amount=delivery["grand_amount"],
+		 details=f"Received purchase {doc.name} ({doc.status}): {delivery['lines']}"[:500])
+	_publish(o.name, "purchasing", purchase=doc.name, status=doc.status, by=staff.name)
 	return _purchase_dict(doc)
 
 
-def _make_purchase_receipt(doc, o):
+def _make_purchase_receipt(doc, o, qtys=None):
+	"""Purchase Receipt for one delivery: `qtys` = {purchase item row: qty} (default: each row's received qty)."""
 	pr = frappe.new_doc("Purchase Receipt")
 	pr.company = o.company
 	pr.supplier = doc.supplier
@@ -417,13 +561,18 @@ def _make_purchase_receipt(doc, o):
 	pr.currency = currency
 	pr.buying_price_list = frappe.db.get_value("Price List", {"buying": 1, "enabled": 1, "currency": currency}, "name")
 	for it in doc.items:
-		if flt(it.received_qty) <= 0:
+		qty = flt(qtys.get(it.name)) if qtys is not None else flt(it.received_qty)
+		if qty <= 0:
 			continue
-		row = {"item_code": it.item, "qty": it.received_qty, "rate": it.rate, "warehouse": o.warehouse,
+		row = {"item_code": it.item, "qty": qty, "rate": it.rate, "warehouse": o.warehouse,
 			   "uom": frappe.db.get_value("Item", it.item, "stock_uom"), "conversion_factor": 1}
 		if o.cost_center:
 			row["cost_center"] = o.cost_center
 		pr.append("items", row)
+	erp_sync.link_receipt(pr, doc)  # received against the ERPNext Purchase Order
+	from restaurant_pos.ksa.posting import purchase_taxes
+
+	purchase_taxes(pr, o, doc.tax_rate)
 	pr.set_missing_values()
 	if pr.get("price_list_currency") and pr.price_list_currency != currency:
 		pr.buying_price_list = None
@@ -436,15 +585,63 @@ def _make_purchase_receipt(doc, o):
 
 
 @frappe.whitelist()
-def cancel_purchase(name, reason=None):
+def cancel_purchase(name, reason=None, cancel_postings=0):
+	"""Cancel an open purchase. One that was already (partly) received has posted ERPNext documents: it is only
+	cancelled with `cancel_postings=1`, which cancels its Purchase Invoices and Purchase Receipts too (the stock goes
+	back out). A paid invoice, or stock already used, makes ERPNext refuse and nothing changes."""
 	staff = _staff(None, ADMIN)
 	doc = frappe.get_doc("RPOS Purchase", name, for_update=True)
-	if doc.status not in ("Draft", "Ordered"):
+	if doc.outlet != _outlet().name:
+		frappe.throw(_("This purchase belongs to another outlet"))
+	if doc.status not in ("Draft", *OPEN_PURCHASE):
 		frappe.throw(_("Only open purchases can be cancelled"))
+	posted = _postings(doc)
+	if posted and not cint(cancel_postings):
+		frappe.throw(_("Purchase {0} already has posted documents ({1}). Cancel them as well, or receive the rest and close it.")
+					 .format(doc.name, ", ".join(n for _dt, n in posted)), title=_("Already received"))
+	for dt, n in posted:  # invoices first, then the receipts they came from
+		if frappe.db.get_value(dt, n, "docstatus") == 1:
+			_as_system(lambda d, x: frappe.get_doc(d, x).cancel(), dt, n)
+	erp_note = erp_sync.po_cancelled(doc)
+	if erp_note:
+		frappe.throw(erp_note)
 	doc.status = "Cancelled"
 	doc.notes = "\n".join(x for x in (doc.notes, _("Cancelled: {0}").format(reason or "")) if x)
+	if posted:
+		doc.stock_note = _("Cancelled with {0}").format(", ".join(n for _dt, n in posted))[:1000]
 	doc.save(ignore_permissions=True)
 	if doc.material_request:
 		frappe.db.set_value("RPOS Material Request", doc.material_request, {"status": "Approved", "purchase": None})
+	if posted:
+		_log("Accounting", doc.outlet, staff.name, amount=doc.grand_total,
+			 details=f"Cancelled purchase {doc.name} and {', '.join(n for _dt, n in posted)}"[:500])
 	_publish(doc.outlet, "purchasing", purchase=doc.name, status="Cancelled", by=staff.name)
 	return True
+
+
+def _postings(doc):
+	"""Submitted Purchase Invoices then Purchase Receipts of a POS purchase, every delivery included."""
+	pis, prs = [], []
+	for d in [doc, *(doc.get("deliveries") or [])]:
+		if d.get("purchase_invoice") and d.purchase_invoice not in pis:
+			pis.append(d.purchase_invoice)
+		if d.get("purchase_receipt") and d.purchase_receipt not in prs:
+			prs.append(d.purchase_receipt)
+	out = [("Purchase Invoice", n) for n in pis] + [("Purchase Receipt", n) for n in prs]
+	return [(dt, n) for dt, n in out if frappe.db.get_value(dt, n, "docstatus") == 1]
+
+
+@frappe.whitelist()
+def supplier_payment_info(supplier):
+	"""For the Pay supplier dialog: what is owed (open purchase invoices) and the payment methods to pay from."""
+	_staff(None, ADMIN)
+	o = _outlet()
+	if not frappe.db.exists("Supplier", supplier):
+		frappe.throw(_("Supplier not found"))
+	inv = frappe.db.sql("""select name, bill_no, posting_date, due_date, outstanding_amount from `tabPurchase Invoice`
+		where docstatus=1 and company=%s and supplier=%s and outstanding_amount > 0 order by due_date, posting_date""",
+						(o.company, supplier), as_dict=True)
+	cash = [m.mode_of_payment for m in o.payment_modes if not m.is_credit]
+	bank = frappe.get_all("Mode of Payment", filters={"enabled": 1, "type": ["in", ["Bank", "Cash"]]}, pluck="name")
+	return {"supplier": supplier, "supplier_name": frappe.db.get_value("Supplier", supplier, "supplier_name"),
+			"due": flt(sum(flt(r.outstanding_amount) for r in inv), 2), "invoices": inv, "modes": list(dict.fromkeys(bank + cash))}

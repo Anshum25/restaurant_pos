@@ -27,7 +27,9 @@
   "height",
   "sb_eatapp",
   "eatapp_table_id",
-  "eatapp_table_name"
+  "eatapp_table_name",
+  "sb_qr",
+  "qr_token"
  ],
  "fields": [
   {
@@ -150,13 +152,26 @@
    "fieldname": "eatapp_table_name",
    "fieldtype": "Data",
    "label": "Eat App Table Name"
+  },
+  {
+   "fieldname": "sb_qr",
+   "fieldtype": "Section Break",
+   "label": "QR ordering"
+  },
+  {
+   "fieldname": "qr_token",
+   "fieldtype": "Data",
+   "label": "QR token",
+   "read_only": 1,
+   "unique": 1,
+   "no_copy": 1
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 0,
  "istable": 0,
  "links": [],
- "modified": "2026-12-02 12:00:00.000000",
+ "modified": "2026-12-08 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Table",

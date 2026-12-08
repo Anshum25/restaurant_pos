@@ -1,6 +1,18 @@
 // Keeps Restaurant POS users inside the POS portal: they never see the ERPNext desk.
 // System Managers (and Administrator) are not affected.
 (function () {
+	// A POS update must reach the tills at once. The desk keeps the page script (rpos.js) in localStorage until the
+	// next `bench build` or for two days; the boot stamp of the POS files (api.extend_bootinfo) changes with every
+	// update, so the kept copy is dropped then and the page is fetched fresh.
+	try {
+		const v = window.frappe && frappe.boot && frappe.boot.rpos_asset_v;
+		if (v && localStorage.getItem("rpos_asset_v") !== v) {
+			localStorage.removeItem("_page:rpos");
+			localStorage.setItem("rpos_asset_v", v);
+		}
+	} catch (e) {
+		/* private mode: nothing is kept anyway */
+	}
 	const POS_ROLES = ["RPOS Admin", "RPOS Manager", "RPOS User", "RPOS Cashier", "RPOS Waiter", "RPOS Kitchen"];
 	function pos_only() {
 		const roles = (frappe.boot && frappe.boot.user && frappe.boot.user.roles) || [];

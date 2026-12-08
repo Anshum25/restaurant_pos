@@ -26,7 +26,8 @@
   "kot_status",
   "voided",
   "void_qty",
-  "void_reason"
+  "void_reason",
+  "from_qr"
  ],
  "fields": [
   {
@@ -142,13 +143,19 @@
    "fieldname": "void_reason",
    "fieldtype": "Data",
    "label": "Void Reason"
+  },
+  {
+   "fieldname": "from_qr",
+   "fieldtype": "Check",
+   "label": "Ordered by guest (QR)",
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 0,
  "istable": 1,
  "links": [],
- "modified": "2026-11-29 12:00:00.000000",
+ "modified": "2026-12-08 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Order Item",

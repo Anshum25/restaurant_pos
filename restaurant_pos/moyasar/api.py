@@ -28,7 +28,7 @@ from werkzeug.utils import redirect
 
 from restaurant_pos.moyasar import guards, processing, setup
 from restaurant_pos.moyasar.client import MoyasarClient, MoyasarError
-from restaurant_pos.moyasar.utils import is_safe_id, mask, to_halalas
+from restaurant_pos.moyasar.utils import from_halalas, is_safe_id, mask, to_halalas
 
 SUPPORTED_REFERENCES = ("RPOS Bill", "Sales Invoice")
 MIN_AMOUNT_HALALAS = 100  # Moyasar Form minimum (1.00 SAR)
@@ -307,10 +307,21 @@ def refund_payment(moyasar_payment_name: str, amount: float | str | None = None)
 	"""POST /payments/:id/refund (documented by Moyasar). Full refund by default. Managers / accounts only.
 	The ERPNext side (credit note / cancelling the Payment Entry) stays a manual, flagged step."""
 	_require_roles(REFUND_ROLES)
+	return gateway_refund(moyasar_payment_name, amount)
+
+
+def refund_left(row) -> int:
+	"""Minor units still refundable on a Moyasar Payment row."""
+	return int(row.captured_halalas or row.amount_halalas) - int(row.refunded_halalas or 0)
+
+
+def gateway_refund(moyasar_payment_name: str, amount: float | str | None = None) -> dict:
+	"""Refund at Moyasar. No role check: callers check it (refund_payment above; the POS refund of a bill after a
+	manager approved it, ksa.posting.refund_bill). Raises when Moyasar refuses, so the caller's transaction rolls back."""
 	row = frappe.get_doc("Moyasar Payment", moyasar_payment_name, for_update=True)
 	if row.status not in ("Paid", "Captured", "Amount Mismatch") or (row.api_status or "") not in ("paid", "captured"):
 		frappe.throw(_("Only a paid or captured payment can be refunded (this one is {0}).").format(_(row.status)))
-	left = int(row.captured_halalas or row.amount_halalas) - int(row.refunded_halalas or 0)
+	left = refund_left(row)
 	halalas = left if amount in (None, "") else to_halalas(amount, row.currency)
 	if halalas <= 0 or halalas > left:
 		frappe.throw(_("Refund amount must be between 0.01 and {0}.").format(left / 100))
@@ -322,6 +333,9 @@ def refund_payment(moyasar_payment_name: str, amount: float | str | None = None)
 			frappe.throw(_("Moyasar could not refund the payment: {0}").format(e.message))
 		payment = client.fetch_payment(row.moyasar_id)
 	processing.process_payment_result(payment)
+	if int(frappe.db.get_value("Moyasar Payment", row.name, "refunded_halalas") or 0) < int(row.refunded_halalas or 0) + halalas:
+		frappe.throw(_("Moyasar did not confirm the refund of {0}. Check the payment in the Moyasar dashboard.").format(
+			from_halalas(halalas, row.currency)))
 	return _status(row.name)
 
 

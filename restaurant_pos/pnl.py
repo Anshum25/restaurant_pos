@@ -23,10 +23,11 @@ from datetime import timedelta
 
 import frappe
 from frappe import _
-from frappe.utils import add_days, add_years, cint, flt, formatdate, getdate
+from frappe.utils import add_days, add_years, cint, flt, getdate
 
 from restaurant_pos import insights as ins
 from restaurant_pos import saudi_time as st
+from restaurant_pos.saudi_time import fmt_date
 
 ALL = "__all__"
 CHANNELS = ("Dine-in", "Takeaway", "Delivery")
@@ -254,10 +255,11 @@ class _Book:
 			self.add("waste", r.outlet, r.d, flt(r.qty) * costs.get(r.item_code, 0))
 		wh = self._warehouses()
 		if wh:
-			for r in ins._sql("""select se.posting_date d, sed.s_warehouse wh, coalesce(sum(sed.amount), 0) amount
+			for r in ins._sql(f"""select se.posting_date d, sed.s_warehouse wh, coalesce(sum(sed.amount), 0) amount
 				from `tabStock Entry` se join `tabStock Entry Detail` sed on sed.parent=se.name
 				where se.docstatus=1 and se.stock_entry_type=%(wtype)s and sed.s_warehouse in %(whs)s
-				and se.posting_date between %(from)s and %(to)s group by se.posting_date, sed.s_warehouse""",
+				and se.posting_date between %(from)s and %(to)s and {ins.NOT_VOID_WASTE}
+				group by se.posting_date, sed.s_warehouse""",
 							  dict(self.p, wtype=ins.WASTE_ENTRY_TYPE, whs=tuple(wh))):
 				outlet = wh.get(r.wh)
 				self.add("waste", outlet, r.d, flt(r.amount) * self.alloc(outlet))
@@ -279,9 +281,9 @@ class _Book:
 			self.add("food", outlet, r.d, flt(r.value) * self.alloc(outlet))
 
 	def purchases(self):
-		for r in ins._sql("""select date(pu.received_on) d, pu.outlet, coalesce(sum(pu.net_total), 0) amount from `tabRPOS Purchase` pu
-			where pu.outlet in %(outlets)s and pu.status='Received' and date(pu.received_on) between %(from)s and %(to)s
-			group by date(pu.received_on), pu.outlet""", self.p):
+		for r in ins._sql(f"""select rcv.d, rcv.outlet, coalesce(sum(rcv.net), 0) amount from {ins.RECEIVED}
+			where rcv.outlet in %(outlets)s and rcv.d between %(from)s and %(to)s
+			group by rcv.d, rcv.outlet""", self.p):
 			self.add("food", r.outlet, r.d, flt(r.amount) * self.alloc(r.outlet))
 
 	# ----------------------------------------------------------------------- operating expenses
@@ -300,10 +302,25 @@ class _Book:
 					self.add("labor", owner, d, monthly / 30 * self.alloc(owner))
 
 	def platforms(self):
+		"""Platform costs: the commission and fees actually booked from platform statements (Journal Entries of
+		ksa.posting.settle_platform, on the Delivery Platform Commission account) when there are any for the outlet in
+		the period, otherwise the estimate from the agreed terms. accounting() leaves that account out, so it is
+		never counted twice."""
 		if self.channel not in ("", "Delivery"):
 			return
+		from restaurant_pos.channels.settlement import booked_commission
+
 		for x in self.outlets:
 			terms = {r.customer: r for r in x.get("delivery_platforms") or [] if r.customer}
+			ccs = _cc_tree(x.cost_center) if x.cost_center else None
+			acc, booked = booked_commission(x.company, self.f, self.t, ccs)
+			actual = sum(booked.values())
+			if actual:
+				for d, amount in booked.items():
+					self.add("commission", x.name, d, amount)
+				self.channels["Delivery"]["platform"] += actual
+				self.notes.append(_("{0}: delivery platform commission and fees are the amounts booked from platform statements "
+									"({1}); promo is still estimated from the terms.").format(x.outlet_name, acc))
 			if not terms:
 				continue
 			for r in ins._sql(f"""select b.posting_date d, b.customer, count(*) n, coalesce(sum({ins.BILL_NET}), 0) net
@@ -311,8 +328,9 @@ class _Book:
 				and b.posting_date between %(from)s and %(to)s and b.customer in %(c)s group by b.posting_date, b.customer""",
 							  dict(self.p, o=x.name, c=tuple(terms))):
 				tm = terms[r.customer]
-				parts = {"commission": flt(r.net) * flt(tm.commission_percent) / 100, "promo": flt(r.net) * flt(tm.promo_percent) / 100,
-						 "fees": cint(r.n) * flt(tm.cost_per_order)}
+				parts = {"promo": flt(r.net) * flt(tm.promo_percent) / 100}
+				if not actual:
+					parts.update({"commission": flt(r.net) * flt(tm.commission_percent) / 100, "fees": cint(r.n) * flt(tm.cost_per_order)})
 				for line, amount in parts.items():
 					self.add(line, x.name, r.d, amount)
 				self.channels["Delivery"]["platform"] += sum(parts.values())
@@ -323,6 +341,12 @@ class _Book:
 		if self.has_wages and frappe.db.table_exists("Salary Component Account"):
 			# labor already comes from staff wages: leave out the salary accounts so payroll is not counted twice
 			skip_accounts = set(frappe.db.sql_list("select distinct account from `tabSalary Component Account` where ifnull(account, '') != ''"))
+		from restaurant_pos.ksa import coa
+
+		for company in {x.company for x in self.outlets}:
+			acc = coa.account(company, "commission", False)
+			if acc:
+				skip_accounts.add(acc)  # platform commission is the delivery platform line (platforms()), not an expense here
 		every = frappe.get_all("RPOS Outlet", filters={"disabled": 0}, fields=["name", "outlet_name", "company", "cost_center"])
 		cc_of = {x.name: x.cost_center for x in every}
 		by_company = defaultdict(list)
@@ -547,7 +571,7 @@ def _r_pnl(o, f, t, fv=None):
 	# ----------------------------------------------------------------------- tables
 	tables = [{
 		"title": _("Profit & loss statement"),
-		"sub": _("{0} to {1}").format(formatdate(f), formatdate(t)),
+		"sub": _("{0} to {1}").format(fmt_date(f), fmt_date(t)),
 		"columns": columns, "types": types, "rows": rows, "row_cls": row_cls, "cls": "rp-pl", "neg_red": 1,
 	}]
 	if not fv["channel"] and cur.channels:

@@ -91,13 +91,17 @@ def ensure_roles():
 		if not frappe.db.exists("RPOS Discount Reason", reason):
 			frappe.get_doc({"doctype": "RPOS Discount Reason", "reason": reason}).insert(ignore_permissions=True)
 	ensure_wastage_type()
+	from restaurant_pos.consumption import ensure_entry_type
+
+	ensure_entry_type()
 	ensure_workforce_defaults()
 
 
 def ensure_workforce_defaults():
 	"""GOSI / levy defaults on sites that had RPOS Settings before these fields existed (never overwrites a value)."""
 	# tabSingles has no creation column, so query it directly (frappe.db.get_value would order by creation)
-	for field, value in (("gosi_saudi_percent", 12), ("gosi_expat_percent", 2), ("expat_levy", 800)):
+	for field, value in (("gosi_saudi_percent", 12), ("gosi_expat_percent", 2), ("expat_levy", 800), ("void_wastage_entry", 1),
+					   ("consume_stock_on_sale", 1)):
 		if not frappe.db.sql("select 1 from `tabSingles` where doctype=%s and field=%s", ("RPOS Settings", field)):
 			frappe.db.set_single_value("RPOS Settings", field, value)
 

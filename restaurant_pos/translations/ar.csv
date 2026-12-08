@@ -118,3 +118,2669 @@ This reservation is already {0},هذا الحجز {0} بالفعل
 Unknown action,إجراء غير معروف
 Invalid signature,توقيع غير صالح
 Eat App API token is not set,رمز إيت آب غير محدد
+ (first {0} shown), (يُعرض أول {0})
+ and , و
+"""{0}"" already exists with another code and will be there twice","""{0}"" موجود بالفعل برمز آخر وسيظهر مرتين"
+"""{0}"" is already on the menu with another code and will be there twice","""{0}"" موجود بالفعل في القائمة برمز آخر وسيظهر مرتين"
+"""{0}"" is not a payment amount","""{0}"" ليس مبلغ دفع صالحًا"
+"""{0}"" is not in Users: left out of the bills","""{0}"" غير موجود في المستخدمين: تم استبعاده من الفواتير"
+% of bill,% من الفاتورة
+% of revenue,% من الإيرادات
+% of their sales,% من مبيعاتهم
+% with add-ons,% مع إضافات
+(draft),(مسودة)
+(included),(مشمولة)
+(not in the file),(غير موجود في الملف)
+(not less than the adjusted net profit),(لا يقل عن صافي الربح المعدّل)
+(not set),(غير محدد)
+0 = no limit.,0 = بدون حد.
+"0 = optional, 1 = the guest must choose.",0 = اختياري، 1 = يجب على الضيف الاختيار.
+20 minutes after the adhan vs the 20 minutes before,20 دقيقة بعد الأذان مقابل 20 دقيقة قبله
+20-40 min after,20-40 دقيقة بعد
+30 days,30 يومًا
+58mm,58mm
+7 days,7 أيام
+7-day average,متوسط 7 أيام
+80mm,80mm
+90 days,90 يومًا
+A Saudi VAT number has 15 digits and starts and ends with 3,يتكون الرقم الضريبي السعودي من 15 رقمًا ويبدأ وينتهي بالرقم 3
+A bill of this order is already paid. Refund it from the Bills screen (it makes a credit note).,توجد فاتورة مدفوعة لهذا الطلب. استردها من شاشة الفواتير (يُنشئ ذلك إشعارًا دائنًا).
+"A business customer needs the national address: building number, street, district, city and postal code",يحتاج العميل من المنشآت إلى العنوان الوطني: رقم المبنى والشارع والحي والمدينة والرمز البريدي
+"A card payment ({0}, {1}) is in progress for this bill. Wait for it to finish or check its status before changing or settling the bill.",توجد عملية دفع بالبطاقة ({0}، {1}) قيد التنفيذ لهذه الفاتورة. انتظر حتى تنتهي أو تحقق من حالتها قبل تعديل الفاتورة أو تسويتها.
+"A column per day is too wide for {0} days, so the statement shows weeks.",عمود لكل يوم عريض جدًا لـ {0} يومًا، لذا تعرض القائمة الأسابيع.
+A dish cannot be an ingredient of itself,لا يمكن أن يكون الطبق مكوّنًا في نفسه
+A login with this email already exists. Ask an Admin to add it.,يوجد حساب دخول بهذا البريد الإلكتروني بالفعل. اطلب من المسؤول إضافته.
+A manager or admin enters their login password to approve.,يُدخل المدير أو المسؤول كلمة مرور الدخول الخاصة به للاعتماد.
+"A monthly view: the period buttons do not apply. Wages come from the latest submitted Salary Slip of the linked Employee, otherwise from the wage on the Users screen. Only Saudis whose contract is documented in Qiwa count for Nitaqat.",عرض شهري: أزرار الفترة لا تنطبق عليه. تُؤخذ الأجور من آخر قسيمة راتب معتمدة للموظف المرتبط، وإلا فمن الأجر المسجل في شاشة المستخدمين. لا يُحتسب في نطاقات إلا السعوديون الموثقة عقودهم في Qiwa.
+A new name creates the category.,الاسم الجديد يُنشئ الفئة.
+A new name creates the customer record the app's bills are booked on.,الاسم الجديد يُنشئ سجل العميل الذي تُسجَّل عليه فواتير التطبيق.
+A new name creates the floor.,الاسم الجديد يُنشئ الطابق.
+A new name creates the supplier.,الاسم الجديد يُنشئ المورد.
+A quiet start: no sales recorded yet today.,بداية هادئة: لم تُسجَّل أي مبيعات اليوم بعد.
+A reason is required,السبب مطلوب
+A shift is already open,توجد وردية مفتوحة بالفعل
+"A webhook for this URL already exists in Moyasar but was not created from these settings, so its secret is unknown. Use Register Webhook to replace it, or delete it in the Moyasar dashboard.",يوجد ويب هوك لهذا الرابط في Moyasar لكنه لم يُنشأ من هذه الإعدادات، لذا سرّه غير معروف. استخدم تسجيل الويب هوك لاستبداله، أو احذفه من لوحة تحكم Moyasar.
+A webhook key is created when you save.,يُنشأ مفتاح الويب هوك عند الحفظ.
+API client ID,معرّف عميل API
+API client secret,سر عميل API
+API host override (testing only),تجاوز مضيف API (للاختبار فقط)
+Accept and send to kitchen,قبول وإرسال إلى المطبخ
+Accept orders automatically and send them to the kitchen,قبول الطلبات تلقائيًا وإرسالها إلى المطبخ
+Accepted. Sent to the kitchen.,تم القبول. أُرسل إلى المطبخ.
+Access,الصلاحيات
+Account,الحساب
+Account {0} must be a ledger (not group) account of {1} in {2}.,يجب أن يكون الحساب {0} حسابًا فرعيًا (وليس مجموعة) لـ {1} في {2}.
+Accounting,المحاسبة
+Accounting expenses are left out for {0}: give each outlet its own Cost Center so its expenses can be told apart from the other outlets'.,استُبعدت المصروفات المحاسبية لـ {0}: خصّص لكل فرع مركز تكلفة خاصًا به لتمييز مصروفاته عن مصروفات الفروع الأخرى.
+Accounts,الحسابات
+Accounts & Saudi compliance,الحسابات والامتثال السعودي
+Accrual posted: {0},تم ترحيل الاستحقاق: {0}
+Accumulated losses at the start of the year,الخسائر المتراكمة في بداية السنة
+Active,نشط
+Active (can log in),نشط (يمكنه الدخول)
+Actual,الفعلي
+Actual usage,الاستهلاك الفعلي
+Add,إضافة
+Add at least one item,أضف صنفًا واحدًا على الأقل
+Add at least one item with a quantity,أضف صنفًا واحدًا على الأقل مع الكمية
+Add at least one option,أضف خيارًا واحدًا على الأقل
+Add dish,إضافة طبق
+Add line,إضافة سطر
+Add material,إضافة مادة
+Add option,إضافة خيار
+Add or update sandbox test dishes,إضافة أو تحديث أطباق الاختبار في بيئة التجربة
+Add platform,إضافة منصة
+Add supplier,إضافة مورد
+Add table,إضافة طاولة
+Add to list,إضافة إلى القائمة
+Add to order,إضافة إلى الطلب
+Add user,إضافة مستخدم
+Add-on,إضافة
+Add-on revenue,إيرادات الإضافات
+Add-ons,الإضافات
+Add-ons chosen,الإضافات المختارة
+"Added to the dish price, VAT included. Empty = 0.",يُضاف إلى سعر الطبق، شامل ضريبة القيمة المضافة. فارغ = 0.
+Added {0} in category {1}.,تمت إضافة {0} في الفئة {1}.
+Additional number,الرقم الإضافي
+Additions: sources of funds,الإضافات: مصادر الأموال
+Address,العنوان
+"Adds 30 days of sample sales, tickets and purchases to this outlet. No invoices or accounting entries are created.",يضيف مبيعات وتذاكر ومشتريات تجريبية لمدة 30 يومًا إلى هذا الفرع. لا يتم إنشاء أي فواتير أو قيود محاسبية.
+Adjusted net profit,صافي الربح المعدّل
+Adjustment (SAR),التعديل (ريال)
+Admin,الإدارة
+Admin note,ملاحظة المسؤول
+Admin note (required to reject),ملاحظة المسؤول (إلزامية عند الرفض)
+"Admin, Manager and Staff logins for this POS",حسابات دخول المسؤول والمدير والموظفين لنقطة البيع هذه
+"Admin, Manager, Staff",المسؤول، المدير، الموظفون
+Admins,المسؤولون
+After,بعد
+"After filing the VAT return (Reports > VAT return), move the period's output and input VAT into VAT Payable to ZATCA. Pay ZATCA from that account.",بعد تقديم إقرار ضريبة القيمة المضافة (التقارير > إقرار ضريبة القيمة المضافة)، انقل ضريبة المخرجات والمدخلات للفترة إلى حساب ضريبة القيمة المضافة المستحقة لهيئة الزكاة والضريبة والجمارك. ادفع للهيئة من ذلك الحساب.
+Against invoice,مقابل الفاتورة
+All caught up. No pending tickets.,لا يوجد شيء معلق. لا توجد تذاكر بالانتظار.
+All channels,جميع القنوات
+All dishes,جميع الأطباق
+All dishes: {0} per {1},جميع الأطباق: {0} لكل {1}
+All floors,كل الطوابق
+All floors today,جميع الطوابق اليوم
+All good. Nothing needs your attention right now.,كل شيء على ما يرام. لا شيء يحتاج إلى اهتمامك الآن.
+All item groups,جميع مجموعات الأصناف
+All materials,جميع المواد
+All outlets,جميع الفروع
+All reports,كل التقارير
+All stations,كل المحطات
+Allocated to the oldest open invoices first.,يُخصَّص للفواتير المفتوحة الأقدم أولًا.
+Allow pop-ups to print reports,اسمح بالنوافذ المنبثقة لطباعة التقارير
+Already refunded: {0},المسترد سابقًا: {0}
+Already sent to the kitchen,أُرسل إلى المطبخ مسبقًا
+Already with the kitchen,لدى المطبخ بالفعل
+Also send walk-in tickets (needs Eat App's OK),إرسال طلبات الضيوف بدون حجز أيضًا (يتطلب موافقة Eat App)
+Amount,المبلغ
+Amount (SAR),المبلغ (ريال)
+Amount (optional),المبلغ (اختياري)
+Amount Mismatch,عدم تطابق المبلغ
+"Amount added on top of the dishes, for the whole bill.",مبلغ يُضاف فوق الأطباق على الفاتورة كاملة.
+Amount received in the bank,المبلغ المستلم في البنك
+An online order was cancelled by the platform,ألغت المنصة طلبًا أونلاين
+Apply,تطبيق
+Approval locked,الاعتماد مقفل
+Approval needed,مطلوب اعتماد
+Approval needed: {0},مطلوب اعتماد: {0}
+Approve,اعتماد
+"Approve at least one item, or reject the request",اعتمد صنفًا واحدًا على الأقل، أو ارفض الطلب
+Approve today so suppliers can deliver tomorrow morning.,اعتمدها اليوم ليتمكن الموردون من التوصيل صباح الغد.
+Approve what the managers need,اعتمد ما يحتاجه المديرون
+Approved,معتمد
+Approved by,اعتمده
+Arabic,العربية
+Arabic Name,الاسم بالعربية
+Arabic name,الاسم بالعربية
+Arabic name (optional),الاسم بالعربية (اختياري)
+As % of net sales,كنسبة % من صافي المبيعات
+As % of sales before discount,كنسبة % من المبيعات قبل الخصم
+Ask Grubtech support for this branch's Store ID and enter it below.,اطلب من دعم Grubtech معرّف المتجر (Store ID) لهذا الفرع وأدخله أدناه.
+Ask the Admin for kitchen materials,اطلب مواد المطبخ من المسؤول
+Ask your Admin to open this screen once to finish setup.,اطلب من المسؤول فتح هذه الشاشة مرة واحدة لإكمال الإعداد.
+Assets,الأصول
+"At year end: Zakat expense / Zakat payable, for the amount of the Zakat report (leave the amount empty) or the amount your accountant gives.",في نهاية السنة: مصروف الزكاة / الزكاة المستحقة، بمبلغ تقرير الزكاة (اترك المبلغ فارغًا) أو بالمبلغ الذي يحدده محاسبك.
+Attempt {0} by {1},المحاولة {0} بواسطة {1}
+Authorized,مفوَّض
+Automatic,تلقائي
+Available,متاحة
+Available now,متاح الآن
+Average basket,متوسط السلة
+Average bill,متوسط الفاتورة
+Average bill (net revenue),متوسط الفاتورة (صافي الإيرادات)
+Average check,متوسط الفاتورة
+Average day (net),متوسط اليوم (صافي)
+"Average day, last 8 weeks (net)",متوسط اليوم، آخر 8 أسابيع (صافي)
+Average delivery basket,متوسط سلة التوصيل
+Average discount,متوسط الخصم
+Average dwell time,متوسط مدة الجلوس
+Average margin per plate,متوسط الهامش لكل طبق
+Average minutes from order to ready,متوسط الدقائق من الطلب حتى الجاهزية
+"Average minutes to ready, today",متوسط الدقائق حتى الجاهزية، اليوم
+Average net sales per hour,متوسط صافي المبيعات لكل ساعة
+Average sitting (min),متوسط مدة الجلوس (دقيقة)
+Average spend per customer,متوسط إنفاق العميل
+Average ticket (min),متوسط التذكرة (دقيقة)
+Average time to accept,متوسط وقت القبول
+Average tip,متوسط الإكرامية
+Avg adhan,متوسط وقت الأذان
+Avg basket,متوسط السلة
+Avg bill,متوسط الفاتورة
+Avg bills,متوسط الفواتير
+Avg check,متوسط الفاتورة
+Avg cost,متوسط التكلفة
+Avg minutes,متوسط الدقائق
+Avg net sales,متوسط صافي المبيعات
+Avg rate,متوسط السعر
+Avg ticket time,متوسط وقت الطلب
+B2C simplified and B2B standard,المبسطة (B2C) والقياسية (B2B)
+Back,رجوع
+Back office,المكتب الخلفي
+Back to Import data,العودة إلى استيراد البيانات
+Back to bill,العودة إلى الفاتورة
+Back to menu,العودة إلى القائمة
+Balances as of,الأرصدة كما في
+Bar,المشروبات
+Before,قبل
+Before discount,قبل الخصم
+Below 60% of par level,أقل من 60% من الحد الأدنى للمخزون
+Best column: {0} ({1} profit). Weakest: {2} ({3}).,أفضل عمود: {0} (ربح {1}). الأضعف: {2} ({3}).
+Best day,أفضل يوم
+Best seller,الأكثر مبيعًا
+Beverage,مشروبات
+Biggest gap,أكبر فرق
+Biggest riser,الأعلى ارتفاعًا
+Bill,الفاتورة
+Bill Cancel,إلغاء الفاتورة
+Bill Discount,خصم الفاتورة
+Bill Number,رقم الفاتورة
+Bill Refund,استرداد الفاتورة
+Bill Reprint,إعادة طباعة الفاتورة
+Bill Total,إجمالي الفاتورة
+Bill cannot be changed,لا يمكن تعديل الفاتورة
+Bill footer,تذييل الفاتورة
+Bill reprints,إعادة طباعة الفواتير
+Bill requested,طُلبت الفاتورة
+Bill {0} is not from this outlet,الفاتورة {0} ليست من هذا الفرع
+Bill {0} is {1},حالة الفاتورة {0}: {1}
+Bill {0} is {1}.,الفاتورة {0} حالتها {1}.
+Bill {0} is {1}. Refund card payment {2} in Moyasar.,الفاتورة {0} حالتها {1}. استرد دفعة البطاقة {2} في Moyasar.
+Bill {0} is {1}; only paid bills can be refunded,حالة الفاتورة {0}: {1}؛ يمكن استرداد الفواتير المدفوعة فقط
+Bill {0} now totals {1} (minor units) but the card was charged {2}.,إجمالي الفاتورة {0} الآن {1} (بالوحدات الصغرى) لكن تم خصم {2} من البطاقة.
+Bill {0} was already settled by another payment. Refund card payment {1} in Moyasar.,تمت تسوية الفاتورة {0} مسبقًا بدفعة أخرى. استرد دفعة البطاقة {1} في Moyasar.
+Bill {0} was settled but no Payment Entry was found for {1}.,تمت تسوية الفاتورة {0} لكن لم يتم العثور على قيد دفع لـ {1}.
+Bill {0} · {1},الفاتورة {0} · {1}
+Billed,مفوتر
+Billing and printing,الفوترة والطباعة
+Bills,الفواتير
+"Bills from your old POS, for reports only: no invoice, payment or stock entry is posted. One line per dish; repeat the bill number. A bill number that was already imported is skipped.",فواتير من نظام نقطة البيع القديم، للتقارير فقط: لا تُرحَّل أي فاتورة أو دفعة أو حركة مخزون. سطر واحد لكل طبق؛ كرّر رقم الفاتورة. يتم تخطي رقم الفاتورة الذي سبق استيراده.
+Bills printed more than once,فواتير طُبعت أكثر من مرة
+Bills today,فواتير اليوم
+Bills with a tip,فواتير بها إكرامية
+Bills with tip,فواتير بإكرامية
+Book Zakat provision,قيد مخصص الزكاة
+Book the provision from Masters > Month-end once the amount is final.,سجّل المخصص من البيانات الأساسية > إقفال الشهر عند اعتماد المبلغ النهائي.
+Bookings appear on the Reservations screen. Seating a guest opens a ticket on the mapped table.,تظهر الحجوزات في شاشة الحجوزات. إجلاس الضيف يفتح طلبًا على الطاولة المربوطة.
+"Bookings. Not for branches connected to Eat App: there, bookings come from Eat App.",الحجوزات. ليست للفروع المرتبطة بـ Eat App: فهناك تأتي الحجوزات من Eat App.
+Booth,كابينة
+Box,الخانة
+"Box 14 is entered on the ZATCA portal if there are corrections. After filing, close the period from Masters > Month-end so the VAT moves to VAT Payable to ZATCA.",تُدخل الخانة 14 في بوابة الزكاة والضريبة إذا وُجدت تصحيحات. بعد تقديم الإقرار، أغلق الفترة من البيانات الأساسية > إقفال الشهر لتنتقل الضريبة إلى حساب ضريبة القيمة المضافة المستحقة للزكاة والضريبة.
+Branch,الفرع
+"Branch ""{0}"" does not exist","الفرع ""{0}"" غير موجود"
+Branch Name,اسم الفرع
+Branch closed (hidden from the POS),الفرع مغلق (مخفي من نقطة البيع)
+Branch name,اسم الفرع
+Branch saved,تم حفظ الفرع
+Branch {0} already exists,الفرع {0} موجود بالفعل
+Branches,الفروع
+"Breakfast 05-11, lunch 11-16, dinner 16-22, late night 22-05. On Ramadan days: daytime 05-17, iftar 17-21, night 21-01, suhoor 01-05.",الإفطار 05-11، الغداء 11-16، العشاء 16-22، آخر الليل 22-05. في أيام رمضان: النهار 05-17، الإفطار 17-21، الليل 21-01، السحور 01-05.
+Building no. (4 digits),رقم المبنى (4 أرقام)
+Building number (4 digits),رقم المبنى (4 أرقام)
+Busiest day,أكثر الأيام ازدحامًا
+Busiest weekday,أكثر أيام الأسبوع ازدحامًا
+Busiest {0},أكثر {0} ازدحامًا
+Business customer (B2B tax invoice with VAT number),عميل منشأة (فاتورة ضريبية B2B برقم ضريبي)
+Buyer,المشتري
+By,بواسطة
+By approver (or cashier),حسب المعتمِد (أو الكاشير)
+By cashier,حسب الكاشير
+By category,حسب الفئة
+By channel,حسب القناة
+By channel (before platform terms),حسب القناة (قبل شروط المنصة)
+By customer,حسب العميل
+By day,حسب اليوم
+By day shows at most the last 62 days of the period.,العرض اليومي يُظهر آخر 62 يومًا من الفترة كحد أقصى.
+By month,حسب الشهر
+By order type,حسب نوع الطلب
+By outlet,حسب الفرع
+By payment method,حسب طريقة الدفع
+By platform,حسب المنصة
+By reason,حسب السبب
+By staff,حسب الموظف
+By staff member,حسب الموظف
+By station,حسب المحطة
+By waiter,حسب النادل
+By week,حسب الأسبوع
+By weekday,حسب يوم الأسبوع
+CANCEL,إلغاء
+COPY,نسخة
+CR,س.ت
+CR Number,رقم السجل التجاري
+CR number,رقم السجل التجاري
+CREDIT NOTE,إشعار دائن
+Calories,السعرات الحرارية
+Calories (kcal),السعرات الحرارية (kcal)
+Came back at least once,عادوا مرة واحدة على الأقل
+Came more than once,زاروا أكثر من مرة
+Can refund,قابل للاسترداد
+Cancel link,إلغاء الرابط
+Cancel order,إلغاء الطلب
+Cancel request,إلغاء الطلب
+Cancel request {0}?,إلغاء الطلب {0}؟
+Cancelled after accepting,أُلغي بعد القبول
+Cancelled orders,الطلبات الملغاة
+Cancelled: {0},تم الإلغاء: {0}
+Cancels,الإلغاءات
+Cannot deliver to this address,لا يمكن التوصيل إلى هذا العنوان
+Cannot post a Moyasar payment against {0}.,لا يمكن ترحيل دفعة Moyasar مقابل {0}.
+Capture card payment,تحصيل دفعة البطاقة
+Capture the full authorized amount ({0}); partial capture cannot close the bill.,حصّل كامل المبلغ المفوَّض ({0})؛ التحصيل الجزئي لا يغلق الفاتورة.
+Capture {0},تحصيل {0}
+Captured,محصَّل
+Card / bank,بطاقة / بنك
+Card Form,نموذج البطاقة
+Card payment,الدفع بالبطاقة
+Card payment in progress,دفعة البطاقة قيد التنفيذ
+Card payment needs attention,دفعة البطاقة تحتاج إلى متابعة
+Card payment not completed,لم تكتمل دفعة البطاقة
+Card payment {0} not found,لم يتم العثور على دفعة البطاقة {0}
+Card payment {0} was taken for this bill but is not posted yet ({1}). A manager must resolve it (retry or refund) before the bill can be changed.,تم تحصيل الدفع بالبطاقة {0} لهذه الفاتورة لكنه لم يُرحَّل بعد ({1}). يجب على المدير معالجته (إعادة المحاولة أو الاسترداد) قبل أن يمكن تعديل الفاتورة.
+Card payment · {0},الدفع بالبطاقة · {0}
+Card payments are not supported for {0}.,مدفوعات البطاقات غير مدعومة لـ {0}.
+Card payments must be at least {0}.,يجب ألا تقل مدفوعات البطاقة عن {0}.
+Cards,بطاقات
+Cash,نقدي
+Cash differences,فروقات النقدية
+Cash received,النقد المستلم
+"Cash, Mada, cards",نقدي، مدى، بطاقات
+Cashier,الكاشير
+"Cashier, waiter and kitchen logins",حسابات دخول الكاشير والنادل والمطبخ
+"Cashier, waiter or kitchen",كاشير أو نادل أو مطبخ
+Cashiers (payments taken),الكاشير (المدفوعات المحصلة)
+Cashiers must open a shift before taking payments,يجب على الكاشير فتح وردية قبل استلام المدفوعات
+Categories,الفئات
+Category,الفئة
+Category Name,اسم الفئة
+Category {0} already exists,الفئة {0} موجودة بالفعل
+Change,التغير
+Change %,التغير %
+Change After Pre-bill,تعديل بعد الفاتورة المبدئية
+Change discount,تغيير الخصم
+Change in orders around each prayer,التغير في الطلبات حول كل صلاة
+Changes after pre-bill,تغييرات بعد الفاتورة المبدئية
+"Changes after the pre-bill are recorded from this version on: items added to, or voided from, an order whose pre-bill was already printed.",تُسجَّل التغييرات بعد الفاتورة المبدئية بدءًا من هذا الإصدار: الأصناف المضافة إلى طلب طُبعت فاتورته المبدئية، أو المُبطلة منه.
+Changes after the pre-bill was printed,تغييرات بعد طباعة الفاتورة المبدئية
+Changes apply to this outlet after you save.,تُطبَّق التغييرات على هذا الفرع بعد الحفظ.
+Channel,القناة
+Channel names (one per line: number = name),أسماء القنوات (واحد في كل سطر: الرقم = الاسم)
+Charge {0},تحصيل {0}
+Charged twice,خُصم المبلغ مرتين
+Check,التحقق
+Check Eat App every (min),التحقق من Eat App كل (دقيقة)
+Check again,فحص مجددًا
+Check the connection and try again.,تحقق من الاتصال وحاول مرة أخرى.
+Check the file,تحقق من الملف
+Check the terms of {0}: percentages must be 0-100 and costs not negative,تحقق من شروط {0}: يجب أن تكون النسب بين 0 و100 وألا تكون التكاليف سالبة
+Checking ERPNext reports... {0} of {1},جارٍ فحص تقارير ERPNext... {0} من {1}
+Checking the payment with Moyasar. Do not charge the guest again.,جارٍ التحقق من الدفعة لدى Moyasar. لا تخصم من الضيف مرة أخرى.
+Choices and add-ons. One line per option; repeat the group name. The lines of a group replace its options.,الخيارات والإضافات. سطر واحد لكل خيار؛ كرّر اسم المجموعة. أسطر المجموعة تستبدل خياراتها.
+Choose a category,اختر فئة
+Choose a different order,اختر طلبًا آخر
+Choose a file,اختر ملفًا
+"Choose a longer period (for example Custom, 6 months) to see a trend.",اختر فترة أطول (مثلًا مخصص، 6 أشهر) لرؤية الاتجاه.
+Choose a material and quantity,اختر مادة وكمية
+Choose a named customer for credit / house-account bills.,اختر عميلًا محددًا بالاسم للفواتير الآجلة / فواتير حساب العميل.
+Choose a payment method,اختر طريقة الدفع
+Choose a period of at most {0} days,اختر فترة لا تتجاوز {0} يومًا
+Choose a reason,اختر سببًا
+Choose a supplier,اختر موردًا
+Choose an image file,اختر ملف صورة
+Choose how the guest is paying,اختر طريقة دفع الضيف
+Choose items for this bill,اختر أصناف هذه الفاتورة
+Choose supplier,اختر المورد
+Choose the Moyasar Clearing / Bank Account. Bank accounts in {0} for {1}: {2},اختر حساب تسوية / بنك Moyasar. الحسابات البنكية في {0} لـ {1}: {2}
+Choose the VAT period,اختر فترة ضريبة القيمة المضافة
+Choose the ZATCA server,اختر خادم الزكاة والضريبة
+Choose the Zakat year,اختر سنة الزكاة
+Choose the company's financial year as the period.,اختر السنة المالية للشركة كفترة.
+Choose the required columns of {0} first,اختر الأعمدة المطلوبة لـ {0} أولًا
+Choose what to refund,اختر ما تريد استرداده
+Choose: {0},اختر: {0}
+City,المدينة
+Class,التصنيف
+Cleaning,قيد التنظيف
+Clear,تم التنظيف
+"Click Send menu to Grubtech to send them, then order them from the sandbox Test Order App.","اضغط ""إرسال القائمة إلى Grubtech"" لإرسالها، ثم اطلبها من تطبيق Test Order App التجريبي."
+Close,إغلاق
+Close VAT from {0} to {1}?,إقفال ضريبة القيمة المضافة من {0} إلى {1}؟
+Close VAT period,إقفال فترة ضريبة القيمة المضافة
+Close a VAT period,إقفال فترة ضريبة القيمة المضافة
+Close shift,إغلاق الوردية
+Close shift {0},إغلاق الوردية {0}
+Closed,أُغلقت
+Closing qty,الكمية الختامية
+Closing soon,سنغلق قريبًا
+Closing stock value,قيمة المخزون الختامي
+Closing value,القيمة الختامية
+"Code ""{0}"" is already used by a dish","الرمز ""{0}"" مستخدم بالفعل لطبق"
+"Code ""{0}"" is already used by a raw material","الرمز ""{0}"" مستخدم بالفعل لمادة خام"
+"Code ""{0}"" is already used by another item in ERPNext ({1}). Use a different code","الرمز ""{0}"" مستخدم بالفعل لصنف آخر في ERPNext ({1}). استخدم رمزًا مختلفًا"
+"Code in your old system (SKU, PLU). Keep it: recipes and past sales can then refer to the code. Empty = a code is made from the name.",الرمز في نظامك القديم (SKU، PLU). احتفظ به: لتتمكن الوصفات والمبيعات السابقة من الإشارة إليه. فارغ = يُنشأ رمز من الاسم.
+Code in your old system. Empty = a code is made from the name.,الرمز في نظامك القديم. فارغ = يُنشأ رمز من الاسم.
+Code or exact name of the raw material.,رمز المادة الخام أو اسمها المطابق تمامًا.
+Coffee bar,ركن القهوة
+Collect on delivery,الدفع عند الاستلام
+Collect payment,تحصيل الدفعة
+Collected,المحصّل
+"Collected and still due come from the bill's Sales Invoice (its outstanding amount), so payments received in accounting count here.",يُؤخذ المحصَّل والمتبقي من فاتورة المبيعات الخاصة بالفاتورة (مبلغها المستحق)، لذا تُحتسب هنا المدفوعات المستلمة في المحاسبة.
+Collected on bills but not revenue or cost,مبالغ محصلة في الفواتير وليست إيرادًا أو تكلفة
+Collected since,المحصّل منذ ذلك
+Colour,اللون
+Column,العمود
+Column in your file,العمود في ملفك
+Column {0},العمود {0}
+Columns,الأعمدة
+Coming up on the Saudi calendar,قادم في التقويم السعودي
+Command center,مركز التحكم
+Commercial Registration (CR),السجل التجاري (CR)
+Commercial registration (CR),السجل التجاري
+Commission,العمولة
+Commission %,العمولة %
+"Commission and cost terms per delivery app, used by the delivery profit report.",شروط العمولة والتكلفة لكل تطبيق توصيل، تُستخدم في تقرير ربحية التوصيل.
+Commission and fees per delivery platform.,العمولة والرسوم لكل منصة توصيل.
+Commission kept (before VAT),العمولة المخصومة (قبل ضريبة القيمة المضافة)
+Companies you buy from.,الشركات التي تشتري منها.
+Company,الشركة
+"Company ""{0}"" does not exist","الشركة ""{0}"" غير موجودة"
+Company the branch belongs to. It must exist. Empty = company of the branch you are working in.,الشركة التي يتبع لها الفرع. يجب أن تكون موجودة. فارغ = شركة الفرع الذي تعمل فيه.
+Company {0} needs at least one Warehouse and a selling Price List.,تحتاج الشركة {0} إلى مستودع واحد على الأقل وقائمة أسعار بيع.
+"Company, VAT, menu, floors",الشركة، ضريبة القيمة المضافة، القائمة، الطوابق
+Compare with,مقارنة مع
+Compared,المقارنة
+Compared day,يوم المقارنة
+Compared period,فترة المقارنة
+Compared period: {0} to {1}.,فترة المقارنة: من {0} إلى {1}.
+Compliance CSID,شهادة CSID للامتثال
+Compliance CSID (OTP),CSID الامتثال (OTP)
+Compliance checks,فحوصات الامتثال
+Compliance checks are running. Check again in a minute.,فحوصات الامتثال قيد التشغيل. تحقق مرة أخرى بعد دقيقة.
+Compliance checks passed,تم اجتياز فحوصات الامتثال
+Complimentary bills,فواتير الضيافة
+Configuration & staff,الإعدادات والموظفون
+Connected ({0}),متصل ({0})
+Connected to {0},تم الاتصال بـ {0}
+"Connected to {0}: {1} group(s), {2} restaurant(s)",متصل بـ {0}: {1} مجموعة، {2} مطعم
+Continue,متابعة
+Contract documented in Qiwa,العقد موثق في Qiwa
+Contract documented in Qiwa (Saudi nationals).,عقد موثق في Qiwa (المواطنون السعوديون).
+Contribution,المساهمة
+Contribution %,المساهمة %
+Cooking,قيد التحضير
+Copy link,نسخ الرابط
+Correct,تصحيح
+Correct the opening balance,تصحيح الرصيد الافتتاحي
+"Corrections from previous period (between SAR ±5,000)","تصحيحات من الفترة السابقة (بين ±5,000 ريال)"
+Cost,التكلفة
+Cost / plate,التكلفة / طبق
+Cost by role,التكلفة حسب الدور
+Cost in period,التكلفة في الفترة
+Cost of sales,تكلفة المبيعات
+Cost of sales %,تكلفة المبيعات %
+Cost of sales = purchases received in the period (net of VAT); it does not adjust for stock still on the shelf.,تكلفة المبيعات = المشتريات المستلمة في الفترة (صافية من ضريبة القيمة المضافة)؛ ولا تُعدَّل بالمخزون المتبقي على الرفوف.
+"Cost of sales = recipe (BOM) cost of the dishes sold, plus dishes voided after the kitchen got them and Wastage stock entries.",تكلفة المبيعات = تكلفة الوصفة (BOM) للأطباق المباعة، مضافًا إليها الأطباق المُبطلة بعد استلام المطبخ لها وقيود مخزون الهدر.
+"Cost of sales = value of stock that left the outlet warehouses (stock issues, counts, sales that update stock), not transfers.",تكلفة المبيعات = قيمة المخزون الذي خرج من مستودعات الفرع (صرف المخزون، والجرد، والمبيعات التي تحدّث المخزون)، دون التحويلات.
+"Cost of sales is {0}% of net revenue, above the usual 28-35% for restaurants: check portions, waste and supplier prices.",تكلفة المبيعات {0}% من صافي الإيرادات، أعلى من النسبة المعتادة للمطاعم 28-35%: راجع أحجام الحصص والهدر وأسعار الموردين.
+Cost per Order,التكلفة لكل طلب
+Cost per Unit,التكلفة لكل وحدة
+Cost per plate by material,التكلفة لكل طبق حسب المادة
+Cost per unit,التكلفة لكل وحدة
+Costs as % of net revenue,التكاليف كنسبة % من صافي الإيرادات
+"Costs that cannot be traced to {0} (labor, stock, purchases, accounting expenses) are shared out by its share of net sales.",التكاليف التي لا يمكن ربطها بـ {0} (العمالة، والمخزون، والمشتريات، والمصروفات المحاسبية) توزع حسب حصته من صافي المبيعات.
+Could not check an earlier card attempt ({0}) with Moyasar: {1}. Try again.,تعذّر التحقق من محاولة دفع سابقة بالبطاقة ({0}) لدى Moyasar: {1}. حاول مرة أخرى.
+Could not load the Moyasar payment form. Check the internet connection and try again.,تعذّر تحميل نموذج الدفع من Moyasar. تحقق من الاتصال بالإنترنت وحاول مرة أخرى.
+Could not load the incoming orders.,تعذر تحميل الطلبات الواردة.
+Could not reach Moyasar right now ({0}). Check the server's internet access and save again.,تعذّر الوصول إلى Moyasar حاليًا ({0}). تحقق من اتصال الخادم بالإنترنت واحفظ مرة أخرى.
+Could not reach Moyasar: {0},تعذّر الاتصال بـ Moyasar: {0}
+Could not register the webhook automatically ({0}).,تعذّر تسجيل الويب هوك تلقائيًا ({0}).
+Count,العدد
+Count Date,تاريخ الجرد
+Count Date is in the future,تاريخ الجرد في المستقبل
+Count the money for each payment method and enter it below.,عُدّ المبالغ لكل طريقة دفع وأدخلها أدناه.
+Counted,المعدود
+"Counted as complimentary: a discount of the whole bill, or a discount reason containing complimentary, free, house, FOC or staff meal. Add such a reason under Settings to tag partial giveaways.",تُحتسب ضيافة: خصم الفاتورة كاملة، أو سبب خصم يحتوي على complimentary أو free أو house أو FOC أو staff meal. أضف سببًا كهذا في الإعدادات لتمييز الضيافة الجزئية.
+Counted stock on the day you start. Posted to ERPNext stock and accounts as opening stock. Materials that already have stock movements in the branch's warehouse are skipped.,المخزون المجرود في يوم البدء. يُرحَّل إلى مخزون وحسابات ERPNext كمخزون افتتاحي. يتم تخطي المواد التي لها حركات مخزون سابقة في مستودع الفرع.
+Course,مرحلة التقديم
+Covers,الضيوف
+Create Sufra dishes,إنشاء أطباق سفرة
+Create and use,إنشاء واستخدام
+Create bill,إنشاء فاتورة
+Create purchase order,إنشاء أمر شراء
+"Create the 26 Sufra dishes with photos, Arabic names and calories.",أنشئ أطباق سفرة الـ 26 بالصور والأسماء العربية والسعرات الحرارية.
+Create the purchase order for {0} now?,إنشاء أمر الشراء لـ {0} الآن؟
+"Create your first floor, then add tables to it.",أنشئ أول طابق، ثم أضف إليه الطاولات.
+"Creates the company, VAT, payment methods, menu, floors, suppliers and raw materials. Safe to run again.",ينشئ الشركة وضريبة القيمة المضافة وطرق الدفع والقائمة والطوابق والموردين والمواد الخام. يمكن تشغيله مجددًا بأمان.
+Credit,آجل
+Credit bills,الفواتير الآجلة
+Credit given,الآجل الممنوح
+Credit note,إشعار دائن
+Credit note No,رقم الإشعار الدائن
+Custom,مخصص
+Customer,العميل
+"Customer ""{0}"" does not exist yet and will be created","العميل ""{0}"" غير موجود بعد وسيتم إنشاؤه"
+Customer Name,اسم العميل
+Customer and supplier balances,أرصدة العملاء والموردين
+Customer changed mind,غيّر العميل رأيه
+Customer owes us,مستحق على العميل
+Customer {0} does not exist,العميل {0} غير موجود
+Customers,العملاء
+Darker = busier · 1.00 = an average day,الأغمق = أكثر ازدحامًا · 1.00 = يوم متوسط
+Day the goods were received.,يوم استلام البضاعة.
+Daypart,فترة اليوم
+Dayparts,فترات اليوم
+Days,الأيام
+Days ahead to check,عدد الأيام القادمة للتحقق
+Days since,أيام منذ آخر زيارة
+Days worked,أيام العمل
+Debit,مدين
+Debit note,إشعار مدين
+Decision,القرار
+Decisions for today,قرارات اليوم
+Deductions,الحسميات
+Default,افتراضي
+Default Supplier,المورد الافتراضي
+Default duration (min),المدة الافتراضية (دقيقة)
+Default purchase VAT %,نسبة ضريبة القيمة المضافة الافتراضية للمشتريات %
+Default supplier,المورد الافتراضي
+Delete floor,حذف الطابق
+Delete floor {0}?,حذف الطابق {0}؟
+Delete reason {0}?,حذف السبب {0}؟
+Deliverect account ID,معرّف حساب Deliverect
+Deliverect answered {0}: {1},رد Deliverect بـ {0}: {1}
+Deliverect is on for this outlet. Turn it off above before turning Grubtech on.,Deliverect مفعّل لهذا الفرع. أوقفه أعلاه قبل تفعيل Grubtech.
+Deliverect location ID (required),معرّف موقع Deliverect (مطلوب)
+Deliverect login failed ({0}): {1},فشل تسجيل الدخول إلى Deliverect ({0}): {1}
+Deliverect not reachable: {0},تعذر الوصول إلى Deliverect: {0}
+Delivery,توصيل
+Delivery customer,عميل التوصيل
+Delivery net profit,صافي ربح التوصيل
+Delivery net sales,صافي مبيعات التوصيل
+Delivery packaging & per-order fees,تغليف التوصيل ورسوم كل طلب
+Delivery platform commission,عمولة منصة التوصيل
+Delivery platform payouts,تحويلات منصات التوصيل
+Delivery platform settlement {0},تسوية منصة التوصيل {0}
+Delivery platforms,منصات التوصيل
+Delivery platforms with own receivable,منصات التوصيل بحسابات مدينة خاصة بها
+Delivery promo co-funding,المساهمة في تمويل عروض التوصيل
+Delivery share,حصة التوصيل
+Delivery share of net sales,حصة التوصيل من صافي المبيعات
+Delivery tickets fire automatically in batches after the prayer window,تُرسل تذاكر التوصيل تلقائيًا على دفعات بعد انتهاء وقت الصلاة
+Delivery tickets held for prayer,طلبات التوصيل معلّقة للصلاة
+Delivery tickets held now,طلبات التوصيل المعلّقة الآن
+Delivery-app orders arrive through Deliverect and go straight to the kitchen display. Status updates are sent back automatically.,تصل طلبات تطبيقات التوصيل عبر Deliverect وتنتقل مباشرة إلى شاشة المطبخ. تُرسل تحديثات الحالة تلقائيًا.
+"Demand index, next {0} days",مؤشر الطلب، الأيام الـ {0} القادمة
+Demo data,البيانات التجريبية
+Demo data could not be loaded,تعذّر تحميل البيانات التجريبية
+Demo data is already loaded. Remove it first to load it again.,البيانات التجريبية محمّلة بالفعل. احذفها أولًا لتحميلها مرة أخرى.
+Demo data is ready ({0} bills),البيانات التجريبية جاهزة ({0} فواتير)
+"Demo data needs dishes, but they could not be created: {0}",تحتاج البيانات التجريبية إلى أطباق، لكن تعذر إنشاؤها: {0}
+Demo data removed,تم حذف البيانات التجريبية
+"Depth (plan units, 600 = full depth)",العمق (وحدات المخطط، 600 = العمق الكامل)
+Description,الوصف
+Dessert,حلويات
+Detail,التفاصيل
+Details,التفاصيل
+Dhu al-Hijjah,ذو الحجة
+Dhu al-Qadah,ذو القعدة
+Did not work. Check the keys and try again.,لم تنجح العملية. تحقق من المفاتيح وحاول مرة أخرى.
+Did not work. Check the settings and try again.,لم تنجح العملية. تحقق من الإعدادات وحاول مرة أخرى.
+Diff,الفرق
+Difference,الفرق
+Difference to {0},الفرق إلى {0}
+Difference: {0},الفرق: {0}
+Dine-in,محلي
+Dine-in bills,فواتير المحلي
+Dine-in net sales,صافي مبيعات المحلي
+"Dine-in orders drop {0}% after the {1} adhan, then move {2}% in the next 20 minutes.",تنخفض الطلبات المحلية بنسبة {0}% بعد أذان {1}، ثم تتغير بنسبة {2}% في الدقائق العشرين التالية.
+Dine-in orders opened in each 20-minute window,الطلبات المحلية المفتوحة في كل فترة 20 دقيقة
+Dine-in sales,مبيعات المحلي
+Dining,قيد الخدمة
+Dining areas.,صالات الطعام.
+"Dip before each adhan, bounce after",انخفاض قبل كل أذان، وارتفاع بعده
+Direct (walk-in),مباشر (حضوري)
+Disabled,معطل
+Discount,الخصم
+Discount % of sales settled,الخصم % من المبيعات المسددة
+Discount cannot be more than the bill,لا يمكن أن يتجاوز الخصم قيمة الفاتورة
+Discount given,الخصم الممنوح
+"Discount on the whole bill, VAT included.",خصم على الفاتورة كاملة، شامل ضريبة القيمة المضافة.
+Discount reasons,أسباب الخصم
+Discount value,قيمة الخصم
+Discounted bills,الفواتير المخصومة
+Discounts,الخصومات
+Discounts above {0}% need manager approval.,الخصومات التي تتجاوز {0}% تحتاج إلى اعتماد المدير.
+Discounts as % of sales,الخصومات كنسبة % من المبيعات
+Discounts to the Sales Discounts account,الخصومات إلى حساب خصومات المبيعات
+Dish,الطبق
+"Dish ""{0}"" is not on the menu of this branch. Import it under Dishes first","الطبق ""{0}"" غير موجود في قائمة هذا الفرع. استورده ضمن الأطباق أولًا"
+Dish Name,اسم الطبق
+Dish portions,أحجام حصص الأطباق
+Dish saved,تم حفظ الطبق
+Dishes,الأطباق
+Dishes (top 60),الأطباق (أعلى 60)
+Dishes and their add-ons,الأطباق وإضافاتها
+Dishes by outlet (top 150),الأطباق حسب الفرع (أعلى 150)
+Dishes on the menu sold,أطباق القائمة المباعة
+Dishes sold,الأطباق المباعة
+"Dishes that are not on the menu are added as hidden dishes in the category ""{0}"": {1}","تُضاف الأطباق غير الموجودة في القائمة كأطباق مخفية في الفئة ""{0}"": {1}"
+Dishes thrown away (menu value),الأطباق المُهدرة (بقيمة القائمة)
+Dishes voided after the kitchen got them,أطباق أُبطلت بعد استلام المطبخ لها
+Dishes with a recipe,أطباق لها وصفة
+District,الحي
+Documents,المستندات
+Dog,طبق ضعيف
+Dogs,الأطباق الضعيفة
+Done by,نفّذه
+"Downloads ZATCA's signing tool and a Java runtime into the bench (about 100 MB, once per server).",ينزّل أداة التوقيع الخاصة بهيئة الزكاة والضريبة والجمارك وبيئة تشغيل Java إلى bench (حوالي 100 MB، مرة واحدة لكل خادم).
+Draft,مسودة
+Draft saved,تم حفظ المسودة
+"Draft, not in the accounts yet",مسودة، لم تُرحَّل إلى الحسابات بعد
+Drag tables to move them. Drag the corner to resize. Tap a table to edit it.,اسحب الطاولات لتحريكها. اسحب الزاوية لتغيير الحجم. اضغط على طاولة لتعديلها.
+Drag to resize. Double-click to reset.,اسحب لتغيير الحجم. انقر مرتين لإعادة الضبط.
+Dropped / damaged,سقط / تضرر
+Due,المستحق
+Due date,تاريخ الاستحقاق
+Duplicate order,طلب مكرر
+Dwell,مدة الجلوس
+E-invoices,الفواتير الإلكترونية
+E-invoices needing action,فواتير إلكترونية تحتاج إلى إجراء
+E-invoices reported,الفواتير الإلكترونية المُبلّغ عنها
+E-invoicing enabled,الفوترة الإلكترونية مفعلة
+E-invoicing is live on {0}.,الفوترة الإلكترونية مفعّلة على {0}.
+"ERPNext could not run ""{0}"" with the POS filters: {1}","تعذّر على ERPNext تشغيل ""{0}"" بعوامل تصفية نقطة البيع: {1}"
+"ERPNext report on {0}, for the chosen period.",تقرير ERPNext عن {0} للفترة المختارة.
+ERPNext returned no rows for this company and period.,لم يُرجع ERPNext أي صفوف لهذه الشركة والفترة.
+Each Eat App status becomes a POS status. Tick 'send' on the row used when the POS sets that status.,كل حالة في Eat App تقابلها حالة في نقطة البيع. حدد 'إرسال' على الصف المستخدم عندما تعيّن نقطة البيع تلك الحالة.
+"Each material's average purchase rate per month, compared with the first month it was bought in this period. Categories are weighted by spend.",متوسط سعر شراء كل مادة شهريًا، مقارنةً بأول شهر اشتُريت فيه خلال هذه الفترة. تُرجَّح الفئات حسب الإنفاق.
+Eat App Reservation ID,رقم حجز Eat App
+Eat App answered {0}: {1},ردّ Eat App بـ {0}: {1}
+Eat App gives these values when the POS is onboarded. Leave the base URL empty to sync reservation status only.,يقدّم Eat App هذه القيم عند ربط نقطة البيع. اترك عنوان URL الأساسي فارغًا لمزامنة حالة الحجز فقط.
+Eat App is unreachable: {0},تعذّر الوصول إلى Eat App: {0}
+Eat App settings are not available. Run bench migrate.,إعدادات Eat App غير متاحة. شغّل bench migrate.
+Eat App sync is off. Bookings made here stay in the POS. An Admin can switch it on in Settings > Reservations (Eat App).,مزامنة Eat App متوقفة. الحجوزات التي تتم هنا تبقى في نقطة البيع. يمكن للمسؤول تفعيلها من الإعدادات > الحجوزات (Eat App).
+Eat App: inbound event failed,Eat App: فشل حدث وارد
+Eat App: more reservations than one page,Eat App: الحجوزات أكثر من صفحة واحدة
+Eat App: no status mapping,Eat App: لا يوجد ربط للحالة
+Eat App: outbound send failed,Eat App: فشل الإرسال الصادر
+Eat App: reconciliation poll errors,Eat App: أخطاء استعلام المطابقة
+Eat App: table move blocked,Eat App: تم منع نقل الطاولة
+Edit dish,تعديل الطبق
+Edit floor,تعديل الطابق
+Edit material,تعديل المادة
+Edit supplier,تعديل المورد
+Edit {0},تعديل {0}
+Editing,قيد التعديل
+Egg,بيض
+Email,البريد الإلكتروني
+Employer rates used in labor cost reports.,نسب صاحب العمل المستخدمة في تقارير تكلفة العمالة.
+Empty = 4.,فارغ = 4.
+"Empty = Confirmed, or Completed when the date has passed.",فارغ = Confirmed، أو Completed إذا كان التاريخ قد مضى.
+"Empty = Dine-in when a table is given, otherwise Takeaway.",فارغ = Dine-in عند تحديد طاولة، وإلا Takeaway.
+Empty = Individual.,فارغ = Individual.
+Empty = Kitchen.,فارغ = Kitchen.
+Empty = None.,فارغ = None.
+Empty = Raw Material. A new name creates the group.,فارغ = Raw Material. الاسم الجديد يُنشئ المجموعة.
+Empty = Square.,فارغ = Square.
+Empty = Yes.,فارغ = Yes.
+Empty = the branch you are working in. All = sold in every branch.,فارغ = الفرع الذي تعمل فيه. All = يُباع في جميع الفروع.
+Empty = the branch's purchase VAT rate.,فارغ = نسبة ضريبة القيمة المضافة على مشتريات الفرع.
+Empty = the category's station. A new name creates the station.,فارغ = محطة الفئة. الاسم الجديد يُنشئ المحطة.
+Empty = the material's own unit. Gram / Kg and Millilitre / Litre are converted for you.,فارغ = وحدة المادة نفسها. يتم التحويل تلقائيًا بين الغرام / الكيلوغرام والمليلتر / اللتر.
+Empty = the monthly wage.,فارغ = الأجر الشهري.
+Empty = today.,فارغ = اليوم.
+"Enable ZATCA e-invoicing? Paid invoices can then no longer be cancelled, only refunded with a credit note.",تفعيل الفوترة الإلكترونية لدى هيئة الزكاة والضريبة والجمارك؟ لن يعود بالإمكان إلغاء الفواتير المدفوعة بعد ذلك، بل استردادها بإشعار دائن فقط.
+Enable e-invoicing,تفعيل الفوترة الإلكترونية
+End of service,نهاية الخدمة
+Enter,ما يُكتب
+Enter a floor name,أدخل اسم الطابق
+Enter a name,أدخل اسمًا
+Enter a payment,أدخل دفعة
+Enter a reason,أدخل السبب
+Enter a table name,أدخل اسم الطاولة
+Enter a valid email address as login ID,أدخل بريدًا إلكترونيًا صالحًا كمعرّف لتسجيل الدخول
+Enter a value,أدخل قيمة
+Enter at least one amount,أدخل مبلغًا واحدًا على الأقل
+Enter at least one item and quantity,أدخل صنفًا واحدًا على الأقل مع الكمية
+Enter both keys and save first.,أدخل المفتاحين واحفظ أولًا.
+Enter both the Publishable Key and the Secret Key to enable Moyasar.,أدخل المفتاح العام (Publishable Key) والمفتاح السري (Secret Key) لتفعيل Moyasar.
+"Enter each quantity in the material's own unit, e.g. 0.25 for 250 g when the unit is Kg. Used for food cost, margins and the Recipe cost & profit report.",أدخل كل كمية بوحدة المادة نفسها، مثال: 0.25 لـ 250 g عندما تكون الوحدة Kg. تُستخدم لتكلفة الطعام والهوامش وتقرير تكلفة الوصفة والربح.
+Enter opens the first result · Esc closes,Enter يفتح النتيجة الأولى · Esc للإغلاق
+"Enter the API client ID and secret from Deliverect, save, then press Test connection and Send menu.","أدخل معرّف عميل API والسر من Deliverect، ثم احفظ، ثم اضغط ""اختبار الاتصال"" و""إرسال القائمة""."
+Enter the Commercial Registration (CR) number,أدخل رقم السجل التجاري
+"Enter the Eat App table ID next to each table, then save.",أدخل معرّف الطاولة في Eat App بجانب كل طاولة، ثم احفظ.
+Enter the OTP from the Fatoora portal,أدخل رمز OTP من بوابة فاتورة
+Enter the amount paid,أدخل المبلغ المدفوع
+Enter the amount received and the commission,أدخل المبلغ المستلم والعمولة
+Enter the branch name and company,أدخل اسم الفرع والشركة
+Enter the category name,أدخل اسم الفئة
+Enter the company's VAT number,أدخل الرقم الضريبي للشركة
+Enter the date,أدخل التاريخ
+Enter the dish name,أدخل اسم الطبق
+Enter the group name,أدخل اسم المجموعة
+Enter the keys and save first.,أدخل المفاتيح واحفظ أولًا.
+Enter the login email for this user,أدخل البريد الإلكتروني لتسجيل دخول هذا المستخدم
+Enter the material name,أدخل اسم المادة
+Enter the received quantities,أدخل الكميات المستلمة
+Enter the station name,أدخل اسم المحطة
+Enter the supplier name,أدخل اسم المورد
+Enter the {0} of the national address,أدخل {0} في العنوان الوطني
+Entrance,المدخل
+Entries,القيود
+Entry,القيد
+Equity,حقوق الملكية
+Est. amount,المبلغ التقديري
+Est. rate,السعر التقديري
+Est. value,القيمة التقديرية
+Estimated total,الإجمالي التقديري
+Estimated value,القيمة التقديرية
+Event ID header (optional),ترويسة معرّف الحدث (اختياري)
+"Event multipliers (payday +12%, Ramadan +18%, Eid al-Fitr +35%, Eid al-Adha +30%, Founding Day +20%, National Day +25%) are planning assumptions from Sufra RMS.",معاملات المناسبات (يوم صرف الرواتب +12%، رمضان +18%، عيد الفطر +35%، عيد الأضحى +30%، يوم التأسيس +20%، اليوم الوطني +25%) افتراضات تخطيطية من Sufra RMS.
+Events and what to do,المناسبات والإجراءات المقترحة
+Events by type,الأحداث حسب النوع
+Every balance on day one,جميع الأرصدة في اليوم الأول
+Everything,الكل
+Everything is already billed,تمت فوترة كل شيء بالفعل
+Everything was already in place.,كل شيء كان مُعدًّا مسبقًا.
+"Everything, incl. purchasing approvals and settings",كل الصلاحيات، بما فيها اعتمادات المشتريات والإعدادات
+Exact,المبلغ بالضبط
+Example,مثال
+Excel / CSV templates,قوالب Excel / CSV
+Excel template,قالب Excel
+Exceptions,الاستثناءات
+Exp,المتوقع
+Expat levy,المقابل المالي للوافدين
+Expat levy per worker per month,المقابل المالي للوافد لكل عامل شهريًا
+Expected,المتوقع
+Expected delivery,التسليم المتوقع
+Expected impact,الأثر المتوقع
+Expired,منتهي الصلاحية
+Export CSV,تصدير CSV
+Extra Price,السعر الإضافي
+Extra chairs beyond the {0} seats,كراسٍ إضافية فوق المقاعد الـ {0}
+Extra price,السعر الإضافي
+Family hall,قسم العائلات
+Fatoora portal ({0}) > Onboard new solution unit / device > Generate OTP. It is valid for one hour.,بوابة فاتورة ({0}) > تسجيل وحدة حل / جهاز جديد > إنشاء OTP. صالح لمدة ساعة واحدة.
+Favourite,مفضل
+Favourites,المفضلة
+Fees / order,الرسوم / الطلب
+"Filter by bill, table",التصفية حسب الفاتورة أو الطاولة
+Filter materials,تصفية المواد
+Finish setup,إنهاء الإعداد
+Fire long-cooking dishes about 25 minutes before {0} ({1}) to meet the rebound.,ابدأ طهي الأطباق التي تحتاج وقتًا طويلًا قبل {0} ({1}) بنحو 25 دقيقة لمواكبة عودة الطلب.
+Fire now,أرسل الآن
+First Password,كلمة المرور الأولى
+First Password must be at least 6 characters,يجب ألا تقل كلمة المرور الأولى عن 6 أحرف
+First month,الشهر الأول
+First rate,السعر الأول
+First values,القيم الأولى
+First visit ever,أول زيارة على الإطلاق
+Fit,ملاءمة
+Flat amount,مبلغ ثابت
+Floor,الطابق
+"Floor ""{0}"" does not exist in {1}","الطابق ""{0}"" غير موجود في {1}"
+"Floor ""{0}"" does not exist yet and will be created","الطابق ""{0}"" غير موجود بعد وسيتم إنشاؤه"
+Floor & service,الطوابق والخدمة
+Floor Name,اسم الطابق
+Floor details,تفاصيل الطابق
+Floor name,اسم الطابق
+Floor plan saved,تم حفظ مخطط الطابق
+Floor plans and seats,مخططات الطوابق والمقاعد
+Floor revenue today,إيرادات الطابق اليوم
+Floor today,الطابق اليوم
+Floor {0} belongs to another outlet,الطابق {0} تابع لفرع آخر
+"Floor, staff & service",الطوابق والموظفون والخدمة
+"Floor, staff users, reports, material requests",الصالة، مستخدمو الموظفين، التقارير، طلبات المواد
+Floors,الطوابق
+Floors & tables,الطوابق والطاولات
+"Floors a cashier, waiter or cook is limited to. Empty = all.",الطوابق المقتصر عليها الكاشير أو النادل أو الطاهي. فارغ = الكل.
+Floors right now,الطوابق الآن
+Floors this person works on,الطوابق التي يعمل بها هذا الشخص
+Food,الطعام
+Food %,الطعام %
+Food & beverage sales,مبيعات الطعام والمشروبات
+Food Type,نوع الطعام
+"Food and labor cost, daily",تكلفة الطعام والعمالة يوميًا
+Food cost,تكلفة الطعام
+Food cost %,تكلفة الطعام %
+Food cost = recipe (BOM) cost of the dishes sold.,تكلفة الطعام = تكلفة الوصفة (BOM) للأطباق المباعة.
+Food cost of dishes sold (recipes),تكلفة طعام الأطباق المباعة (الوصفات)
+Food cost {0}%,تكلفة الطعام {0}%
+Food cost {0}% vs target {1}%,تكلفة الطعام {0}% مقابل المستهدف {1}%
+Food cost · 28d,تكلفة الطعام · 28 يومًا
+Food quality,جودة الطعام
+Food ready for {0},الطعام جاهز لـ {0}
+For a split payment write Cash=50; Mada=52,للدفع المقسّم اكتب Cash=50; Mada=52
+"For a split payment write every amount, for example Cash=50; Mada=52",للدفع المقسّم اكتب كل مبلغ، مثال: Cash=50; Mada=52
+For companies that need a tax invoice.,للشركات التي تحتاج إلى فاتورة ضريبية.
+"For new logins, at least 6 characters. Empty = the person uses ""Forgot password"", or an Admin sets one in Users. Never changes an existing login. Delete the file after the import.","لحسابات الدخول الجديدة، 6 أحرف على الأقل. فارغ = يستخدم الشخص ""نسيت كلمة المرور""، أو يعيّنها المسؤول من المستخدمين. لا تُغيِّر أبدًا حساب دخول موجودًا. احذف الملف بعد الاستيراد."
+Forecast,المتوقع
+Forecast by week,التوقعات حسب الأسبوع
+Forecast net sales,صافي المبيعات المتوقع
+Free,متاحة
+From Date,من تاريخ
+From accounting,من المحاسبة
+From category,من الفئة
+From now on every bill is signed when it is paid; simplified (B2C) invoices are reported and standard (B2B) invoices are cleared by ZATCA. Paid invoices can no longer be cancelled: refunds make credit notes.,من الآن فصاعدًا تُوقَّع كل فاتورة عند دفعها؛ ويتم الإبلاغ عن الفواتير المبسطة (B2C) واعتماد الفواتير القياسية (B2B) من قبل هيئة الزكاة والضريبة والجمارك. لا يمكن إلغاء الفواتير المدفوعة بعد ذلك: يُنشئ الاسترداد إشعارات دائنة.
+From request,من الطلب
+From the posted Sales and Purchase Invoices (credit notes and returns in the adjustment column) and input VAT booked by journal entries.,من فواتير المبيعات والمشتريات المرحّلة (الإشعارات الدائنة والمرتجعات في عمود التعديل) وضريبة المدخلات المسجلة بقيود اليومية.
+From the stock ledger of warehouse {0}. Sales reduce stock only when the outlet updates stock on its invoices.,من دفتر المخزون للمستودع {0}. تخفض المبيعات المخزون فقط إذا كان الفرع يحدّث المخزون في فواتيره.
+Full Name,الاسم الكامل
+Full name,الاسم الكامل
+Full name as in Users. Unknown names are left out.,الاسم الكامل كما في المستخدمين. تُستبعد الأسماء غير المعروفة.
+Full price of this size.,السعر الكامل لهذا الحجم.
+Full-day forecast,توقع اليوم كاملًا
+Fully free,مجانية بالكامل
+Fully paid,مدفوعة بالكامل
+GOSI,التأمينات الاجتماعية
+GOSI (employer),التأمينات الاجتماعية (حصة صاحب العمل)
+GOSI Wage,أجر التأمينات الاجتماعية
+GOSI and end-of-service accrual,استحقاق التأمينات الاجتماعية ومكافأة نهاية الخدمة
+GOSI and expat levy rates,نسب التأمينات الاجتماعية والمقابل المالي للوافدين
+"GOSI at the rates in Settings; end of service per Labor Law art. 84 (half a month per year for 5 years, a full month after).",التأمينات الاجتماعية حسب النسب المحددة في الإعدادات؛ ونهاية الخدمة وفق المادة 84 من نظام العمل (أجر نصف شهر عن كل سنة من السنوات الخمس الأولى، وأجر شهر كامل عن كل سنة بعدها).
+GOSI employer % (Saudi),نسبة صاحب العمل في التأمينات الاجتماعية % (سعودي)
+GOSI employer % (expat),نسبة صاحب العمل في التأمينات الاجتماعية % (وافد)
+GOSI rates set,تم ضبط نسب التأمينات الاجتماعية
+"GOSI rates, the levy and Nitaqat bands change: confirm the current official values in Settings.",تتغير نسب التأمينات الاجتماعية والمقابل المالي وفئات نطاقات: تأكد من القيم الرسمية الحالية في الإعدادات.
+GOSI registered wage (empty = gross),الأجر المسجل في التأمينات الاجتماعية (فارغ = الإجمالي)
+"GOSI, end of service, VAT, Zakat, payouts",التأمينات الاجتماعية، نهاية الخدمة، ضريبة القيمة المضافة، الزكاة، التحويلات
+Gap value,قيمة الفرق
+Get compliance CSID,الحصول على شهادة CSID للامتثال
+Get production CSID,الحصول على شهادة CSID للإنتاج
+Get the compliance CSID first,احصل على CSID الامتثال أولًا
+Get the production CSID first,احصل على CSID الإنتاج أولًا
+Give Eat App the webhook URL below and the webhook secret.,زوّد Eat App برابط الويب هوك أدناه وسر الويب هوك.
+Give Grubtech the webhook base URL and the webhook key below (they send it in the X-API-KEY header).,أعطِ Grubtech رابط الويب هوك الأساسي ومفتاح الويب هوك أدناه (يرسلونه في ترويسة X-API-KEY).
+Give a reason for rejecting,اذكر سبب الرفض
+Give a reason for the correction,اذكر سبب التصحيح
+Give change,إرجاع الباقي
+Give change {0},الباقي للعميل {0}
+Given away,مقدم مجانًا
+Go live,التشغيل الفعلي
+Go to,انتقال إلى
+Goods received,تم استلام البضاعة
+Gross,الإجمالي
+"Gross + GOSI + levy, per month",الإجمالي + التأمينات الاجتماعية + المقابل المالي، شهريًا
+Gross margin,هامش الربح الإجمالي
+Gross margin %,هامش الربح الإجمالي %
+Gross profit,إجمالي الربح
+Ground Floor,الطابق الأرضي
+Group,المجموعة
+Group By,تجميع حسب
+Group Name,اسم المجموعة
+Group name,اسم المجموعة
+Group {0} already exists,المجموعة {0} موجودة بالفعل
+Groups of dishes on the order screen.,مجموعات الأطباق في شاشة الطلب.
+Groups the guest chooses from. They must exist or be in the sheet Modifiers.,المجموعات التي يختار منها الضيف. يجب أن تكون موجودة أو في ورقة Modifiers.
+"Groups, order, colours",المجموعات، الترتيب، الألوان
+Growth,النمو
+Growth compares with the {0} days before this period. Labor = monthly wages + GOSI + levy of each outlet's staff for the period. Prime above 58% is flagged. Outlets in another currency are left out.,يُقارَن النمو مع {0} يومًا قبل هذه الفترة. العمالة = الأجور الشهرية + التأمينات الاجتماعية + المقابل المالي لموظفي كل فرع خلال الفترة. يتم تمييز التكلفة الأساسية التي تتجاوز 58%. تُستبعد الفروع ذات العملة المختلفة.
+Grubtech,Grubtech
+Grubtech API URL,رابط Grubtech API
+Grubtech answered {0}: {1},رد Grubtech بـ {0}: {1}
+Grubtech is not available.,Grubtech غير متاح.
+Grubtech must then be given the new key. Continue?,يجب بعد ذلك إعطاء Grubtech المفتاح الجديد. متابعة؟
+Grubtech not reachable: {0},تعذر الوصول إلى Grubtech: {0}
+Grubtech settings saved,تم حفظ إعدادات Grubtech
+Guest Name,اسم الضيف
+Guest left,غادر الضيف
+Guest left before eating,غادر الضيف قبل الأكل
+"Guests and house-account customers. Matched by mobile number, or by name when there is no number.",الضيوف وعملاء الحسابات الآجلة. تتم المطابقة حسب رقم الجوال، أو حسب الاسم عند عدم وجود رقم.
+HMAC-SHA256,HMAC-SHA256
+Handed over,تم التسليم
+Handed to driver,سُلّم للسائق
+Held,معلّق
+Held delivery tickets are firing in batches. Expect a dine-in and pickup surge.,طلبات التوصيل المعلّقة تُرسل إلى المطبخ على دفعات. توقّع زيادة في الطلبات المحلية والاستلام.
+Held for prayer,معلّق لوقت الصلاة
+Hex code.,رمز Hex.
+Hidden,مخفي
+Hide from the POS menu,إخفاء من قائمة نقطة البيع
+High risk (70+),خطورة عالية (70+)
+Hijri,الهجري
+Hijri dates: {0}.,التواريخ الهجرية: {0}.
+History,السجل
+"Hold new delivery tickets during prayer, fire them after",تعليق تذاكر التوصيل الجديدة أثناء الصلاة وإرسالها بعدها
+Hold order,تعليق الطلب
+How is the guest paying?,كيف سيدفع الضيف؟
+"HungerStation, Jahez, Keeta via Deliverect or Grubtech",HungerStation وJahez وKeeta عبر Deliverect أو Grubtech
+"If automatic registration is not possible, add the webhook yourself in the Moyasar dashboard (Settings → Webhooks):<br><b>URL:</b> <code>{0}</code><br><b>Secret token:</b> {1}<br><b>Events:</b> payment_paid, payment_failed, payment_authorized, payment_captured, payment_refunded, payment_voided, payment_abandoned","إذا تعذّر التسجيل التلقائي، أضف الويب هوك بنفسك في لوحة تحكم Moyasar (Settings → Webhooks):<br><b>الرابط:</b> <code>{0}</code><br><b>الرمز السري:</b> {1}<br><b>الأحداث:</b> payment_paid, payment_failed, payment_authorized, payment_captured, payment_refunded, payment_voided, payment_abandoned"
+Import,استيراد
+Import data,استيراد البيانات
+Import finished,اكتمل الاستيراد
+Import finished. Lines refused: {0},اكتمل الاستيراد. الأسطر المرفوضة: {0}
+Import my existing sellable Items as the menu,استيراد أصنافي الحالية القابلة للبيع كقائمة الطعام
+Import {0} records,استيراد {0} سجلات
+Imported from the previous system (no stock posted),مستورد من النظام السابق (بدون ترحيل مخزون)
+Importing: {0} of {1} lines,جارٍ الاستيراد: {0} من {1} أسطر
+In,وارد
+"In Deliverect location settings, set the POS location ID to",في إعدادات الموقع في Deliverect، اضبط معرّف موقع نقطة البيع على
+In Qiwa,في Qiwa
+In qty,كمية الوارد
+"In the Grubtech developer portal, activate the POS Suite and copy your API key, Service ID and Integration ID.",في بوابة مطوري Grubtech، فعّل POS Suite وانسخ مفتاح API ومعرّف الخدمة (Service ID) ومعرّف التكامل (Integration ID).
+In the material's own unit.,بوحدة المادة نفسها.
+In the return,في الإقرار
+Incoming delivery orders,طلبات التوصيل الواردة
+Index (1.00 = average day),المؤشر (1.00 = يوم متوسط)
+"Indicative working paper from the ledger, structured like ZATCA's Zakat return; your accountant reviews related-party balances, non-deductible expenses and provisions used before filing.",ورقة عمل استرشادية من دفتر الأستاذ، مُنظَّمة على غرار إقرار الزكاة لدى هيئة الزكاة والضريبة والجمارك؛ يراجع محاسبك أرصدة الأطراف ذات العلاقة والمصروفات غير القابلة للخصم والمخصصات المستخدمة قبل تقديم الإقرار.
+Ingredient,المكوّن
+Ingredient cost,تكلفة المكونات
+Ingredient cost per plate,تكلفة المكونات لكل طبق
+Ingredients,المكونات
+"Ingredients and packaging you buy and count. Matched by code, or by name when there is no code.",المكونات ومواد التغليف التي تشتريها وتجردها. تُطابَق حسب الرمز، أو حسب الاسم عند عدم وجود رمز.
+Ingredients compared,المكونات المقارنة
+Initiated,بدأت
+Input VAT (box 12),ضريبة المدخلات (الخانة 12)
+Input VAT (purchases received),ضريبة القيمة المضافة على المدخلات (المشتريات المستلمة)
+Input VAT 15%,ضريبة المدخلات 15%
+Input VAT account,حساب ضريبة المدخلات
+Insight,التحليلات
+Insights,التحليلات
+Install ZATCA tool,تثبيت أداة الزكاة والضريبة
+Install the KSA Compliance app (ZATCA e-invoicing) on this site first.,ثبّت تطبيق KSA Compliance (الفوترة الإلكترونية لهيئة الزكاة والضريبة والجمارك) على هذا الموقع أولًا.
+Install the KSA compliance app (ZATCA e-invoicing) to see the e-invoice status of every bill here.,ثبّت تطبيق الامتثال السعودي (الفوترة الإلكترونية لهيئة الزكاة والضريبة والجمارك) لعرض حالة الفاتورة الإلكترونية لكل فاتورة هنا.
+Installing the ZATCA tool in the background. Check again in a few minutes.,جارٍ تثبيت أداة هيئة الزكاة والضريبة والجمارك في الخلفية. تحقق مرة أخرى بعد بضع دقائق.
+Integration ID,معرّف التكامل
+Integration is disabled,التكامل معطل
+Invalid Moyasar API keys.,مفاتيح Moyasar API غير صالحة.
+Invalid Moyasar API keys: Moyasar rejected the Publishable Key.,مفاتيح API الخاصة بـ Moyasar غير صالحة: رفض Moyasar المفتاح العام.
+Invalid Moyasar API keys: Moyasar rejected the Secret Key.,مفاتيح API الخاصة بـ Moyasar غير صالحة: رفض Moyasar المفتاح السري.
+Invalid action,إجراء غير صالح
+Invalid floor,طابق غير صالح
+Invalid key,مفتاح غير صالح
+Invalid keys,مفاتيح غير صالحة
+Invalid modifier for {0},إضافة غير صالحة لـ {0}
+Invalid order type,نوع طلب غير صالح
+Invalid publishable key,المفتاح القابل للنشر غير صالح
+Invalid role,دور غير صالح
+Invalid status,حالة غير صالحة
+Invoice,فاتورة المبيعات
+Invoice No,رقم الفاتورة
+Invoice Number,رقم الفاتورة
+Invoice {0},الفاتورة {0}
+Invoiced,المفوتر
+"Invoiced, paid and owed come from accounting (Purchase Invoices and Payment Entries of company {0}); received comes from the POS purchases of the chosen outlet.",المفوتر والمدفوع والمستحق مأخوذة من المحاسبة (فواتير الشراء وقيود الدفع للشركة {0})؛ والمستلم مأخوذ من مشتريات نقطة البيع للفرع المختار.
+Invoices,الفواتير
+Invoices needing action,فواتير تحتاج إلى إجراء
+Invoices not reported within 24 hours,فواتير لم يُبلَّغ عنها خلال 24 ساعة
+It counts for all its branches together: {0}.,يُحتسب لجميع فروعها معًا: {0}.
+Item,البند
+Item Code,رمز الصنف
+Item Void,إبطال صنف
+"Item code ""{0}"" belongs to the branch {1}. Use another code, or write All in the column Branch to sell that dish everywhere","رمز الصنف ""{0}"" تابع للفرع {1}. استخدم رمزًا آخر، أو اكتب All في عمود الفرع (Branch) لبيع هذا الطبق في كل الفروع"
+Item code or exact name of the dish.,رمز الصنف أو الاسم المطابق تمامًا للطبق.
+"Item code or name. A dish that is no longer on the menu is added as a hidden dish in the category ""Old menu"".","رمز الصنف أو اسمه. الطبق الذي لم يعد في القائمة يُضاف كطبق مخفي في الفئة ""Old menu""."
+Item not available,الصنف غير متاح
+Item not found,الصنف غير موجود
+Item voided,تم إبطال الصنف
+Item voided: {0},تم إبطال الصنف: {0}
+Items,الأصناف
+Items added,تمت إضافة الأصناف
+Items sold,الأصناف المباعة
+Items total (before discount),إجمالي الأصناف (قبل الخصم)
+Items {0} · Qty {1},الأصناف {0} · الكمية {1}
+"Items, prices, photos",الأصناف، الأسعار، الصور
+Its progress is no longer available.,لم يعد تقدّمه متاحًا.
+Its sales,مبيعاته
+Job Title,المسمى الوظيفي
+Job title,المسمى الوظيفي
+Jumada al-Akhirah,جمادى الآخرة
+Jumada al-Ula,جمادى الأولى
+KITCHEN ORDER,طلب المطبخ
+KOT Reprint,إعادة طباعة تذكرة المطبخ
+KSA Compliance app installed,تم تثبيت تطبيق KSA Compliance
+Keep guest details (days),الاحتفاظ ببيانات الضيف (أيام)
+"Keep it visible, protect the recipe and the price.",أبقِه ظاهرًا، وحافظ على الوصفة والسعر.
+Keys do not match,المفاتيح غير متطابقة
+Kitchen,المطبخ
+Kitchen Station,محطة المطبخ
+Kitchen display,شاشة المطبخ
+Kitchen display and sold-out items,شاشة المطبخ والأصناف النافدة
+Kitchen had it,وصل إلى المطبخ
+Kitchen pass,نافذة تسليم المطبخ
+Kitchen speed,سرعة المطبخ
+Kitchen station,محطة المطبخ
+Kitchen stations,محطات المطبخ
+Kitchen ticket late after (min),تأخر تذكرة المطبخ بعد (دقيقة)
+Kitchen ticket reprints,إعادة طباعة تذاكر المطبخ
+Kitchen tickets,تذاكر المطبخ
+Kitchen timers paused.,مؤقتات المطبخ متوقفة مؤقتًا.
+Kitchen timers paused. New delivery tickets are held and fire in batches after the prayer.,مؤقتات المطبخ متوقفة مؤقتًا. طلبات التوصيل الجديدة معلّقة وتُرسل إلى المطبخ على دفعات بعد الصلاة.
+Kitchen too busy,المطبخ مشغول جدًا
+Labor,العمالة
+Labor %,العمالة %
+"Labor (wages, GOSI, levy)",العمالة (الأجور، التأمينات الاجتماعية، المقابل المالي)
+"Labor = each staff member's monthly wage (or latest Salary Slip) + GOSI + expat levy, per day. Staff without an outlet count in full when one outlet is shown, and once on All outlets.",العمالة = الأجر الشهري لكل موظف (أو آخر قسيمة راتب) + التأمينات الاجتماعية + المقابل المالي للوافدين، لكل يوم. الموظفون بدون فرع يُحتسبون كاملين عند عرض فرع واحد، ومرة واحدة في جميع الفروع.
+"Labor = monthly wages + GOSI + levy of the outlet's staff (RPOS Staff), per day.",العمالة = الأجور الشهرية + التأمينات الاجتماعية + المقابل المالي لموظفي الفرع (RPOS Staff)، لكل يوم.
+"Labor = submitted Salary Slips of {0}, spread evenly over their pay period.",العمالة = قسائم الرواتب المعتمدة لـ {0}، موزعة بالتساوي على فترة الدفع.
+Labor cost %,تكلفة العمالة %
+"Labor is {0}% of net revenue, above the usual 25-35%: compare the roster with the busy hours (Sales per labor hour).",العمالة {0}% من صافي الإيرادات، أعلى من النسبة المعتادة 25-35%: قارن جدول المناوبات بساعات الذروة (المبيعات لكل ساعة عمل).
+Labor · 28d,العمالة · 28 يومًا
+"Landscape photo, at least 640 x 480. Shown on the POS and bills.",صورة أفقية بدقة 640 x 480 على الأقل. تظهر في نقطة البيع والفواتير.
+Language not supported,اللغة غير مدعومة
+Largest gaps by value,أكبر الفروقات حسب القيمة
+Last 14 days,آخر 14 يومًا
+Last Purchase Price,آخر سعر شراء
+Last closed,آخر إقفال
+Last compliance check,آخر فحص امتثال
+Last login {0},آخر دخول {0}
+Last purchase rate,آخر سعر شراء
+Last rate,آخر سعر
+Last visit,آخر زيارة
+Last year,العام الماضي
+Late,متأخرة
+Late %,المتأخرة %
+Late (over {0} min),متأخرة (أكثر من {0} دقيقة)
+Later,لاحقًا
+Latest events,أحدث الأحداث
+Latest rate,أحدث سعر
+Latest {0} shown. Narrow the period to see all.,يُعرض أحدث {0}. ضيّق الفترة لعرض الكل.
+Latitude,خط العرض
+"Latitude must be between -90 and 90, and longitude between -180 and 180.",يجب أن يكون خط العرض بين -90 و90، وخط الطول بين -180 و180.
+Layout,المخطط
+Leave out,استبعاد
+Ledger movement,حركة دفتر الأستاذ
+Left,غادر
+Less discounts,ناقص الخصومات
+Levy,المقابل المالي
+Liabilities,الالتزامات
+Lift,المصعد
+Light cells: more staff on than demand needs,الخلايا الفاتحة: عدد الموظفين أكثر من حاجة الطلب
+Line,البند
+Lines,البنود
+Lines refused,الأسطر المرفوضة
+Lines to correct,أسطر تحتاج إلى تصحيح
+Lines with add-ons,بنود بها إضافات
+Live,مباشر
+Live grill station,محطة الشواء المباشر
+Live mode needs an HTTPS site URL for the Moyasar callback and webhook ({0}).,يتطلب الوضع الفعلي رابط موقع HTTPS لاستدعاء الرجوع والويب هوك الخاصين بـ Moyasar ({0}).
+Load 30 days of demo data into {0}? It runs in the background and takes 2-4 minutes.,تحميل بيانات تجريبية لمدة 30 يومًا في {0}؟ تعمل في الخلفية وتستغرق 2-4 دقائق.
+Load demo data,تحميل البيانات التجريبية
+Load more,تحميل المزيد
+Loading demo data failed: {0},فشل تحميل البيانات التجريبية: {0}
+Loading demo data in the background. You will get a message when it is ready.,جارٍ تحميل البيانات التجريبية في الخلفية. ستصلك رسالة عند الانتهاء.
+Log out,تسجيل الخروج
+Log out of the POS?,تسجيل الخروج من نقطة البيع؟
+Login Email,البريد الإلكتروني لتسجيل الدخول
+Login email,البريد الإلكتروني للدخول
+"Logins without a first password: the person uses ""Forgot password"", or an Admin sets one in Users","حسابات الدخول بدون كلمة مرور أولى: يستخدم الشخص ""نسيت كلمة المرور""، أو يعيّنها المسؤول من المستخدمين"
+Longitude,خط الطول
+Looks ahead from today; the period buttons do not apply.,يعرض التوقعات بدءًا من اليوم؛ أزرار الفترة لا تنطبق هنا.
+Low,منخفض
+"Low on both: replace it, fold it into a combo, or remove it.",منخفض في الاثنين: استبدله، أو أدرجه في وجبة مجمّعة، أو احذفه.
+Low stock,مخزون منخفض
+Mada / Visa / wallet clearing accounts,حسابات تسوية مدى / Visa / المحافظ
+Main,طبق رئيسي
+Main Hall,الصالة الرئيسية
+Main Restaurant,المطعم الرئيسي
+"Main hall, family booths...",الصالة الرئيسية، جلسات العائلات...
+Majlis,مجلس
+Makes a credit note against invoice {0} (ZATCA: إشعار دائن) and pays the money back.,يُنشئ إشعارًا دائنًا مقابل الفاتورة {0} (وفق هيئة الزكاة والضريبة والجمارك) ويعيد المبلغ.
+Manager,مدير
+Manager password,كلمة مرور المدير
+Manager password is not valid.,كلمة مرور المدير غير صحيحة.
+Managers,المديرون
+Manual (Authorize then Capture),يدوي (تفويض ثم تحصيل)
+Margin %,الهامش %
+Margin / plate,الهامش / طبق
+Margin per plate,الهامش لكل طبق
+Margins,الهوامش
+Mark as reserved instead,تحديد كمحجوزة بدلًا من ذلك
+Mark free,تحديد كمتاحة
+Mark ready,تحديد كجاهز
+Mark table as Cleaning after payment,"تحديد الطاولة ""قيد التنظيف"" بعد الدفع"
+Master data,البيانات الأساسية
+Master data for {0},البيانات الأساسية لـ {0}
+Masters,البيانات الأساسية
+Match columns,مطابقة الأعمدة
+Material,المادة
+Material Code,رمز المادة
+Material Name,اسم المادة
+Material cost,تكلفة المواد
+Material cost = average purchase price of the period.,تكلفة المادة = متوسط سعر الشراء في الفترة.
+"Material cost = stock value per unit in the outlet warehouse, else the last purchase price.",تكلفة المادة = قيمة المخزون لكل وحدة في مستودع الفرع، وإلا فآخر سعر شراء.
+Material cost = the rate saved in the recipe when it was last saved.,تكلفة المادة = السعر المحفوظ في الوصفة عند آخر حفظ لها.
+Material requests,طلبات المواد
+Material saved,تم حفظ المادة
+Materials,المواد
+Materials & stock,المواد والمخزون
+Materials bought,المواد المشتراة
+Materials that already have stock movements in their warehouse are skipped,يتم تخطي المواد التي لديها حركات مخزون في مستودعها
+Materials tracked,المواد المتتبعة
+Max discount % without approval,الحد الأقصى لنسبة الخصم % دون اعتماد
+Maximum Choices,الحد الأقصى للاختيارات
+Maximum choices (0 = no limit),الحد الأقصى للاختيارات (0 = بلا حد)
+Maximum {0} choices,{0} خيارات كحد أقصى
+"Meat, Produce, Dairy...",لحوم، خضار وفواكه، ألبان...
+Memo,مذكرة
+Menu,القائمة
+Menu Item API key,مفتاح API لأصناف القائمة
+Menu availability,توفر القائمة
+Menu categories,فئات القائمة
+Menu engineering,هندسة القائمة
+Menu engineering matrix,مصفوفة هندسة القائمة
+Menu price {0} incl. VAT,سعر القائمة {0} شامل ضريبة القيمة المضافة
+Menu value,قيمة القائمة
+Merge another table into this,دمج طاولة أخرى مع هذه الطاولة
+Merge tables,دمج الطاولات
+Merge: choose the table that keeps the order,دمج: اختر الطاولة التي يبقى فيها الطلب
+Merged into {0},تم الدمج في {0}
+Merged table {0},تم دمج الطاولة {0}
+Merged {0} into {1},تم دمج {0} في {1}
+Method,الطريقة
+Metric,المؤشر
+Minimum Choices,الحد الأدنى للاختيارات
+Minimum choices (1 = required),الحد الأدنى للاختيارات (1 = إلزامي)
+Minimum choices cannot be more than maximum choices,لا يمكن أن يتجاوز الحد الأدنى للاختيارات الحد الأقصى للاختيارات
+Minutes between batches,الدقائق بين الدفعات
+Minutes to accept = order received until the kitchen got the ticket (automatic accept counts as 0). Rejected = cancelled before the kitchen got it.,دقائق القبول = من استلام الطلب حتى وصول التذكرة إلى المطبخ (القبول التلقائي يُحتسب 0). المرفوض = أُلغي قبل وصوله إلى المطبخ.
+Missing,غير موجود
+Mix,نسبة المبيعات
+Mobile,الجوال
+Mock Eat App server,خادم Eat App تجريبي
+Mode of Payment {0} has no account for {1},طريقة الدفع {0} ليس لها حساب لـ {1}
+Mode of Payment {0} is listed twice,طريقة الدفع {0} مدرجة مرتين
+Mode of Payment {0} is not enabled for this outlet,طريقة الدفع {0} غير مفعلة لهذا الفرع
+Modifier Groups,مجموعات الإضافات
+"Modifier group ""{0}"" does not exist. Import it under Modifiers first","مجموعة الإضافات ""{0}"" غير موجودة. استوردها ضمن الإضافات أولًا"
+Modifiers,الإضافات
+Module,الوحدة
+Month-end,نهاية الشهر
+Monthly Wage,الأجر الشهري
+Monthly gross payroll,إجمالي الرواتب الشهرية
+Monthly gross wage,إجمالي الأجر الشهري
+Monthly wage,الأجر الشهري
+Months,الأشهر
+Months bought,أشهر الشراء
+More,المزيد
+More guests,ضيوف إضافيون
+Most chosen,الأكثر اختيارًا
+Mostly on,غالبًا مع
+Move all items of {0} into {1}? Both tables will share one bill.,نقل كل أصناف {0} إلى {1}؟ ستشترك الطاولتان في فاتورة واحدة.
+Move or remove the tables on this floor first,انقل طاولات هذا الطابق أو احذفها أولًا
+Move to another table,نقل إلى طاولة أخرى
+Move to which table?,النقل إلى أي طاولة؟
+Moved to {0},تم النقل إلى {0}
+Movement,الحركة
+Moyasar Payment records are an audit trail and cannot be deleted.,سجلات مدفوعات Moyasar هي سجل تدقيق ولا يمكن حذفها.
+Moyasar amount {0} does not match the expected {1} (minor units).,مبلغ Moyasar {0} لا يطابق المبلغ المتوقع {1} (بالوحدات الصغرى).
+Moyasar answered with an error: {0},ردّ Moyasar بخطأ: {0}
+Moyasar boot info,معلومات بدء تشغيل Moyasar
+Moyasar card payments are not enabled.,مدفوعات البطاقات عبر Moyasar غير مفعّلة.
+"Moyasar charges in {0}, but company {1} keeps its books in {2}. Choose a {0} company.",يحصّل Moyasar المبالغ بعملة {0}، لكن دفاتر الشركة {1} بعملة {2}. اختر شركة بعملة {0}.
+Moyasar could not capture the payment: {0},تعذّر على Moyasar تحصيل الدفعة: {0}
+Moyasar could not create the payment link: {0},تعذّر على Moyasar إنشاء رابط الدفع: {0}
+Moyasar could not refund the payment: {0},تعذّر على Moyasar استرداد الدفعة: {0}
+Moyasar could not void the payment: {0},تعذّر على Moyasar إبطال الدفعة: {0}
+Moyasar currency {0} does not match the expected {1}.,عملة Moyasar {0} لا تطابق العملة المتوقعة {1}.
+"Moyasar has not confirmed this payment yet. Check again, or wait: it is matched automatically.",لم يؤكد Moyasar هذه الدفعة بعد. تحقق مرة أخرى، أو انتظر: ستتم مطابقتها تلقائيًا.
+Moyasar invoices (payment links) are not available on this Moyasar account.,فواتير Moyasar (روابط الدفع) غير متاحة في حساب Moyasar هذا.
+"Moyasar is set up for company {0}, not {1}.",تم إعداد Moyasar للشركة {0}، وليس {1}.
+Moyasar payment {0} was refunded; reverse it in ERPNext.,تم استرداد دفعة Moyasar {0}؛ قم بعكسها في ERPNext.
+"Moyasar payment {0}: amount mismatch, nothing was posted.",دفعة Moyasar {0}: عدم تطابق المبلغ، لم يتم ترحيل أي شيء.
+Moyasar payment {0}: the bill changed after the card was charged. Refund it.,دفعة Moyasar {0}: تغيّرت الفاتورة بعد الخصم من البطاقة. قم باستردادها.
+Moyasar rejected the Publishable Key.,رفض Moyasar المفتاح القابل للنشر (Publishable Key).
+Moyasar returned an unknown status '{0}'; kept {1}.,أعاد Moyasar حالة غير معروفة '{0}'؛ تم الإبقاء على {1}.
+Muharram,محرم
+Must be different for every branch.,يجب أن يختلف لكل فرع.
+Name,الاسم
+Name (Arabic),الاسم (بالعربية)
+Name (English),الاسم (بالإنجليزية)
+"Name or mobile; for delivery, the app. Empty = walk-in. A new name creates the customer.",الاسم أو رقم الجوال؛ وللتوصيل، اسم التطبيق. فارغ = عميل نقدي. الاسم الجديد يُنشئ العميل.
+"Name or number, different for every table of the branch.",الاسم أو الرقم، مختلف لكل طاولة في الفرع.
+"Name, address, VAT number, location",الاسم، العنوان، الرقم الضريبي، الموقع
+Named customers,العملاء المسجلون بالاسم
+Names of existing tables.,أسماء طاولات موجودة.
+Needed by,مطلوب بحلول
+Needs Attention,يحتاج إلى متابعة
+Needs clearing,بحاجة للتنظيف
+Net,الصافي
+Net VAT due (box 16),صافي الضريبة المستحقة (الخانة 16)
+Net VAT due (or claimed),صافي ضريبة القيمة المضافة المستحقة (أو المطالب بها)
+Net collection,صافي التحصيل
+Net food & beverage sales,صافي مبيعات الطعام والمشروبات
+Net margin,صافي الهامش
+Net margin %,صافي الهامش %
+Net profit,صافي الربح
+Net profit of the year,صافي ربح السنة
+Net profit of {0} on {1} net revenue ({2}% margin).,صافي ربح {0} من صافي إيرادات {1} (هامش {2}%).
+Net revenue,صافي الإيرادات
+Net revenue split into costs and profit,توزيع صافي الإيرادات بين التكاليف والربح
+Net sales,صافي المبيعات
+Net sales by day,صافي المبيعات حسب اليوم
+Net sales by daypart,صافي المبيعات حسب فترة اليوم
+Net sales by outlet,صافي المبيعات حسب الفرع
+Net sales excluding VAT,صافي المبيعات غير شامل ضريبة القيمة المضافة
+"Net sales per available seat in that hour, per day",صافي المبيعات لكل مقعد متاح في تلك الساعة، يوميًا
+Net sales per day,صافي المبيعات يوميًا
+Net sales split into costs and profit,توزيع صافي المبيعات بين التكاليف والربح
+Net sales · Today,صافي المبيعات · اليوم
+Net spend,صافي الإنفاق
+Never logged in,لم يسجل الدخول قط
+New,جديد
+New branch,فرع جديد
+New category name,اسم الفئة الجديدة
+New customer,عميل جديد
+New floor,طابق جديد
+New group,مجموعة جديدة
+New in this period,جدد في هذه الفترة
+New items (not sent),أصناف جديدة (لم تُرسل)
+New material request,طلب مواد جديد
+New material request {0} from {1},طلب مواد جديد {0} من {1}
+New modifier group,مجموعة إضافات جديدة
+New named guests,ضيوف جدد مسجلون بالاسم
+New password (leave blank to keep),كلمة مرور جديدة (اتركها فارغة للإبقاء عليها)
+New purchase order,أمر شراء جديد
+New reason,سبب جديد
+New request,طلب جديد
+New station name,اسم المحطة الجديدة
+New user,مستخدم جديد
+New webhook key,مفتاح ويب هوك جديد
+New {0} order #{1} sent to the kitchen,تم إرسال طلب {0} جديد رقم #{1} إلى المطبخ
+New {0} order #{1}. Open the delivery button in the top bar to accept it.,طلب {0} جديد رقم #{1}. افتح زر التوصيل في الشريط العلوي لقبوله.
+Next,التالي
+Next major event,المناسبة الكبرى التالية
+Next prayer,الصلاة التالية
+No,لا
+No = shown as sold out. Empty = Yes.,No = يظهر كنافد. فارغ = Yes.
+No Restaurant Outlet is set up yet. Open Restaurant POS to run Setup.,لم يتم إعداد أي فرع للمطعم بعد. افتح نقطة بيع المطعم لتشغيل الإعداد.
+"No Salary Slips and no staff wages found, so labor is not included. Add wages on the Users screen.",لم تُوجد قسائم رواتب ولا أجور للموظفين، لذا لم تُحتسب العمالة. أضف الأجور في شاشة المستخدمين.
+No Zakat is due for this period,لا توجد زكاة مستحقة لهذه الفترة
+No accounts yet. Run Masters > Saudi setup > Set up chart of accounts first.,لا توجد حسابات بعد. شغّل أولًا البيانات الأساسية > الإعداد السعودي > إعداد دليل الحسابات.
+No bills yet,لا توجد فواتير بعد
+No comparison,بدون مقارنة
+No data for this period,لا توجد بيانات لهذه الفترة
+No data found in the file. Fill in at least one line below the headings.,لم يتم العثور على بيانات في الملف. املأ سطرًا واحدًا على الأقل أسفل العناوين.
+"No data found. The whole-restaurant file must be the Excel template with its sheet names unchanged. To import another file, choose the module first.",لم يتم العثور على بيانات. يجب أن يكون ملف المطعم بالكامل هو قالب Excel بأسماء أوراقه دون تغيير. لاستيراد ملف آخر، اختر الوحدة أولًا.
+No delivery orders are waiting. Accepted orders are on the kitchen display.,لا توجد طلبات توصيل بالانتظار. الطلبات المقبولة تظهر على شاشة المطبخ.
+No delivery platforms on this outlet,لا توجد منصات توصيل في هذا الفرع
+No demo data loaded.,لم يتم تحميل بيانات تجريبية.
+No dish sold in this period has a default BOM yet. Add recipes (BOMs) to the menu Items to use this report.,لا يوجد BOM افتراضي بعد لأي طبق مباع في هذه الفترة. أضف الوصفات (BOM) إلى أصناف القائمة لاستخدام هذا التقرير.
+No dishes found,لم يتم العثور على أطباق
+No dishes found.,لم يتم العثور على أطباق.
+No dishes on the menu yet.,لا توجد أطباق في القائمة بعد.
+No dishes were sold in this period.,لم تُبع أي أطباق في هذه الفترة.
+No floor,بدون طابق
+No floors yet,لا توجد طوابق بعد
+No items yet. Search above to add materials.,لا توجد أصناف بعد. ابحث في الأعلى لإضافة المواد.
+No lines on this order,لا توجد بنود في هذا الطلب
+No match,لا توجد نتائج
+No materials yet,لا توجد مواد بعد
+No menu for this outlet,لا توجد قائمة طعام لهذا الفرع
+No modifier groups yet,لا توجد مجموعات إضافات بعد
+No open orders,لا توجد طلبات مفتوحة
+No open shift,لا توجد وردية مفتوحة
+No open takeaway or delivery orders,لا توجد طلبات سفري أو توصيل مفتوحة
+No paid bills in this period.,لا توجد فواتير مدفوعة في هذه الفترة.
+No payments yet today,لا توجد مدفوعات اليوم بعد
+No purchase orders,لا توجد أوامر شراء
+No reason,بدون سبب
+No reason given,لم يُذكر سبب
+No reasons yet,لا توجد أسباب بعد
+No recipe,بدون وصفة
+No recipe yet,لا توجد وصفة بعد
+No recipe yet. Search above to add the raw materials that go into one plate.,لا توجد وصفة بعد. ابحث في الأعلى لإضافة المواد الخام المستخدمة في طبق واحد.
+No report matches your search.,لا يوجد تقرير يطابق بحثك.
+No requests here,لا توجد طلبات هنا
+No reserved tables,لا توجد طاولات محجوزة
+No rounding on bills (show halalas),بدون تقريب في الفواتير (إظهار الهللات)
+No sales yet today,لا توجد مبيعات اليوم بعد
+No shift,لا توجد وردية
+"No staff check-ins found. Link each RPOS Staff to an Employee and record Employee Checkins (HRMS) to see sales per labor hour; until then this shows the average sales per hour, which is the demand the roster should follow.",لم يتم العثور على تسجيلات حضور للموظفين. اربط كل RPOS Staff بموظف وسجّل حضور الموظفين (HRMS) لعرض المبيعات لكل ساعة عمل؛ وحتى ذلك الحين يُعرض متوسط المبيعات لكل ساعة، وهو الطلب الذي يجب أن يتبعه جدول المناوبات.
+No staff with a monthly wage. Set the wages on Masters > Users,لا يوجد موظفون برواتب شهرية. حدد الرواتب من البيانات الأساسية > المستخدمون
+No staff with a monthly wage. Set wages on Masters > Users.,لا يوجد موظفون بأجر شهري. حدد الأجور من البيانات الأساسية > المستخدمون.
+No station,بدون محطة
+No status list found in /resources. Keep the mapping as it is.,لم يتم العثور على قائمة حالات في /resources. أبقِ المطابقة كما هي.
+No stock leaving the warehouse recorded,لم يُسجل أي صرف مخزون من المستودع
+No suitable tables,لا توجد طاولات مناسبة
+No suppliers yet,لا يوجد موردون بعد
+No tables on this floor yet. Use Edit floor to add tables.,"لا توجد طاولات في هذا الطابق بعد. استخدم ""تعديل الطابق"" لإضافة طاولات."
+No tables yet. Ask a manager to add tables.,لا توجد طاولات بعد. اطلب من المدير إضافة طاولات.
+"No terms set yet for: {0}, so they show no commission.",لم تُحدد شروط بعد لـ: {0}، لذا لا تظهر لها عمولة.
+No tickets ready yet today,لا توجد طلبات جاهزة اليوم بعد
+"No warehouse is set on the outlet, so no stock usage could be read.",لم يُحدد مستودع للفرع، لذا تعذرت قراءة استهلاك المخزون.
+No wastage recorded,لم يُسجَّل أي هدر
+Nobody is waiting,لا يوجد أحد في الانتظار
+Non-Veg,غير نباتي
+None,لا شيء
+None (development only),بدون (للتطوير فقط)
+None yet,لا يوجد بعد
+Normal,عادي
+Not a bill,ليست فاتورة
+Not available,غير متاح
+Not connected,غير متصل
+"Not enough sales history yet, so a typical Riyadh weekday rhythm is used.",لا يوجد سجل مبيعات كافٍ بعد، لذا يُستخدم نمط أيام أسبوع معتاد في الرياض.
+Not found,غير موجود
+Not in any recipe,غير مستخدم في أي وصفة
+Not paid,غير مدفوعة
+Not permitted,غير مسموح
+Not run yet,لم يُشغَّل بعد
+"Not sent (price below 0, Grubtech does not allow it): {0}",لم يُرسل (السعر أقل من 0، ولا يسمح Grubtech بذلك): {0}
+Not sent to ZATCA,لم تُرسل إلى هيئة الزكاة والضريبة والجمارك
+Not set (the Order Status key is used),غير محدد (يُستخدم مفتاح حالة الطلب)
+Not sold in the period: menu price,لم يُبع في الفترة: سعر القائمة
+Not synced with Eat App,غير متزامن مع Eat App
+Not used: {0},غير مستخدم: {0}
+Note,ملاحظة
+Note for kitchen,ملاحظة للمطبخ
+Note for the Admin,ملاحظة للمسؤول
+Notes (optional),ملاحظات (اختياري)
+Notes for the supplier,ملاحظات للمورد
+Nothing found,لا توجد نتائج
+Nothing in the next 120 days,لا شيء خلال الـ 120 يومًا القادمة
+Nothing is below its par level,لا يوجد شيء أقل من الحد الأدنى للمخزون
+Nothing is saved yet. Every line can be imported.,لم يُحفظ أي شيء بعد. يمكن استيراد جميع الأسطر.
+Nothing is saved yet. Lines with a problem will be left out; you can import the rest now and the corrected lines later.,لم يُحفظ أي شيء بعد. سيتم استبعاد الأسطر التي بها مشكلة؛ يمكنك استيراد الباقي الآن والأسطر المصححة لاحقًا.
+Nothing left to bill on this order,لم يتبقَّ شيء للفوترة في هذا الطلب
+Nothing left to refund on this bill,لم يتبقَّ شيء للاسترداد في هذه الفاتورة
+Nothing owed to suppliers,لا توجد مبالغ مستحقة للموردين
+Nothing to bill on this order,لا يوجد ما يُفوتر في هذا الطلب
+Nothing to flag for this period,لا توجد ملاحظات لهذه الفترة
+Nothing to import,لا يوجد ما يُستورد
+Number of guests,عدد الضيوف
+Number of tables,عدد الطاولات
+OK,موافق
+OTP again,OTP مرة أخرى
+OTP from the Fatoora portal,OTP من بوابة فاتورة
+Occupied,مشغولة
+Of which overdue,منها متأخر
+Official VAT returns come from the posted Sales and Purchase Invoices in accounting.,إقرارات ضريبة القيمة المضافة الرسمية تُستخرج من فواتير المبيعات والمشتريات المرحّلة في المحاسبة.
+Older than the {0}-minute target. Check the pass and the busiest station.,تجاوزت المدة المستهدفة البالغة {0} دقيقة. تحقق من منطقة التسليم والمحطة الأكثر ازدحامًا.
+Oldest due date,أقدم تاريخ استحقاق
+Oldest unpaid,أقدم غير مدفوع
+On Hold,معلّق
+On hand,المتوفر
+One Excel file with a sheet for every module below. Fill in the sheets you need and upload it once.,ملف Excel واحد يحتوي على ورقة لكل وحدة أدناه. عبّئ الأوراق التي تحتاجها وارفعه مرة واحدة.
+"One plate of {0} uses {1} in raw materials and sells for {2} without VAT, so it earns {3} ({4}% margin).",يستهلك طبق واحد من {0} مواد خام بقيمة {1} ويُباع بسعر {2} بدون ضريبة القيمة المضافة، فيحقق ربحًا قدره {3} (هامش {4}%).
+Online,أونلاين
+Online order settings saved,تم حفظ إعدادات الطلبات الإلكترونية
+Online orders,الطلبات الإلكترونية
+Online orders are not available.,الطلبات الإلكترونية غير متاحة.
+Online orders to accept,طلبات أونلاين بانتظار القبول
+Only B2B (standard),القياسية (B2B) فقط
+Only B2C (simplified),المبسطة (B2C) فقط
+Only a Restaurant Admin can do this.,يمكن لمسؤول المطعم فقط تنفيذ ذلك.
+Only a Restaurant Admin or Manager can do this.,يمكن لمسؤول أو مدير المطعم فقط تنفيذ ذلك.
+Only a System Manager can change this user,يمكن لمدير النظام فقط تعديل هذا المستخدم
+Only a paid or captured payment can be refunded (this one is {0}).,لا يمكن استرداد إلا الدفعة المدفوعة أو المحصَّلة (حالة هذه الدفعة {0}).
+Only an Admin can change this user,يمكن للمسؤول فقط تعديل هذا المستخدم
+Only an Admin can create or change Admin and Manager users.,يمكن للمسؤول فقط إنشاء أو تعديل مستخدمي المسؤول والمدير.
+Only an Authorized payment can be captured (this one is {0}).,لا يمكن تحصيل إلا الدفعة المفوَّضة (حالة هذه الدفعة {0}).
+Only an Authorized payment can be voided (this one is {0}).,لا يمكن إبطال إلا الدفعة المفوَّضة (حالة هذه الدفعة {0}).
+"Only bills with a named customer count (walk-in customers are left out). Guests whose first visit falls in this period are followed up to the end of the period, so choose 6 months or more.",تُحتسب فقط الفواتير ذات العميل المسجل بالاسم (يُستبعد العملاء النقديون). يُتابَع الضيوف الذين تقع زيارتهم الأولى في هذه الفترة حتى نهايتها، لذا اختر 6 أشهر أو أكثر.
+Only bills with a named customer count. Delivery-app orders are left out (the platform is the customer on them).,تُحتسب فقط الفواتير التي تحمل اسم عميل. تُستبعد طلبات تطبيقات التوصيل (المنصة هي العميل فيها).
+Only cash payments can be more than the bill amount.,الدفع النقدي فقط يمكن أن يتجاوز مبلغ الفاتورة.
+Only draft bills can be removed,يمكن حذف مسودات الفواتير فقط
+Only from Item Group (optional),فقط من مجموعة الأصناف (اختياري)
+Only needed when two branches have a dish with the same name.,مطلوب فقط عندما يكون لدى فرعين طبق بالاسم نفسه.
+Only open orders can be put on hold,يمكن تعليق الطلبات المفتوحة فقط
+Only open purchases can be cancelled,يمكن إلغاء المشتريات المفتوحة فقط
+Only orders not yet accepted can be rejected. Cancel it instead.,يمكن رفض الطلبات غير المقبولة فقط. قم بإلغائه بدلًا من ذلك.
+Only paid bills can be refunded,يمكن استرداد الفواتير المدفوعة فقط
+Only pending requests can be cancelled,يمكن إلغاء الطلبات المعلقة فقط
+Only the requester or an Admin can cancel this request,يمكن لمقدم الطلب أو المسؤول فقط إلغاء هذا الطلب
+Only those with data,التي تحتوي على بيانات فقط
+Only {0} of {1} (minor units) was captured; partial capture cannot close the bill.,تم تحصيل {0} فقط من {1} (بالوحدات الصغرى)؛ التحصيل الجزئي لا يغلق الفاتورة.
+Only {0} orders in this period: choose a longer period for a reliable pattern.,{0} طلبات فقط في هذه الفترة: اختر فترة أطول للحصول على نمط موثوق.
+Open,مفتوح
+Open a shift first,افتح وردية أولًا
+Open a ticket when Eat App seats a booking,فتح طلب عندما يُجلس Eat App حجزًا
+Open floor editor,فتح محرر الطوابق
+Open invoices,الفواتير المفتوحة
+Open kitchen,فتح المطبخ
+Open orders,الطلبات المفتوحة
+Open report,فتح التقرير
+Open shift,فتح وردية
+Open shift: cash in drawer,فتح الوردية: النقد في الدرج
+Opened,فُتحت
+Opening Balance Equity,حقوق ملكية الرصيد الافتتاحي
+Opening balance,الرصيد الافتتاحي
+Opening balance posted,تم ترحيل الرصيد الافتتاحي
+Opening balances posted,تم ترحيل الأرصدة الافتتاحية
+Opening cash,النقد الافتتاحي
+Opening qty,الكمية الافتتاحية
+Opening stock,المخزون الافتتاحي
+Opening stock value,قيمة المخزون الافتتاحي
+Opening value,القيمة الافتتاحية
+Operating expenses,المصروفات التشغيلية
+Operations,العمليات
+Option,الخيار
+"Option ""{0}"" is listed twice","الخيار ""{0}"" مدرج مرتين"
+Option Name,اسم الخيار
+Optional control: the bill is refused when its lines do not add up to this.,تحقق اختياري: تُرفض الفاتورة إذا لم يساوِ مجموع أسطرها هذا المبلغ.
+Options,الخيارات
+Options the guest can choose,الخيارات المتاحة للضيف
+Or type a reason,أو اكتب سببًا
+"Or work module by module, in this order. You can also upload an export of your old system: its columns are matched to ours, and you can correct the match before anything is saved.",أو اعمل وحدة تلو الأخرى بهذا الترتيب. يمكنك أيضًا رفع ملف مُصدَّر من نظامك القديم: تتم مطابقة أعمدته مع أعمدتنا، ويمكنك تصحيح المطابقة قبل حفظ أي شيء.
+Order,الطلب
+Order #,رقم الطلب
+Order Cancel,إلغاء طلب
+Order Status API key,مفتاح API لحالة الطلب
+Order Type,نوع الطلب
+Order cancelled,أُلغي الطلب
+Order cannot be cancelled,لا يمكن إلغاء الطلب
+Order has no items,الطلب لا يحتوي على أصناف
+Order on hold,الطلب معلّق
+Order options,خيارات الطلب
+Order rejected. The delivery app was told.,تم رفض الطلب. وتم إبلاغ تطبيق التوصيل.
+Order type,نوع الطلب
+Order {0} already has a bill. Cancel the draft bill first.,للطلب {0} فاتورة بالفعل. ألغِ مسودة الفاتورة أولًا.
+Order {0} is not active,الطلب {0} غير نشط
+Order {0} is {1},حالة الطلب {0}: {1}
+Order {0} is {1} and cannot be changed,حالة الطلب {0}: {1} ولا يمكن تعديله
+Ordered,تم الطلب
+Ordered / expected,تاريخ الطلب / المتوقع
+Ordered by mistake,طُلب بالخطأ
+Orders,الطلبات
+Orders analysed,الطلبات المحللة
+"Orders are counted when they are opened: 20 minutes before each adhan vs the 20 minutes after it, and 20-40 minutes after (rebound).",تُحتسب الطلبات عند فتحها: 20 دقيقة قبل كل أذان مقابل 20 دقيقة بعده، و20-40 دقيقة بعده (العودة).
+Orders by platform,الطلبات حسب المنصة
+Orders counted,الطلبات المحتسبة
+Organisation,المنشأة
+Other,أخرى
+Other accounting expenses,مصروفات محاسبية أخرى
+Other expenses,مصروفات أخرى
+"Other expenses = Expense accounts in ERPNext accounting for the outlet's cost center, without cost of goods, stock and round-off accounts.",المصروفات الأخرى = حسابات المصروفات في محاسبة ERPNext لمركز تكلفة الفرع، باستثناء حسابات تكلفة البضاعة والمخزون والتقريب.
+Other expenses from accounting are left out (filter).,تم استبعاد المصروفات الأخرى من المحاسبة (عامل التصفية).
+Our column,عمودنا
+Out,صادر
+Out qty,كمية الصادر
+Outlet,الفرع
+Outlet VAT and CR numbers on the receipt,الرقم الضريبي والسجل التجاري للفرع على الإيصال
+Outlet name (Arabic),اسم الفرع (بالعربية)
+Outlet not found,الفرع غير موجود
+Output VAT,ضريبة القيمة المضافة على المخرجات
+Output VAT (box 6),ضريبة المخرجات (الخانة 6)
+Output VAT account,حساب ضريبة المخرجات
+"Output {0}, input {1}, net {2} ({3})",المخرجات {0}، المدخلات {1}، الصافي {2} ({3})
+Over the last 28 days. Menu engineering shows which dishes to reprice.,خلال آخر 28 يومًا. تُظهر هندسة القائمة الأطباق التي يجب إعادة تسعيرها.
+Over-production,إنتاج زائد
+Overall price change,التغير الإجمالي في الأسعار
+Overdue,متأخر السداد
+Overdue bills,الفواتير المتأخرة
+Owed by supplier,المستحق حسب المورد
+Owed today,المستحق اليوم
+Owes you,مستحق لك
+"Owner and back office: all users, menu, purchasing, approvals, settings",المالك والإدارة: كل المستخدمين، القائمة، المشتريات، الاعتمادات، الإعدادات
+PIN must be exactly 4 digits,يجب أن يتكون الرمز السري من 4 أرقام بالضبط
+POS API base URL,عنوان URL الأساسي لـ POS API
+POS API base URL is not set (TODO(EATAPP-CONFIRM)),لم يتم تعيين URL الأساسي لواجهة API لنقطة البيع (TODO(EATAPP-CONFIRM))
+POS API token,رمز POS API
+POS rules,قواعد نقطة البيع
+POS service ID,معرّف خدمة POS
+POS webhook URL to send signed webhooks to,رابط ويب هوك نقطة البيع لإرسال الويب هوك الموقّعة إليه
+PRE-BILL,فاتورة مبدئية
+PURCHASE ORDER,أمر شراء
+Packaging & fees,التغليف والرسوم
+Packaging Charge,رسوم التغليف
+Packaging and fixed fees.,التغليف والرسوم الثابتة.
+Packaging charges,رسوم التغليف
+Paid,مدفوع
+Paid bills,الفواتير المدفوعة
+Paid from,دُفع من
+Paid online,مدفوع إلكترونيًا
+Paid online on {0} (order #{1}). Confirm to close the bill.,مدفوع إلكترونيًا في {0} (الطلب #{1}). أكّد لإغلاق الفاتورة.
+Paid orders only. A line stores its total add-on price; it is shared between its add-ons by their list prices.,الطلبات المدفوعة فقط. يحفظ كل بند إجمالي سعر إضافاته، ويُوزَّع على الإضافات حسب أسعارها في القائمة.
+Paid-bill reprints,إعادة طباعة الفواتير المدفوعة
+Paid-online orders are closed with,تُغلق الطلبات المدفوعة إلكترونيًا باستخدام
+Par,الحد الأدنى
+Par Level,الحد الأدنى للمخزون
+Par level,الحد الأدنى للمخزون
+Par level (keep at least),الحد الأدنى للمخزون (الاحتفاظ بما لا يقل عن)
+Party of {0}. Choose the table; a ticket opens on it and Eat App is updated.,مجموعة من {0}. اختر الطاولة؛ سيُفتح طلب عليها ويتم تحديث Eat App.
+Password (min 6 characters),كلمة المرور (6 أحرف على الأقل)
+Password must be at least 6 characters,يجب ألا تقل كلمة المرور عن 6 أحرف
+Past purchases,المشتريات السابقة
+Past sales,المبيعات السابقة
+"Paste the Eat App API token, press Test connection and pick the restaurant for each outlet.","الصق رمز API الخاص بـ Eat App، ثم اضغط ""اختبار الاتصال"" واختر المطعم لكل فرع."
+Pause e-invoicing,إيقاف الفوترة الإلكترونية مؤقتًا
+Pause e-invoicing? Bills will not be signed or reported to ZATCA until it is enabled again.,إيقاف الفوترة الإلكترونية مؤقتًا؟ لن يتم توقيع الفواتير أو الإبلاغ عنها لهيئة الزكاة والضريبة والجمارك حتى يتم تفعيلها مجددًا.
+Paused · prayer,متوقف · صلاة
+Pay,دفع
+Pay back by,طريقة الإرجاع
+Pay by Card (Moyasar),الدفع بالبطاقة (Moyasar)
+Pay {0},دفع {0}
+Payment,الدفع
+Payment Link,رابط الدفع
+Payment Method,طريقة الدفع
+Payment failed,فشل الدفع
+Payment is short by {0},الدفعة ناقصة بمقدار {0}
+"Payment method ""{0}"" does not exist. Use one of: {1}","طريقة الدفع ""{0}"" غير موجودة. استخدم إحدى الطرق التالية: {1}"
+Payment method = the method that paid most of the bill.,طريقة الدفع = الطريقة التي دُفع بها الجزء الأكبر من الفاتورة.
+Payment methods,طرق الدفع
+Payment methods are linked to accounts. Ask your accountant to add a new method; it then appears here.,طرق الدفع مرتبطة بالحسابات. اطلب من محاسبك إضافة طريقة جديدة؛ ستظهر هنا بعد ذلك.
+Payment mix,توزيع طرق الدفع
+Payment modes,طرق الدفع
+Payment posted: {0},تم ترحيل الدفعة: {0}
+Payment received but posting to ERPNext failed; it is retried automatically. {0},تم استلام الدفعة لكن فشل ترحيلها إلى ERPNext؛ ستتم إعادة المحاولة تلقائيًا. {0}
+Payment · {0},الدفع · {0}
+Payout from {0},تحويل من {0}
+Payout posted: {0},تم ترحيل التحويل: {0}
+Payroll & Saudization (Admins only),الرواتب والسعودة (للمسؤولين فقط)
+Per visit,لكل زيارة
+Percent,نسبة مئوية
+Period,الفترة
+Phase 1 QR until e-invoicing is enabled,رمز QR للمرحلة 1 حتى تفعيل الفوترة الإلكترونية
+Phase 2 signed QR,رمز QR موقّع (المرحلة 2)
+Photo Link,رابط الصورة
+Photo Link must start with https://,يجب أن يبدأ رابط الصورة بـ https://
+Pick 7 days or more to compare every weekday.,اختر 7 أيام أو أكثر لمقارنة جميع أيام الأسبوع.
+Pick at least one item,اختر صنفًا واحدًا على الأقل
+Picked on discounts,تُختار عند الخصومات
+Place order,تقديم الطلب
+Plan,المخطط
+"Plan menus, staff and stock ahead",خطط مسبقًا للقوائم والموظفين والمخزون
+Plates sold,عدد الأطباق المباعة
+Platform,المنصة
+Platform (customer),المنصة (العميل)
+Platform commission and promo terms,عمولة المنصات وشروط العروض
+Platform costs,تكاليف المنصات
+Platform total {0} differs from POS prices {1},إجمالي المنصة {0} يختلف عن أسعار نقطة البيع {1}
+"Platforms are the customers on delivery bills; their commission, promo co-funding and per-order costs come from Settings > Delivery platforms.",المنصات هي العملاء في فواتير التوصيل؛ وتؤخذ عمولتها ومساهمتها في تمويل العروض وتكاليف كل طلب من الإعدادات > منصات التوصيل.
+Please choose a discount reason,يرجى اختيار سبب الخصم
+Please choose a table,يرجى اختيار طاولة
+Please choose {0},يرجى اختيار {0}
+Please enter a reason,يرجى إدخال سبب
+Please open a shift before taking payments.,يرجى فتح وردية قبل استلام المدفوعات.
+Please set a Packaging Charge Account on the outlet.,يرجى تحديد حساب رسوم التغليف في الفرع.
+Please set a Packaging Charge Account.,يرجى تحديد حساب رسوم التغليف.
+Please set a Service Charge Account (an income or liability account).,يرجى تحديد حساب رسوم الخدمة (حساب إيرادات أو التزامات).
+Please set a Service Charge Account on the outlet.,يرجى تحديد حساب رسوم الخدمة في الفرع.
+Plowhorse,طبق شعبي
+Plowhorses,الأطباق الشعبية
+Point of sale,نقطة البيع
+Popular but thin: re-engineer the portion or raise the price in small steps.,مطلوب لكن هامشه ضعيف: أعد تصميم حجم الحصة أو ارفع السعر تدريجيًا.
+Popularity line at {0}% of units · average margin {1} per plate,خط الشعبية عند {0}% من الوحدات · متوسط الهامش {1} لكل طبق
+Portion,حجم الحصة
+"Portion ""{0}"" is listed twice","حجم الحصة ""{0}"" مدرج مرتين"
+Portion Name,اسم الحصة
+Portion {0} not found for {1},حجم الحصة {0} غير موجود لـ {1}
+"Position on the order screen: 1, 2, 3...",الترتيب في شاشة الطلب: 1، 2، 3...
+Post accrual for {0},ترحيل الاستحقاق لـ {0}
+Post payment,ترحيل الدفعة
+Post payout,ترحيل التحويل
+Post the opening balance as of {0} to the accounts?,ترحيل الرصيد الافتتاحي كما في {0} إلى الحسابات؟
+Post to accounts,ترحيل إلى الحسابات
+Post wastage,ترحيل الهدر
+Post-prayer rush,ذروة ما بعد الصلاة
+Postal code (5 digits),الرمز البريدي (5 أرقام)
+Posted,مُرحَّل
+Posting map reviewed by a Saudi accountant,خريطة الترحيل راجعها محاسب سعودي
+Prayer,الصلاة
+Prayer now,وقت الصلاة الآن
+Prayer rhythm today,إيقاع أوقات الصلاة اليوم
+Prayer time,وقت الصلاة
+Prayer times are not available yet,أوقات الصلاة غير متاحة بعد
+"Prayer times: Umm al-Qura method for {0}, {1}.",أوقات الصلاة: طريقة أم القرى لـ {0}، {1}.
+Prayer times: dip and bounce,أوقات الصلاة: الانخفاض والارتداد
+Prayer window after adhan (min),فترة الصلاة بعد الأذان (دقيقة)
+Prayer windows,أوقات الصلاة
+Prayer-time automation,أتمتة أوقات الصلاة
+Pre-bill,فاتورة مبدئية
+Prep,تحضير
+Prep Time (min),وقت التحضير (دقيقة)
+Prep mode,وضع التحضير
+Prep mode before adhan (min),وضع التحضير قبل الأذان (دقيقة)
+"Prep mode, held delivery, rush",وضع التحضير، التوصيل المعلّق، الذروة
+Prep now,وقت التحضير الآن
+Prep time (min),وقت التحضير (دقيقة)
+Preparing,قيد التحضير
+Previous period,الفترة السابقة
+Price,السعر
+Price (incl. VAT),السعر (شامل ضريبة القيمة المضافة)
+Price cannot be negative,لا يمكن أن يكون السعر سالبًا
+Price changed,تغيّر السعر
+"Price for one unit, without VAT.",سعر الوحدة الواحدة، بدون ضريبة القيمة المضافة.
+Price index by category (first month = 100),مؤشر الأسعار حسب الفئة (الشهر الأول = 100)
+"Price of one, VAT included, before discount.",سعر القطعة الواحدة، شامل ضريبة القيمة المضافة، قبل الخصم.
+Price per Unit,السعر لكل وحدة
+Prices are net of VAT and bill discounts. Cost comes from each dish's default BOM.,الأسعار صافية من ضريبة القيمة المضافة وخصومات الفواتير. التكلفة مأخوذة من BOM الافتراضي لكل طبق.
+Prime,الأساسية
+Prime %,الأساسية %
+Prime cost %,التكلفة الأساسية %
+Prime cost (cost of sales + labor) is {0}%; above 65% leaves little for rent and other costs.,التكلفة الأساسية (تكلفة المبيعات + العمالة) {0}%؛ وتجاوز 65% لا يترك إلا القليل للإيجار والتكاليف الأخرى.
+Prime cost {0},التكلفة الأساسية {0}
+Print,طباعة
+Print bill,طباعة الفاتورة
+Print kitchen tickets automatically,طباعة تذاكر المطبخ تلقائيًا
+Printed more than once,طُبعت أكثر من مرة
+Prints,مرات الطباعة
+Priority,الأولوية
+Priority / needed by,الأولوية / مطلوب بحلول
+Problem,المشكلة
+Processed,تمت المعالجة
+Production CSID,شهادة CSID للإنتاج
+Production CSID (OTP),CSID الإنتاج (OTP)
+Production only. Staging uses the location ID.,لبيئة الإنتاج فقط. بيئة الاختبار تستخدم معرّف الموقع.
+Profit,الربح
+Profit & loss statement,قائمة الأرباح والخسائر
+Profit (margin %),الربح (نسبة الهامش %)
+Profit / plate,الربح / طبق
+Profit in the period,الربح في الفترة
+Profit margin,هامش الربح
+Profit per dish,الربح حسب الطبق
+Profit per plate,الربح لكل طبق
+Profit per plate by dish,ربح الطبق الواحد حسب الصنف
+Profitable but overlooked: move it up the menu and have servers suggest it.,مربح لكنه مُهمَل: انقله إلى موضع أبرز في القائمة واطلب من النُدُل اقتراحه.
+Promo %,العروض %
+Promo funding,تمويل العروض
+Provision for end of service charged,مخصص نهاية الخدمة المحمّل
+Purchase VAT and stock updates,ضريبة المشتريات وتحديثات المخزون
+Purchase invoice,فاتورة شراء
+Purchase invoices on receiving,فواتير المشتريات عند الاستلام
+Purchase order,أمر شراء
+Purchase order for {0},أمر شراء لـ {0}
+Purchase order {0} placed,تم تقديم أمر الشراء {0}
+Purchase orders,أوامر الشراء
+"Purchase orders, stock and suppliers",أوامر الشراء والمخزون والموردون
+Purchase {0} is {1},حالة الشراء {0}: {1}
+Purchases ordered,المشتريات المطلوبة
+Purchases received,المشتريات المستلمة
+Purchasing,المشتريات
+Purchasing & recipes,المشتريات والوصفات
+Puzzle,طبق محيّر
+Puzzles,الأطباق المحيّرة
+QR / payment link,QR / رابط الدفع
+QR / payment links are not enabled in Moyasar Settings.,روابط QR / الدفع غير مفعّلة في إعدادات Moyasar.
+QR code on the receipt,رمز QR على الإيصال
+Qiwa Contract,عقد Qiwa
+Qty,الكمية
+Qty Sold,الكمية المباعة
+Qty per plate,الكمية لكل طبق
+Quality check failed,لم يجتز فحص الجودة
+Quality issue,مشكلة في الجودة
+Quantity,الكمية
+Quantity must be more than zero,يجب أن تكون الكمية أكبر من صفر
+Quantity per Plate,الكمية لكل طبق
+Quantity to void,الكمية المراد إبطالها
+Quantity you want to have in stock.,الكمية التي تريد توفرها في المخزون.
+Queued,بانتظار الإرسال
+Quick search,بحث سريع
+Quieter weekdays push the labor share up,أيام الأسبوع الأهدأ ترفع حصة العمالة
+REFUND,استرداد
+REPRINT,إعادة طباعة
+Rabi al-Awwal,ربيع الأول
+Rabi al-Thani,ربيع الآخر
+Raised,تاريخ الطلب
+Rajab,رجب
+Ramadan,رمضان
+Ramadan days,أيام رمضان
+Ramadan days ahead,أيام رمضان القادمة
+Ramadan days in period,أيام رمضان في الفترة
+Rate,السعر
+Rate %,النسبة %
+"Raw material ""{0}"" does not exist. Import it under Raw materials first","المادة الخام ""{0}"" غير موجودة. استوردها ضمن المواد الخام أولًا"
+"Raw material ""{0}"" is disabled","المادة الخام ""{0}"" معطلة"
+Raw materials,المواد الخام
+Raw materials in ONE plate. One line per material. The lines of a dish replace its recipe.,المواد الخام في طبق واحد. سطر واحد لكل مادة. تحل أسطر الطبق محل وصفته.
+Raw materials used by the dishes sold,المواد الخام المستخدمة في الأطباق المباعة
+Reading the file...,جارٍ قراءة الملف...
+Ready,جاهز
+Reason,السبب
+Reasons staff pick from when they give a discount.,الأسباب التي يختار منها الموظفون عند منح خصم.
+Rebound after,العودة بعد
+Receipt,إيصال
+Receipt printer and bill rules,طابعة الإيصالات وقواعد الفاتورة
+Receipt printer width,عرض طابعة الإيصالات
+Receive Grubtech orders for this outlet,استقبال طلبات Grubtech لهذا الفرع
+Receive goods,استلام بضاعة
+Receive online orders for this outlet,استقبال الطلبات الإلكترونية لهذا الفرع
+Received,المستلم
+Received in POS,المستلم في نقطة البيع
+"Received in POS, but ERPNext stock was not updated: {0}",تم الاستلام في نقطة البيع، لكن لم يتم تحديث مخزون ERPNext: {0}
+Received in the POS,المستلم في نقطة البيع
+Received into,استُلم في
+Recent paid bills,الفواتير المدفوعة مؤخرًا
+Recent wastage,الهدر الأخير
+Recently opened,المفتوحة مؤخرًا
+Recipe consumption for Restaurant Bill {0} / Order {1},استهلاك الوصفة لفاتورة المطعم {0} / الطلب {1}
+Recipe cost,تكلفة الوصفة
+Recipe cost + waste,تكلفة الوصفات + الهدر
+Recipe food cost,تكلفة طعام الوصفات
+"Recipe food cost and platform terms, before shared costs",تكلفة طعام الوصفات وشروط المنصات، قبل التكاليف المشتركة
+Recipe of {0},وصفة {0}
+Recipe usage,الاستهلاك حسب الوصفة
+"Recipe usage = dishes sold x their default BOM. Actual usage = stock leaving warehouse {0} (stock issues, stock counts and sales that update stock), not transfers.",استهلاك الوصفة = الأطباق المباعة × BOM الافتراضي لها. الاستهلاك الفعلي = المخزون الخارج من المستودع {0} (صرف المخزون وجرد المخزون والمبيعات التي تحدّث المخزون)، دون التحويلات.
+Recipe: raw materials for one plate,الوصفة: المواد الخام لطبق واحد
+Recipes,الوصفات
+Record payout,تسجيل تحويل
+"Record spoiled or expired stock in ERPNext as a Stock Entry of type ""{0}"" from warehouse {1} so it shows here. Other stock issues count as normal kitchen use (see Recipe vs actual usage).","سجّل المخزون التالف أو منتهي الصلاحية في ERPNext كقيد مخزون من نوع ""{0}"" من المستودع {1} ليظهر هنا. أي صرف مخزون آخر يُحتسب استخدامًا عاديًا للمطبخ (انظر الوصفة مقابل الاستهلاك الفعلي)."
+Record wastage,تسجيل هدر
+Records saved before that are kept. Uploading the same file again does not create them twice.,يُحتفظ بالسجلات التي حُفظت قبل ذلك. إعادة رفع الملف نفسه لا تُنشئها مرتين.
+Rectangle,مستطيلة
+Reduces the customer's balance (bill on credit),يخفّض رصيد العميل (فاتورة آجلة)
+Reference,المرجع
+Reference / last 4,المرجع / آخر 4 أرقام
+Refresh,تحديث
+Refresh prayer times now,تحديث أوقات الصلاة الآن
+Refreshing prayer times in the background. They update within a minute.,جارٍ تحديث أوقات الصلاة في الخلفية. سيتم التحديث خلال دقيقة.
+Refund,استرداد
+Refund amount must be between 0.01 and {0}.,يجب أن يكون مبلغ الاسترداد بين 0.01 و{0}.
+Refund of Restaurant Bill {0} - {1},استرداد فاتورة المطعم {0} - {1}
+Refund of Restaurant Bill {0}: {1},استرداد فاتورة المطعم {0}: {1}
+Refund qty,كمية الاسترداد
+Refund {0},استرداد {0}
+Refunded,مسترد
+Refunded in Moyasar. Cancel or return the related invoice / Payment Entry {0} in ERPNext.,تم الاسترداد في Moyasar. ألغِ أو أرجع الفاتورة / قيد الدفع {0} المرتبط في ERPNext.
+Refunded: credit note {0},تم الاسترداد: إشعار دائن {0}
+Register (or replace) the Moyasar webhook for this site with the current secret?,تسجيل (أو استبدال) الويب هوك الخاص بـ Moyasar لهذا الموقع باستخدام السر الحالي؟
+Register Webhook,تسجيل الويب هوك
+Registered and verified,مسجل وتم التحقق منه
+"Registered, waiting for verification",مسجل، بانتظار التحقق
+Registration URL (give this to Deliverect),رابط التسجيل (أعطه لـ Deliverect)
+Reject,رفض
+Reject this order?,رفض هذا الطلب؟
+Rejected,مرفوض
+Remove,إزالة
+Remove all demo data? Real orders and bills are not touched.,إزالة كل البيانات التجريبية؟ لن تتأثر الطلبات والفواتير الحقيقية.
+Remove demo data,إزالة البيانات التجريبية
+Remove discount,إزالة الخصم
+Remove table {0}? Old bills keep their history.,إزالة الطاولة {0}؟ تحتفظ الفواتير السابقة بسجلها.
+Removed {0} demo records,تمت إزالة {0} سجلات تجريبية
+Repeat it on every line of the bill.,كرّره في كل سطر من الفاتورة.
+Repeat it on every line of the invoice.,كرّره في كل سطر من الفاتورة.
+Repeat it on every line. A new name creates the supplier.,كرّره في كل سطر. الاسم الجديد يُنشئ المورد.
+Repeat it on every option of the group.,كرّره في كل خيار من المجموعة.
+Reports,التقارير
+Reprint,إعادة الطباعة
+Reprint all kitchen tickets,إعادة طباعة كل تذاكر المطبخ
+Reprint ticket,إعادة طباعة التذكرة
+Reprinting a paid bill needs manager approval,إعادة طباعة فاتورة مدفوعة تحتاج إلى اعتماد المدير
+Reprints,مرات إعادة الطباعة
+Request,الطلب
+Request low stock,طلب المواد منخفضة المخزون
+Request stock,طلب مخزون
+Request {0} is already {1},حالة الطلب {0} بالفعل: {1}
+Request {0} is {1}; only approved requests can be ordered,حالة الطلب {0}: {1}؛ يمكن إصدار أوامر شراء للطلبات المعتمدة فقط
+Request {0} sent to the Admin,تم إرسال الطلب {0} إلى المسؤول
+Request {0} was {1},حالة الطلب {0}: {1}
+Requested,المطلوب
+Requested by,مقدم الطلب
+Requests,الطلبات
+Requests per minute,طلبات API في الدقيقة
+Requests waiting for approval,طلبات بانتظار الاعتماد
+Required,مطلوب
+Reserved,محجوزة
+Reserved tables,الطاولات المحجوزة
+Resize the report list,تغيير حجم قائمة التقارير
+Restaurant,المطعم
+Restaurant / outlet name,اسم المطعم / الفرع
+Restaurant Bill {0} - {1},فاتورة المطعم {0} - {1}
+Restaurant Bill {0} / Order {1},فاتورة المطعم {0} / الطلب {1}
+Restaurant POS,نقطة بيع المطعم
+Restaurant POS dashboard: food / labor cost,لوحة نقطة بيع المطعم: تكلفة الطعام / العمالة
+Restaurant POS is not set up yet,لم يتم إعداد نقطة بيع المطعم بعد
+Restaurant POS purchase {0},مشتريات نقطة بيع المطعم {0}
+Restaurant POS: ERPNext report list,نقطة بيع المطعم: قائمة تقارير ERPNext
+Restaurant POS: Eat App setup skipped,نقطة بيع المطعم: تم تخطي إعداد Eat App
+Restaurant POS: QR code image,نقطة بيع المطعم: صورة رمز QR
+Restaurant POS: Saudi menu per outlet patch,نقطة بيع المطعم: تحديث القائمة السعودية لكل فرع
+Restaurant POS: Saudi setup patch,نقطة بيع المطعم: تحديث الإعداد السعودي
+Restaurant POS: ZATCA compliance check,نقطة بيع المطعم: فحص الامتثال لهيئة الزكاة والضريبة والجمارك
+Restaurant POS: automatic setup skipped,نقطة بيع المطعم: تم تخطي الإعداد التلقائي
+Restaurant POS: channel inbound log,نقطة بيع المطعم: سجل وارد القنوات
+Restaurant POS: channel queue,نقطة بيع المطعم: طابور القنوات
+Restaurant POS: clock boot,نقطة بيع المطعم: تهيئة الساعة
+Restaurant POS: could not create the Recipe Consumption stock entry type,نقطة بيع المطعم: تعذّر إنشاء نوع قيد المخزون لاستهلاك الوصفات
+Restaurant POS: could not create the Wastage stock entry type,نقطة بيع المطعم: تعذّر إنشاء نوع قيد المخزون للهدر
+Restaurant POS: demo data load failed,نقطة بيع المطعم: فشل تحميل البيانات التجريبية
+Restaurant POS: demo users skipped,نقطة بيع المطعم: تم تخطي المستخدمين التجريبيين
+Restaurant POS: fire held tickets,نقطة بيع المطعم: إرسال الطلبات المعلّقة
+Restaurant POS: import,نقطة بيع المطعم: استيراد
+Restaurant POS: import failed,نقطة بيع المطعم: فشل الاستيراد
+Restaurant POS: online availability,نقطة بيع المطعم: التوفر أونلاين
+Restaurant POS: online order status not queued,نقطة بيع المطعم: لم تُدرج حالة الطلب الأونلاين في الطابور
+Restaurant POS: platform cancelled a paid order,نقطة بيع المطعم: ألغت المنصة طلبًا مدفوعًا
+Restaurant POS: prayer boot,نقطة بيع المطعم: تهيئة أوقات الصلاة
+Restaurant POS: prayer hold,نقطة بيع المطعم: إيقاف وقت الصلاة
+Restaurant POS: prayer windows,نقطة بيع المطعم: فترات الصلاة
+Restaurant and food serving services,خدمات المطاعم وتقديم الطعام
+Restaurants / outlets,المطاعم / الفروع
+"Restaurants / outlets. A new branch gets the company's price list, VAT template and payment methods.",المطاعم / الفروع. يحصل الفرع الجديد على قائمة أسعار الشركة وقالب الضريبة وطرق الدفع.
+"Restock stations, pre-portion sides, clear pending tickets.",أعد تزويد المحطات، وجهّز حصص الأطباق الجانبية مسبقًا، وأنهِ الطلبات المعلّقة.
+Retained earnings at the start of the year,الأرباح المبقاة في بداية السنة
+Retried {0} calls,تمت إعادة محاولة {0} طلبات
+Retry {0} failed calls,إعادة محاولة {0} من الاستدعاءات الفاشلة
+RevPASH,RevPASH
+Revenue,الإيرادات
+Revenue is paid bills net of VAT; tips go to staff and are not revenue.,الإيرادات هي الفواتير المدفوعة صافية من ضريبة القيمة المضافة؛ والإكراميات تذهب للموظفين وليست إيرادًا.
+"Revenue per seat, by hour",الإيراد لكل مقعد حسب الساعة
+Revenue per seat-hour,الإيراد لكل ساعة مقعد
+Review,مراجعة
+Review the dogs: {0}.,راجع الكلاب: {0}.
+"Rice choice, spice, sides",نوع الأرز، درجة الحرارة، الأطباق الجانبية
+Risk score,درجة الخطورة
+Role,الدور
+Round,جولة
+Round off,التقريب
+Rounding,التقريب
+Row = month of first visit · number of guests,الصف = شهر الزيارة الأولى · عدد الضيوف
+Rows,الصفوف
+Run Saudi setup,تشغيل الإعداد السعودي
+Run by ERPNext. Period and company come from the POS; every other filter uses the ERPNext default.,يُشغَّل بواسطة ERPNext. الفترة والشركة من نقطة البيع؛ وتستخدم بقية عوامل التصفية القيم الافتراضية في ERPNext.
+Run compliance checks,تشغيل فحوصات الامتثال
+"Run the Saudi restaurant setup now? It adds a SAR company, menu, floors and purchasing data where missing.",تشغيل إعداد المطعم السعودي الآن؟ يضيف شركة بعملة SAR وقائمة وطوابق وبيانات مشتريات عند عدم وجودها.
+"Run the floor: staff users, floor plan, reports, material requests",إدارة الصالة: مستخدمو الموظفين، مخطط الطابق، التقارير، طلبات المواد
+Rush,ذروة
+Rush after prayer (min),ذروة ما بعد الصلاة (دقيقة)
+Rush now,ذروة الآن
+SAR,ريال
+SIMPLIFIED TAX INVOICE,فاتورة ضريبية مبسطة
+Safar,صفر
+Salary Slip,قسيمة الراتب
+Salary accounts in accounting are left out because labor comes from the staff wages.,تم استبعاد حسابات الرواتب في المحاسبة لأن العمالة تُحتسب من أجور الموظفين.
+Sales,المبيعات
+Sales (before bill discount),المبيعات (قبل خصم الفاتورة)
+Sales (not cancelled),المبيعات (غير الملغاة)
+Sales Invoice {0} cancelled from desk by {1},تم إلغاء فاتورة المبيعات {0} من لوحة التحكم بواسطة {1}
+Sales Invoice {0} has less outstanding than the card payment {1}.,المبلغ المستحق في فاتورة المبيعات {0} أقل من دفعة البطاقة {1}.
+Sales Invoice {0} has nothing to pay.,لا يوجد مبلغ مستحق الدفع في فاتورة المبيعات {0}.
+Sales Invoice {0} is not submitted. Refund card payment {1}.,فاتورة المبيعات {0} غير مُعتمدة. استرد دفعة البطاقة {1}.
+Sales Invoice {0} must be in {1} for company {2}.,يجب أن تكون فاتورة المبيعات {0} بعملة {1} للشركة {2}.
+Sales are {0}% {1} forecast,المبيعات {0}% {1} التوقعات
+Sales by category,المبيعات حسب الفئة
+Sales by channel,المبيعات حسب القناة
+Sales by day,المبيعات حسب اليوم
+Sales by floor,المبيعات حسب الطابق
+Sales by hour,المبيعات حسب الساعة
+Sales by waiter,المبيعات حسب النادل
+Sales incl. tax,المبيعات شاملة الضريبة
+Sales per labor hour,المبيعات لكل ساعة عمل
+Sales per seat per day,المبيعات لكل مقعد يوميًا
+Sales tax template has a ZATCA tax category,قالب ضريبة المبيعات يحتوي على فئة ضريبية للزكاة والضريبة
+Same day last week,نفس اليوم من الأسبوع الماضي
+Same period last year,الفترة نفسها من العام الماضي
+Sample data for client demos,بيانات نموذجية للعروض التوضيحية للعملاء
+Sandbox dishes are only for the Grubtech staging API,الأطباق التجريبية مخصصة لواجهة Grubtech API التجريبية (staging) فقط
+Sandbox: the OTP is 123345.,البيئة التجريبية: رمز OTP هو 123345.
+Saudi,سعودي
+Saudi / GCC ownership,الملكية السعودية / الخليجية
+Saudi / GCC share {0}%,حصة السعوديين / مواطني الخليج {0}%
+Saudi National,مواطن سعودي
+Saudi chart of accounts,دليل الحسابات السعودي
+Saudi national,سعودي الجنسية
+Saudi requirements checklist,قائمة المتطلبات السعودية
+Saudi restaurant chart of accounts,دليل حسابات المطاعم السعودية
+Saudi restaurant setup,إعداد المطعم السعودي
+Saudi setup,الإعداد السعودي
+Saudi setup finished,اكتمل الإعداد السعودي
+"Saudi {0}%, expat {1}%",سعودي {0}%، وافد {1}%
+Saudization Qiwa counts,أعداد السعودة في Qiwa
+Save,حفظ
+Save Grubtech,حفظ إعدادات Grubtech
+Save branch,حفظ الفرع
+Save dish,حفظ الطبق
+Save draft,حفظ كمسودة
+Save layout,حفظ المخطط
+Save material,حفظ المادة
+Save online orders,حفظ إعدادات الطلبات الإلكترونية
+Save seller details,حفظ بيانات البائع
+Save settings,حفظ الإعدادات
+Save supplier,حفظ المورد
+Save the seller details first,احفظ بيانات البائع أولًا
+Save the settings first to generate a webhook secret.,احفظ الإعدادات أولًا لإنشاء سر الويب هوك.
+Save user,حفظ المستخدم
+"Save, press Send menu, then build the menu in Grub Center.","احفظ، ثم اضغط ""إرسال القائمة""، ثم أنشئ القائمة في Grub Center."
+Saved. They can log in at {0},تم الحفظ. يمكنه تسجيل الدخول عبر {0}
+Scan to pay · {0},امسح للدفع · {0}
+Schedule staff breaks in the first 15 minutes after the {0} calls.,جدول استراحات الموظفين خلال أول 15 دقيقة بعد أذان {0}.
+Scroll left,التمرير لليسار
+Scroll right,التمرير لليمين
+Search,بحث
+Search by name or mobile,البحث بالاسم أو الجوال
+Search dishes,البحث في الأطباق
+Search materials,البحث في المواد
+"Search materials to add (name, Arabic, code)",ابحث عن المواد لإضافتها (الاسم، العربي، الرمز)
+Search raw materials to add,ابحث عن المواد الخام لإضافتها
+Search reports,البحث في التقارير
+Search suppliers,البحث في الموردين
+"Search tables, orders, dishes...",ابحث في الطاولات والطلبات والأطباق...
+Seat guests,إجلاس الضيوف
+Seat turns / day,دورات المقعد / يوم
+Seat {0} ({1} guests) at,إجلاس {0} ({1} ضيوف) على
+Seat-hours count only the hours in which the outlet had dine-in sales ({0} hours a day).,تُحتسب ساعات المقعد فقط للساعات التي سجّل فيها الفرع مبيعات محلية ({0} ساعة يوميًا).
+Seated in Eat App but no POS table is mapped for its table(s). Map tables in Settings.,تم الإجلاس في Eat App لكن لا توجد طاولة نقطة بيع مربوطة بطاولته (طاولاته). اربط الطاولات من الإعدادات.
+Seated in Eat App but table {0} has a running order.,تم الإجلاس في Eat App لكن على الطاولة {0} طلب مفتوح.
+Seats,المقاعد
+Section,القسم
+Section / description,القسم / الوصف
+See Error Log,راجع سجل الأخطاء
+"See docs/SAUDI_COMPLIANCE.md, section 5",راجع docs/SAUDI_COMPLIANCE.md، القسم 5
+Sell in all branches (otherwise only this branch),البيع في كل الفروع (وإلا ففي هذا الفرع فقط)
+"Seller VAT, CR and national address",الرقم الضريبي للبائع والسجل التجاري والعنوان الوطني
+Seller details,بيانات البائع
+Seller details saved,تم حفظ بيانات البائع
+Seller name (as registered),اسم البائع (كما هو مسجل)
+Selling price (without VAT),سعر البيع (بدون ضريبة القيمة المضافة)
+Selling price / plate,سعر البيع / طبق
+Selling price as printed on your menu (with VAT when your menu includes it).,سعر البيع كما هو مطبوع في قائمتك (شامل ضريبة القيمة المضافة إذا كانت قائمتك تشملها).
+Selling price per plate,سعر البيع لكل طبق
+"Selling price per plate = what the dish actually sold for in the period, without VAT and after bill discounts (portions and add-ons included); a dish not sold in the period uses its menu price without VAT.",سعر البيع لكل طبق = السعر الفعلي الذي بيع به الطبق في الفترة، بدون ضريبة القيمة المضافة وبعد خصومات الفواتير (شاملًا الأحجام والإضافات)؛ والطبق غير المباع في الفترة يُستخدم سعره في القائمة بدون ضريبة القيمة المضافة.
+Selling price without VAT,سعر البيع بدون ضريبة القيمة المضافة
+Send attempts before giving up,محاولات الإرسال قبل التوقف
+Send menu to Deliverect,إرسال القائمة إلى Deliverect
+Send menu to Grubtech,إرسال القائمة إلى Grubtech
+Send request,إرسال الطلب
+Send test order,إرسال طلب تجريبي
+Send the new items to the kitchen first?,إرسال الأصناف الجديدة إلى المطبخ أولًا؟
+Send to kitchen,إرسال إلى المطبخ
+"Sends a simplified and a standard invoice, credit note and debit note to ZATCA's compliance API. Takes about a minute; nothing stays in the accounts.",يرسل فاتورة مبسطة وفاتورة قياسية وإشعارًا دائنًا وإشعارًا مدينًا إلى واجهة API الامتثال لدى هيئة الزكاة والضريبة والجمارك. يستغرق نحو دقيقة، ولا يبقى أي أثر في الحسابات.
+Sent,مُرسل
+Sent to kitchen,أُرسل إلى المطبخ
+Sent {0} dishes and {1} modifiers to Grubtech. Build the menu from them in Grub Center.,تم إرسال {0} أطباق و{1} إضافات إلى Grubtech. أنشئ القائمة منها في Grub Center.
+Sent {0} dishes in {1} categories to Deliverect,تم إرسال {0} أطباق في {1} فئات إلى Deliverect
+Sent {0} ticket(s) to the kitchen,تم إرسال {0} تذكرة إلى المطبخ
+Served,تم التقديم
+Server error {0}. Please try a shorter period or try again.,خطأ في الخادم {0}. يرجى تجربة فترة أقصر أو المحاولة مرة أخرى.
+Service,الخدمة
+Service Charge,رسوم الخدمة
+Service ID,معرّف الخدمة
+Service charge,رسوم الخدمة
+Set a Tips Account on the outlet to accept tips.,حدد حساب الإكراميات في الفرع لقبول الإكراميات.
+Set a password for the new user,عيّن كلمة مرور للمستخدم الجديد
+Set a warehouse on the outlet (Settings) to see its stock here.,حدد مستودعًا للفرع (الإعدادات) لعرض مخزونه هنا.
+Set a warehouse on the outlet to record wastage,حدد مستودعًا للفرع لتسجيل الهدر
+Set the Company that receives Moyasar payments.,حدد الشركة التي تستلم مدفوعات Moyasar.
+Set the Grubtech Integration ID first (Grubtech requires it for the menu),حدد معرّف تكامل Grubtech أولًا (يتطلبه Grubtech للقائمة)
+Set the Grubtech Store ID and Menu Item API key first,حدد معرّف متجر Grubtech ومفتاح API لأصناف القائمة أولًا
+Set up Saudi chart of accounts,إعداد دليل الحسابات السعودي
+Set up your restaurant,إعداد مطعمك
+Settings,الإعدادات
+Settings saved,تم حفظ الإعدادات
+Setup complete,اكتمل الإعداد
+Shaban,شعبان
+Shape,الشكل
+Share,الحصة
+Share %,الحصة %
+"Share of guests visiting, by month after their first visit",نسبة الضيوف الزائرين حسب الشهر بعد زيارتهم الأولى
+Share of net revenue,الحصة من صافي الإيرادات
+Share of units sold (%),حصة الوحدات المباعة (%)
+Shared (no outlet),مشتركة (بدون فرع)
+Shared Secret Header,سر مشترك في الترويسة
+Shared Secret Query,سر مشترك في الاستعلام
+Shared costs (staff or expenses not tied to one outlet) are on their own row,التكاليف المشتركة (الموظفون أو المصروفات غير المرتبطة بفرع واحد) تظهر في صف مستقل
+Shawwal,شوال
+Shift,الوردية
+Shift closed,تم إغلاق الوردية
+Shift open,الوردية مفتوحة
+Shift opened,تم فتح الوردية
+Shift report,تقرير الوردية
+Shifts,الورديات
+"Shifts, approvals, kitchen timing",الورديات، الاعتمادات، توقيت المطبخ
+Short description.,وصف قصير.
+Show,عرض
+Show all,عرض الكل
+Show pre-paid amounts (display only),إظهار المبالغ المدفوعة مسبقًا (للعرض فقط)
+Showing all {0} ERPNext reports.,عرض كل تقارير ERPNext البالغة {0}.
+Shown next to the English name.,يظهر بجانب الاسم الإنجليزي.
+Side,الجانب
+"Sign, report (B2C) and clear (B2B)",التوقيع والإبلاغ (B2C) والاعتماد (B2B)
+Signature,مميز
+Signature Dish,طبق مميز
+"Signature dish (shown first, with a badge)",طبق مميز (يظهر أولًا مع شارة)
+"Signing tool, installed once per server",أداة التوقيع، تُثبَّت مرة واحدة لكل خادم
+Simplified,مبسطة
+"Sizes with their own price (half / full, small / large). One line per size. The lines of a dish replace its portions.",أحجام بأسعار خاصة بها (نصف / كامل، صغير / كبير). سطر واحد لكل حجم. تحل أسطر الطبق محل أحجام حصصه الحالية.
+Skipped,المتخطّاة
+Skyline view,إطلالة على أفق المدينة
+Slowest hour: {0} at {1}:00 ({2} min on average).,أبطأ ساعة: {0} الساعة {1}:00 ({2} دقيقة في المتوسط).
+Slowest station,أبطأ محطة
+Sold,المباع
+Sold out,نفد
+Sold out items,الأصناف النافدة
+Some items are not sent to the kitchen yet. Send KOT or remove them first.,بعض الأصناف لم تُرسل إلى المطبخ بعد. أرسل تذكرة المطبخ أو احذفها أولًا.
+Source,المصدر
+Spend,الإنفاق
+Spend by supplier,الإنفاق حسب المورد
+Split bill by items,تقسيم الفاتورة حسب الأصناف
+Split equally,تقسيم بالتساوي
+Spoiled,تالف
+Spoiled or expired stock,المخزون التالف أو منتهي الصلاحية
+Square,مربعة
+Staff,الموظفون
+Staff Change,تغيير الموظف
+"Staff and their logins. Without an email the person is saved (wages, past sales) but cannot log in.",الموظفون وحسابات دخولهم. بدون بريد إلكتروني يُحفظ الشخص (الرواتب، المبيعات السابقة) لكن لا يمكنه تسجيل الدخول.
+Staff duty,مهمة الموظف
+Staff hours,ساعات الموظفين
+Staff hours come from HRMS Employee Checkin (IN / OUT) of the POS staff linked to an Employee.,تُؤخذ ساعات الموظفين من تسجيل حضور الموظفين في HRMS (IN / OUT) لموظفي نقطة البيع المرتبطين بسجل موظف.
+Staff record,سجل الموظف
+Staff reviewed,الموظفون الذين تمت مراجعتهم
+Staff today,الموظفون اليوم
+Staff with sales,الموظفون ذوو المبيعات
+Staging,بيئة الاختبار
+Star,نجم
+Stars,النجوم
+Stars ({0}) earn {1}% of the total margin: {2}.,تحقق النجوم ({0}) نسبة {1}% من إجمالي الهامش: {2}.
+Start cooking,بدء التحضير
+Started,البدء
+Starter,مقبلات
+Statement / reference,كشف الحساب / المرجع
+Station,المحطة
+Station Name,اسم المحطة
+Station {0} already exists,المحطة {0} موجودة بالفعل
+Status: {0},الحالة: {0}
+Still due,المتبقي المستحق
+Still due by customer,المتبقي المستحق حسب العميل
+Still open,لا يزال مفتوحًا
+Still to pay,المتبقي للدفع
+Still verifying,لا يزال التحقق جاريًا
+Still waiting. Close this window; the payment is matched automatically when it arrives.,لا يزال بانتظار الدفع. أغلق هذه النافذة؛ ستتم مطابقة الدفعة تلقائيًا عند وصولها.
+Stock Entry not posted,لم يُرحَّل قيد المخزون
+Stock in,الوارد للمخزون
+Stock is above par,المخزون أعلى من الحد الأدنى
+"Stock is entered with the stock count, not here.",يُدخَل المخزون مع جرد المخزون، وليس هنا.
+Stock items and par levels,أصناف المخزون والحد الأدنى للمخزون
+"Stock location of a new branch; created when it does not exist. Give each branch its own, otherwise they share one stock. Not changed on branches that already exist.",موقع مخزون الفرع الجديد؛ يُنشأ إذا لم يكن موجودًا. خصّص لكل فرع موقعًا خاصًا، وإلا فستتشارك الفروع مخزونًا واحدًا. لا يتغير في الفروع الموجودة مسبقًا.
+Stock out,الصادر من المخزون
+Stock out by reason (value),الصادر من المخزون حسب السبب (القيمة)
+Stock updated: Purchase Receipt {0},تم تحديث المخزون: استلام بضاعة {0}
+Stock used,المخزون المستخدم
+Stock written off,المخزون المشطوب
+"Stone-baked thin crust with tomato sauce, mozzarella and roast chicken, finished with garlic, rosemary and black pepper. 12 inch, serves 1-2.",عجينة رقيقة مخبوزة على الحجر مع صلصة الطماطم والموتزاريلا والدجاج المشوي، مع لمسة من الثوم وإكليل الجبل والفلفل الأسود. 12 إنش، تكفي 1-2.
+"Stone-baked thin crust with tomato sauce, mozzarella, mushrooms, zucchini, bell peppers, fresh tomato and green olives. 12 inch, serves 1-2.",عجينة رقيقة مخبوزة على الحجر مع صلصة الطماطم والموتزاريلا والفطر والكوسا والفلفل الرومي والطماطم الطازجة والزيتون الأخضر. 12 إنش، تكفي 1-2.
+Store ID,معرّف المتجر
+Street,الشارع
+Street-facing windows,نوافذ مطلة على الشارع
+Strongest daypart,أقوى فترة في اليوم
+Subtotal,المجموع الفرعي
+Sufra dishes,أطباق سفرة
+Supplier,مورد
+Supplier Group,مجموعة الموردين
+Supplier Name,اسم المورد
+Supplier cannot deliver,المورد لا يستطيع التوريد
+Supplier group,مجموعة الموردين
+Supplier invoice no. (for the purchase invoice and input VAT),رقم فاتورة المورد (لفاتورة الشراء وضريبة المدخلات)
+"Supplier invoices from before you started, for price history and reports only: no stock or accounting entry is posted. One line per material; repeat the invoice number. An invoice that was already imported is skipped.",فواتير الموردين السابقة لبدء الاستخدام، لسجل الأسعار والتقارير فقط: لا يُرحَّل أي قيد مخزون أو قيد محاسبي. سطر واحد لكل مادة؛ كرّر رقم الفاتورة. يتم تخطي الفاتورة التي سبق استيرادها.
+Supplier name,اسم المورد
+Supplier payable and input VAT: Purchase Invoice {0},مستحقات المورد وضريبة المدخلات: فاتورة المشتريات {0}
+Supplier payment from Restaurant POS,دفعة مورد من نقطة بيع المطعم
+Supplier payments,مدفوعات الموردين
+Supplier saved,تم حفظ المورد
+Supplier {0} already exists,المورد {0} موجود بالفعل
+Suppliers,الموردون
+Switched outlet,تم تبديل الفرع
+Synced,متزامن
+TAX INVOICE,فاتورة ضريبية
+TOTAL,الإجمالي
+"Table ""{0}"" does not exist in {1}","الطاولة ""{0}"" غير موجودة في {1}"
+Table / channel,الطاولة / القناة
+Table / type,الطاولة / النوع
+Table Merge,دمج طاولات
+Table Name,اسم الطاولة
+Table Transfer,نقل طاولة
+Table belongs to another outlet,الطاولة تابعة لفرع آخر
+Table has a running order. Settle or transfer it first.,على الطاولة طلب مفتوح. سدّده أو انقله أولًا.
+Table move path,مسار نقل الطاولة
+Table name / number,اسم / رقم الطاولة
+Table saved,تم حفظ الطاولة
+Table turns,دوران الطاولات
+Table {0},طاولة {0}
+Table {0} added,تمت إضافة الطاولة {0}
+Table {0} already exists,الطاولة {0} موجودة بالفعل
+Table {0} has a running order,على الطاولة {0} طلب مفتوح
+Table {0} is not on your floor,الطاولة {0} ليست في طابقك
+Table {0} is occupied,الطاولة {0} مشغولة
+Table {0} is occupied. Use Merge instead.,الطاولة {0} مشغولة. استخدم الدمج بدلًا من ذلك.
+Table {0}: how many guests?,طاولة {0}: كم عدد الضيوف؟
+"Table, order number, customer, dish or screen",طاولة، رقم طلب، عميل، طبق أو شاشة
+Tables,الطاولات
+Tables are laid out in a grid; drag them into place afterwards in the floor editor.,تُرتَّب الطاولات في شبكة؛ اسحبها إلى أماكنها لاحقًا في محرر الطوابق.
+Tables on this floor,الطاولات في هذا الطابق
+"Tables, orders, send to kitchen, pre-bill",الطاولات، الطلبات، الإرسال إلى المطبخ، الفاتورة المبدئية
+Takeaway,سفري
+Takeaway & delivery,السفري والتوصيل
+Takeaway and delivery barely move: keep the packing station staffed through prayer times.,السفري والتوصيل بالكاد يتغيران: أبقِ محطة التغليف مزودة بالموظفين خلال أوقات الصلاة.
+Takes the stock out of the outlet's store at its value and books it to the Food Wastage expense. Dishes voided after the kitchen got them are recorded automatically from their recipe.,يُخرج المخزون من مستودع الفرع بقيمته ويقيده على مصروف هدر الطعام. الأطباق المُبطلة بعد وصولها إلى المطبخ تُسجَّل تلقائيًا حسب وصفتها.
+Tandoor,تنور
+Tap a dish to see what to do about it.,اضغط على طبق لمعرفة الإجراء المناسب له.
+Tap a payment method. It fills in the amount still to pay; change it for a split payment.,اضغط على طريقة دفع لتعبئة المبلغ المتبقي؛ غيّره لتقسيم الدفع.
+Tap dishes to add them,اضغط على الأطباق لإضافتها
+Target {0} min,الهدف {0} دقيقة
+Tax collected,الضريبة المحصلة
+Taxes and charges on bills,الضرائب والرسوم على الفواتير
+Tel,هاتف
+Test,تجريبي
+Test Connection,اختبار الاتصال
+"Test invoices, credit and debit notes",فواتير تجريبية وإشعارات دائنة ومدينة
+Test mode: use Moyasar test cards only.,الوضع التجريبي: استخدم بطاقات Moyasar التجريبية فقط.
+Test order,طلب تجريبي
+Test {0} order #{1}: {2}. It is on the kitchen display now.,طلب {0} تجريبي رقم #{1}: {2}. يظهر الآن على شاشة المطبخ.
+Thank you,شكرًا لك
+Thank you for dining with us,شكرًا لزيارتكم
+The Admin is notified and approves or rejects the request.,يُبلَّغ المسؤول ليعتمد الطلب أو يرفضه.
+The Grubtech API URL must start with https://,يجب أن يبدأ عنوان URL لواجهة Grubtech API بـ https://
+The Publishable Key must start with pk_test_ or pk_live_.,يجب أن يبدأ المفتاح العام بـ pk_test_ أو pk_live_.
+The Secret Key must start with sk_test_ or sk_live_.,يجب أن يبدأ المفتاح السري بـ sk_test_ أو sk_live_.
+The VAT accounts and the return differ: check for VAT posted by hand to the VAT accounts.,توجد فروقات بين حسابات الضريبة والإقرار: تحقق من وجود ضريبة مرحّلة يدويًا إلى حسابات الضريبة.
+The VAT is more than the bill,ضريبة القيمة المضافة أكبر من الفاتورة
+The accrual for {0} is already posted ({1}),تم ترحيل الاستحقاق لـ {0} بالفعل ({1})
+"The balances of {0} on the day you start using the POS, from the last balance sheet or trial balance. Enter each amount as a positive number on its normal side; a negative number means the other side.",أرصدة {0} في يوم بدء استخدام نقطة البيع، من آخر ميزانية عمومية أو ميزان مراجعة. أدخل كل مبلغ كرقم موجب في جانبه الطبيعي؛ الرقم السالب يعني الجانب الآخر.
+The building number has 4 digits,يتكون رقم المبنى من 4 أرقام
+The card is authorized but not captured yet.,تم تفويض البطاقة ولكن لم يتم تحصيل المبلغ بعد.
+The card is authorized for {0}. Capture it to close the bill.,تم تفويض البطاقة بمبلغ {0}. حصّل المبلغ لإغلاق الفاتورة.
+The date is in the future,التاريخ في المستقبل
+The default outlet cannot be disabled,لا يمكن تعطيل الفرع الافتراضي
+The discount is more than the bill,الخصم أكبر من الفاتورة
+The file could not be uploaded,تعذّر رفع الملف
+The file is larger than 10 MB. Split it and import the parts one after the other.,حجم الملف أكبر من 10 MB. قسّمه واستورد الأجزاء واحدًا تلو الآخر.
+"The guest must choose {0}, but there are only {1} options",يجب أن يختار الضيف {0}، لكن لا يوجد سوى {1} خيارات
+The import stopped,توقف الاستيراد
+The import stopped. Upload the file again: lines that are already in are recognised.,توقف الاستيراد. ارفع الملف مرة أخرى: سيتم التعرف على الأسطر المستوردة مسبقًا.
+The keys are from different modes: the Publishable Key is {0} and the Secret Key is {1}. Use two test keys or two live keys.,المفتاحان من وضعين مختلفين: المفتاح العام (Publishable Key) هو {0} والمفتاح السري (Secret Key) هو {1}. استخدم مفتاحي اختبار أو مفتاحين مباشرين.
+"The lines add up to {0}, but Bill Total says {1}",مجموع الأسطر {0}، لكن إجمالي الفاتورة (Bill Total) يساوي {1}
+"The menu. Matched to existing dishes by item code, or by name when there is no code.",قائمة الطعام. تُطابَق مع الأطباق الموجودة حسب رمز الصنف، أو حسب الاسم عند عدم وجود رمز.
+"The new branch uses the company's warehouse, VAT template and payment methods. Add floors and tables after saving.",يستخدم الفرع الجديد مستودع الشركة وقالب ضريبة القيمة المضافة وطرق الدفع الخاصة بها. أضف الطوابق والطاولات بعد الحفظ.
+The opening balance is already posted. Use Correct to change it,"تم ترحيل الرصيد الافتتاحي بالفعل. استخدم ""تصحيح"" لتعديله"
+The opening balance is not posted,لم يتم ترحيل الرصيد الافتتاحي
+The opening balance was changed by someone else. Open this screen again,عدّل شخص آخر الرصيد الافتتاحي. افتح هذه الشاشة مرة أخرى
+"The outlet has no coordinates, so Riyadh is used. Set latitude and longitude in Settings.",لا توجد إحداثيات للفرع، لذا تُستخدم الرياض. حدّد خط العرض وخط الطول في الإعدادات.
+The payment could not be completed. Try again or use another method.,تعذّر إتمام الدفع. حاول مرة أخرى أو استخدم طريقة أخرى.
+The payment was not completed. You can try again or use another method.,لم تكتمل الدفعة. يمكنك المحاولة مرة أخرى أو استخدام طريقة أخرى.
+"The payments add up to {0}, the bill to {1}",مجموع المدفوعات {0}، ومجموع الفاتورة {1}
+The period ran at a loss of {0}: costs are {1}% of net revenue.,سجلت الفترة خسارة قدرها {0}: التكاليف تمثل {1}% من صافي الإيرادات.
+The photo must be smaller than 6 MB,يجب أن يكون حجم الصورة أقل من 6 MB
+The platform charged 15% VAT on its commission (claimable input VAT),فرضت المنصة ضريبة القيمة المضافة 15% على عمولتها (ضريبة مدخلات قابلة للاسترداد)
+The postal code has 5 digits,يتكون الرمز البريدي من 5 أرقام
+The posted entry is cancelled and its amounts come back as a draft. Change them and post again.,يُلغى القيد المُرحَّل وتعود مبالغه كمسودة. عدّلها ثم رحّلها مجددًا.
+The restaurant signs up with Deliverect and links its delivery apps there.,يسجّل المطعم في Deliverect ويربط تطبيقات التوصيل الخاصة به هناك.
+The score compares each person with peers in the same period,تقارن الدرجة كل شخص بزملائه في الفترة نفسها
+"The score compares each person with the others in this outlet over the same period: 35 is average. Void value per working day weighs most, then discount value, paid-bill reprints and cancelled orders. A high score is a reason to look, not proof.",تقارن الدرجة كل شخص بالآخرين في هذا الفرع خلال الفترة نفسها: 35 هو المتوسط. قيمة الإبطال لكل يوم عمل هي الأعلى وزنًا، ثم قيمة الخصم، ثم إعادة طباعة الفواتير المدفوعة، ثم الطلبات الملغاة. الدرجة العالية سبب للمراجعة، وليست دليلًا.
+The server's background workers are busy or not running. Ask your administrator if this takes longer.,عمليات الخلفية في الخادم مشغولة أو متوقفة. راجع مسؤول النظام إذا استغرق ذلك وقتًا أطول.
+"The tip must be paid in cash or by card, not on credit.",يجب دفع الإكرامية نقدًا أو بالبطاقة، وليس آجلًا.
+The uploaded file is no longer available. Upload it again.,الملف المرفوع لم يعد متاحًا. ارفعه مرة أخرى.
+Their food cost,تكلفة طعامها
+Their share of sales,حصتهم من المبيعات
+"There are no refused lines, or the list has expired.",لا توجد أسطر مرفوضة، أو انتهت صلاحية القائمة.
+"This ERPNext report is not available (it may be disabled, or you may not have access).",تقرير ERPNext هذا غير متاح (قد يكون معطلًا أو ليست لديك صلاحية الوصول).
+This KOT was cancelled,تم إلغاء تذكرة المطبخ هذه
+This VAT period is already closed ({0}),فترة ضريبة القيمة المضافة هذه مغلقة بالفعل ({0})
+This bill is already fully refunded,تم استرداد هذه الفاتورة بالكامل مسبقًا
+This bill is already paid.,هذه الفاتورة مدفوعة مسبقًا.
+This branch belongs to {0}; the company cannot be changed,هذا الفرع تابع لـ {0}؛ لا يمكن تغيير الشركة
+This dish was not found.,لم يُعثر على هذا الطبق.
+This guest is no longer waiting,هذا الضيف لم يعد في الانتظار
+This import is already running,هذا الاستيراد قيد التشغيل بالفعل
+This month,هذا الشهر
+This order is not waiting to be accepted,هذا الطلب ليس بانتظار القبول
+"This order was just changed on another device. It has been reloaded, please try again.",تم تعديل هذا الطلب للتو على جهاز آخر. تمت إعادة تحميله، يرجى المحاولة مرة أخرى.
+This order was updated on another device,تم تحديث هذا الطلب على جهاز آخر
+This outlet has no dishes yet,لا توجد أطباق لهذا الفرع بعد
+This outlet has no menu yet. Run the Saudi setup (Settings) first.,لا توجد قائمة طعام لهذا الفرع بعد. شغّل الإعداد السعودي (الإعدادات) أولًا.
+This payment does not belong to this checkout.,هذه الدفعة لا تخص عملية الدفع هذه.
+This period,هذه الفترة
+This purchase belongs to another outlet,عملية الشراء هذه تابعة لفرع آخر
+This report could not be loaded.,تعذر تحميل هذا التقرير.
+This request belongs to another outlet,هذا الطلب تابع لفرع آخر
+"This site ({0}) does not look publicly reachable, so Moyasar cannot deliver webhooks to it. Payments still work through the browser callback and the 15-minute reconciliation job.",لا يبدو أن هذا الموقع ({0}) متاح للعامة، لذا لا يستطيع Moyasar إرسال الويب هوك إليه. تظل المدفوعات تعمل عبر رد الاتصال في المتصفح ومهمة المطابقة كل 15 دقيقة.
+This table is {0}.,هذه الطاولة {0}.
+This unit is already onboarded on {0}. Revoke it in the ZATCA app (desk) to onboard again,هذه الوحدة مسجلة بالفعل على {0}. ألغِها في تطبيق الزكاة والضريبة (لوحة التحكم) لإعادة التسجيل
+This user belongs to another outlet.,هذا المستخدم تابع لفرع آخر.
+Ticket not found,الطلب غير موجود
+Ticket path,مسار الطلب
+Ticket reprints,إعادة طباعة التذاكر
+Ticket sync (POS Open API) and advanced,مزامنة الطلبات (POS Open API) والإعدادات المتقدمة
+Ticket time,وقت التذكرة
+Tickets,التذاكر
+Tickets per batch,التذاكر لكل دفعة
+Tickets timed,التذاكر المقاسة
+Tie to the ledger,المطابقة مع دفتر الأستاذ
+"Time it was paid, used by the hourly reports. Empty = 12:00.",وقت الدفع، يُستخدم في التقارير الساعية. فارغ = 12:00.
+Time to accept,وقت القبول
+Time to ready,وقت التجهيز
+Timed from the moment the ticket is sent to the kitchen until it is marked Ready.,يُحتسب الوقت من لحظة إرسال التذكرة إلى المطبخ حتى تعليمها كجاهزة.
+Timed from the moment the ticket is sent to the kitchen until it is marked Ready. {0} tickets were never marked Ready and are not included.,يُحتسب الوقت من لحظة إرسال التذكرة إلى المطبخ حتى تعليمها كجاهزة. {0} تذكرة لم تُعلَّم كجاهزة ولم تُحتسب.
+Times chosen,مرات الاختيار
+Tip,إكرامية
+Tip amount,مبلغ الإكرامية
+Tip on Restaurant Bill {0} / {1},إكرامية على فاتورة المطعم {0} / {1}
+Tips,الإكراميات
+Tips as % of net sales,الإكراميات كنسبة % من صافي المبيعات
+Tips by day,الإكراميات حسب اليوم
+Tips collected (paid to staff),الإكراميات المحصلة (تُدفع للموظفين)
+To Date,إلى تاريخ
+To order,المطلوب طلبه
+Today so far,اليوم حتى الآن
+Too many wrong manager passwords. Try again in {0} minutes.,محاولات كثيرة بكلمة مرور مدير خاطئة. حاول مرة أخرى بعد {0} دقيقة.
+Top 15 customers,أفضل 15 عميلًا
+Top dish,الطبق الأكثر مبيعًا
+Top dishes per platform,أبرز الأطباق لكل منصة
+Top dishes today,الأطباق الأكثر مبيعًا اليوم
+Total,الإجمالي
+Total / month,الإجمالي / شهر
+Total VAT due for current period,إجمالي ضريبة القيمة المضافة المستحقة للفترة الحالية
+Total by outlet,الإجمالي حسب الفرع
+Total collected,إجمالي المحصّل
+Total cost of sales,إجمالي تكلفة المبيعات
+Total credit,إجمالي الدائن
+Total debit,إجمالي المدين
+Total deductions,إجمالي الحسميات
+Total incl. VAT,الإجمالي شامل ضريبة القيمة المضافة
+Total margin,إجمالي الهامش
+Total net sales,إجمالي صافي المبيعات
+Total only,الإجمالي فقط
+Total operating expenses,إجمالي المصروفات التشغيلية
+Total purchases,إجمالي المشتريات
+Total sales,إجمالي المبيعات
+Total sources of funds,إجمالي مصادر الأموال
+Total {0},إجمالي {0}
+Try again,حاول مرة أخرى
+Type,النوع
+"Umm al-Qura times for this outlet's location, cached for offline use.",أوقات أم القرى لموقع هذا الفرع، محفوظة للاستخدام دون اتصال.
+Unexpected answer from Moyasar when creating the payment link.,استجابة غير متوقعة من Moyasar عند إنشاء رابط الدفع.
+Unexplained usage,استهلاك غير مبرر
+Unit,الوحدة
+Unit (branch / device) name,اسم الوحدة (الفرع / الجهاز)
+Unit Price,سعر الوحدة
+"Unit you count stock in: Kg, Litre, Nos... It cannot be changed later.",الوحدة التي تجرد بها المخزون: Kg، Litre، Nos... لا يمكن تغييرها لاحقًا.
+Unknown,غير معروف
+Unknown item code: {0},رمز صنف غير معروف: {0}
+Unknown module,وحدة غير معروفة
+Unknown report,تقرير غير معروف
+Unknown step,خطوة غير معروفة
+"Unpaid customer bills (e.g. delivery platforms, companies on credit) and unpaid supplier invoices",فواتير العملاء غير المدفوعة (مثل منصات التوصيل والشركات بالآجل) وفواتير الموردين غير المدفوعة
+Update,تحديث
+Update ERPNext stock when goods are received,تحديث مخزون ERPNext عند استلام البضاعة
+Update records that already exist (empty cells change nothing). Untick to only add new ones.,تحديث السجلات الموجودة مسبقًا (الخلايا الفارغة لا تغيّر شيئًا). ألغِ التحديد لإضافة السجلات الجديدة فقط.
+Updated,المحدَّثة
+Updated photo and details of {0}.,تم تحديث صورة وتفاصيل {0}.
+Upload,رفع
+Upload failed,فشل الرفع
+Upload file,رفع ملف
+Upload photo,رفع صورة
+Urgent,عاجل
+Use Grubtech instead of Deliverect for this outlet. Only one of them can be on at a time.,استخدم Grubtech بدلًا من Deliverect لهذا الفرع. يمكن تفعيل واحد منهما فقط في كل مرة.
+"Use one aggregator per outlet: turn off Deliverect or Grubtech first. With both on, the same delivery-app order could arrive twice.",استخدم مجمّعًا واحدًا لكل فرع: أوقف Deliverect أو Grubtech أولًا. عند تفعيل الاثنين، قد يصل طلب تطبيق التوصيل نفسه مرتين.
+Used for prayer times in the reports. Leave empty for Riyadh.,يُستخدم لأوقات الصلاة في التقارير. اتركه فارغًا لاعتماد الرياض.
+Used in,مستخدمة في
+Used in period,المستخدم في الفترة
+User type,نوع المستخدم
+User {0} is already linked to another staff member,المستخدم {0} مرتبط بالفعل بموظف آخر
+Users,المستخدمون
+VAT,ضريبة القيمة المضافة
+VAT %,ضريبة القيمة المضافة %
+VAT 15%,ضريبة القيمة المضافة 15%
+VAT 15% (included),ضريبة القيمة المضافة 15% (مشمولة)
+VAT Amount,مبلغ ضريبة القيمة المضافة
+VAT No,الرقم الضريبي
+VAT Number,الرقم الضريبي
+VAT amount (SAR),مبلغ الضريبة (ريال)
+VAT collected on bills (payable to ZATCA),ضريبة القيمة المضافة المحصلة في الفواتير (مستحقة لهيئة الزكاة والضريبة والجمارك)
+VAT credit carried forward from previous period(s),ضريبة القيمة المضافة المرحّلة من الفترة/الفترات السابقة
+VAT inside the whole bill. Empty = worked out from the branch's VAT rate.,ضريبة القيمة المضافة المشمولة في الفاتورة كاملة. فارغ = تُحسب من نسبة ضريبة القيمة المضافة للفرع.
+VAT number,الرقم الضريبي
+VAT number (15 digits),الرقم الضريبي (15 رقمًا)
+"VAT number, CR and national address",الرقم الضريبي والسجل التجاري والعنوان الوطني
+VAT payable,ضريبة القيمة المضافة المستحقة
+VAT period closed,تم إقفال فترة ضريبة القيمة المضافة
+VAT refundable (box 16),الضريبة القابلة للاسترداد (الخانة 16)
+VAT return (ZATCA form),إقرار ضريبة القيمة المضافة (نموذج الزكاة والضريبة)
+Value,القيمة
+Value given away,القيمة المقدمة مجانًا
+Value in,قيمة الوارد
+Value of cancelled orders,قيمة الطلبات الملغاة
+Value out,قيمة الصادر
+Value removed after pre-bill,القيمة المحذوفة بعد الفاتورة المبدئية
+Variance %,نسبة الانحراف %
+Variant,حجم الحصة
+Variants,أحجام الحصص
+Veg,نباتي
+Verification failed: {0},فشل التحقق: {0}
+Verifying payment…,جارٍ التحقق من الدفع…
+View floor,عرض الطابق
+View order,عرض الطلب
+Visits,الزيارات
+Visits per guest,الزيارات لكل ضيف
+Void,إبطال
+Void after payment,إبطال بعد الدفع
+Void value,قيمة الإبطال
+Voided,مُبطل
+Voided items,الأصناف المُبطلة
+Voided items value,قيمة الأصناف المُبطلة
+Voiding a sent item needs manager approval,إبطال صنف مُرسل يحتاج إلى اعتماد المدير
+Voids,الإبطالات
+"Voids, discounts, cancels",الإبطالات والخصومات والإلغاءات
+Wage from,مصدر الأجر
+Waiter,النادل
+"Waiter work plus payments, bills and shift",مهام النادل بالإضافة إلى المدفوعات والفواتير والوردية
+Waiters (orders taken),النُدُل (الطلبات المسجلة)
+Waiting,في الانتظار
+Waiting for the guest to pay. This link expires in {0} minutes.,بانتظار دفع الضيف. تنتهي صلاحية هذا الرابط خلال {0} دقيقة.
+Waiting for you to accept,بانتظار قبولك
+Waiting list,قائمة الانتظار
+Waiting to start...,بانتظار البدء...
+Waiting too long,انتظار طويل
+Walk-in Customer,عميل نقدي
+Warehouse,المستودع
+"Warehouse ""{0}"" does not exist yet and will be created","المستودع ""{0}"" غير موجود بعد وسيتم إنشاؤه"
+Wastage,الهدر
+Wastage on voids after the kitchen,الهدر عند الإبطال بعد المطبخ
+Wastage posted: {0} ({1}),تم ترحيل الهدر: {0} ({1})
+Waste,الهدر
+Waste & write-offs,الهدر والشطب
+Waste as % of net sales,الهدر كنسبة % من صافي المبيعات
+We owe supplier,مستحق للمورد
+Web address of the photo (https://...). You can also add photos later in Menu.,عنوان الصورة على الويب (https://...). يمكنك أيضًا إضافة الصور لاحقًا من القائمة.
+Webhook URL: {0},رابط الويب هوك: {0}
+Webhook already registered.,الويب هوك مسجّل مسبقًا.
+Webhook base URL (give this to Grubtech),رابط الويب هوك الأساسي (أعطه لـ Grubtech)
+Webhook key (X-API-KEY that Grubtech sends us),مفتاح الويب هوك (X-API-KEY الذي يرسله Grubtech إلينا)
+Webhook not registered,الويب هوك غير مسجل
+Webhook registered.,تم تسجيل الويب هوك.
+Webhook registered. Moyasar is sending a verification code to it; it is confirmed automatically.,تم تسجيل الويب هوك. يرسل Moyasar رمز تحقق إليه؛ وسيتم تأكيده تلقائيًا.
+Webhook secret (production),سر الويب هوك (بيئة الإنتاج)
+Week starting,بداية الأسبوع
+Weekday,يوم الأسبوع
+Weekday rhythm from the last 8 weeks of sales.,نمط أيام الأسبوع من مبيعات آخر 8 أسابيع.
+Weekly rhythm,النمط الأسبوعي
+What goes into each dish,مكونات كل طبق
+What moved stock,ما الذي حرّك المخزون
+What needs attention now,ما يحتاج إلى اهتمامك الآن
+What the person may do in the POS.,ما يمكن للشخص فعله في نقطة البيع.
+What to do,الإجراء المقترح
+Where dishes are cooked,أماكن طهي الأطباق
+Where dishes are prepared. Kitchen tickets are split by station.,أماكن تحضير الأطباق. تُقسَّم تذاكر المطبخ حسب المحطة.
+Where each riyal goes,أين يذهب كل ريال
+Where revenue goes,أين تذهب الإيرادات
+Where the roster needs the most people,الأوقات التي يحتاج فيها جدول المناوبات إلى أكبر عدد من الموظفين
+Where this category is cooked. A new name creates the station.,مكان طهي هذه الفئة. الاسم الجديد يُنشئ المحطة.
+Which bill?,أي فاتورة؟
+Which table joins {0}?,أي طاولة تنضم إلى {0}؟
+Which table's order should join this one?,طلب أي طاولة يُدمج مع هذا الطلب؟
+Who you buy from,الجهات التي تشتري منها
+Whole restaurant in one file,المطعم كاملًا في ملف واحد
+Why cancel this order?,لماذا إلغاء هذا الطلب؟
+Why cancel {0}?,لماذا إلغاء {0}؟
+"Why it is needed, preferred supplier...",سبب الحاجة، المورد المفضل...
+Why orders were rejected or cancelled,أسباب رفض الطلبات أو إلغائها
+Why void {0} x {1}?,لماذا إبطال {0} x {1}؟
+"Width (plan units, 1000 = full width)",العرض (وحدات المخطط، 1000 = العرض الكامل)
+"Window, Terrace...",النافذة، التراس...
+With add-ons,مع إضافات
+Without VAT.,بدون ضريبة القيمة المضافة.
+Without VAT. Empty = the material's last purchase price.,بدون ضريبة القيمة المضافة. فارغ = آخر سعر شراء للمادة.
+Without invoice,بدون فاتورة
+Wk {0},أسبوع {0}
+Workforce cost,تكلفة القوى العاملة
+Working in outlet,الفرع الحالي
+Wrong item entered,أُدخل صنف خاطئ
+Wrong manager password,كلمة مرور المدير خاطئة
+Wrong order,طلب خاطئ
+Wrong table,طاولة خاطئة
+Years,السنوات
+Yes,نعم
+Yes = not on the order screen at all.,Yes = لا يظهر في شاشة الطلب إطلاقًا.
+Yesterday,أمس
+You can keep working in the POS; the import goes on. Come back here to see the result.,يمكنك مواصلة العمل في نقطة البيع؛ سيستمر الاستيراد. عُد إلى هنا لرؤية النتيجة.
+You can void at most {0} (some may already be billed),يمكنك إبطال {0} كحد أقصى (قد يكون بعضها مفوترًا بالفعل)
+You cannot change or remove your own access,لا يمكنك تغيير صلاحيتك أو إزالتها
+You need a Restaurant POS role to use this screen.,تحتاج إلى دور في نقطة بيع المطعم لاستخدام هذه الشاشة.
+You switched to another branch. Open this screen again,لقد انتقلت إلى فرع آخر. افتح هذه الشاشة مرة أخرى
+Your POS access is disabled. Ask a manager.,تم تعطيل وصولك إلى نقطة البيع. راجع المدير.
+Your payment is being confirmed with the restaurant. You can close this page.,جارٍ تأكيد دفعتك مع المطعم. يمكنك إغلاق هذه الصفحة.
+Your share of the app's promotions.,حصتك من عروض التطبيق الترويجية.
+Your user has no Restaurant POS role (Admin / Manager / Cashier / Waiter / Kitchen). Ask an admin.,ليس لمستخدمك دور في نقطة بيع المطعم (مسؤول / مدير / كاشير / نادل / مطبخ). اطلب ذلك من المسؤول.
+ZATCA CLI installed,تم تثبيت ZATCA CLI
+ZATCA QR,رمز QR - الزكاة والضريبة
+ZATCA e-invoice,فاتورة إلكترونية - الزكاة والضريبة
+"ZATCA e-invoicing (Fatoora, Phase 2)",الفوترة الإلكترونية لهيئة الزكاة والضريبة والجمارك (فاتورة، المرحلة 2)
+ZATCA needs the buyer's VAT number and national address on a standard tax invoice.,تتطلب هيئة الزكاة والضريبة والجمارك الرقم الضريبي للمشتري وعنوانه الوطني في الفاتورة الضريبية القياسية.
+ZATCA server,خادم الزكاة والضريبة
+ZATCA status,حالة الزكاة والضريبة
+ZATCA tool,أداة الزكاة والضريبة
+"ZATCA, chart of accounts, checklist",الزكاة والضريبة، دليل الحسابات، قائمة التحقق
+Zakat at {0}%,الزكاة بنسبة {0}%
+Zakat base,الوعاء الزكوي
+Zakat computation,احتساب الزكاة
+Zakat due,الزكاة المستحقة
+Zakat expense (not deductible),مصروف الزكاة (غير قابل للخصم)
+Zakat for this year is already provided ({0}),تم تكوين مخصص الزكاة لهذه السنة بالفعل ({0})
+Zakat provision,مخصص الزكاة
+Zakat year,سنة الزكاة
+Zone,المنطقة
+Zone (optional),المنطقة (اختياري)
+Zoom in,تكبير
+Zoom out,تصغير
+add wages in Users,أضف الأجور في المستخدمين
+added purchase template {0},تمت إضافة قالب المشتريات {0}
+added sales template {0},تمت إضافة قالب المبيعات {0}
+added tax category {0},تمت إضافة الفئة الضريبية {0}
+added {0},تمت إضافة {0}
+ahead of,أعلى من
+and the registration URL below.,ورابط التسجيل أدناه.
+and {0} more,و{0} أخرى
+automation off,الأتمتة متوقفة
+automation on,الأتمتة مفعّلة
+behind,أقل من
+bill,فاتورة
+building number,رقم المبنى
+cancel order,إلغاء الطلب
+city,المدينة
+click <b>Register Webhook</b> to display it,انقر <b>تسجيل الويب هوك</b> لعرضه
+collect payment,تحصيل الدفع
+company defaults set: {0},تم ضبط الإعدادات الافتراضية للشركة: {0}
+cost of sales + labor,تكلفة المبيعات + العمالة
+credit,دائن
+day,يوم
+debit,مدين
+dine-in,محلي
+discount,خصم
+discount accounting enabled,تم تفعيل محاسبة الخصومات
+district,الحي
+e.g. Head chef,مثال: رئيس الطهاة
+"e.g. less salt, no onion",مثال: ملح أقل، بدون بصل
+fires,يُرسل
+fits,يتسع لـ
+"food cost is {0}%, above the {1}% target",تكلفة الطعام {0}%، أعلى من المستهدف {1}%
+food cost: voided dishes and stock written off,تكلفة الطعام: الأطباق المُبطلة والمخزون المشطوب
+food likely wasted,طعام مهدر على الأرجح
+free,متاحة
+from,من
+from the Deliverect dashboard,من لوحة تحكم Deliverect
+guests,ضيوف
+holding delivery in prayer,تعليق التوصيل أثناء الصلاة
+hour,ساعة
+in {0},بعد {0}
+in {0} min,خلال {0} دقيقة
+items,أصناف
+kcal,kcal
+last webhook {0},آخر ويب هوك {0}
+late,متأخر
+lines refused,أسطر مرفوضة
+max {0},بحد أقصى {0}
+menu value,قيمة القائمة
+min,دقيقة
+no login,بدون دخول
+none ticked = all floors,عدم التحديد = كل الطوابق
+"none, create one first",لا يوجد، أنشئ واحدًا أولًا
+occupied,مشغولة
+of {0} dishes,من أصل {0} أطباق
+online,أونلاين
+optional,اختياري
+paid online,مدفوع إلكترونيًا
+plate,طبق
+please read,يرجى القراءة
+postal code,الرمز البريدي
+quantity,الكمية
+"queue: {0} waiting, {1} failed, {2} gave up",قائمة الإرسال: {0} قيد الانتظار، {1} فشلت، {2} توقفت محاولاتها
+refund,استرداد
+reprint bill,إعادة طباعة الفاتورة
+required,إلزامي
+rows,صفوف
+sales,المبيعات
+sales template {0} now posts to {1},قالب المبيعات {0} يُرحّل الآن إلى {1}
+"same weekday, last 4 weeks",نفس يوم الأسبوع، آخر 4 أسابيع
+seat,مقعد
+seats,مقاعد
+see Error Log,راجع سجل الأخطاء
+skipped {0}: no parent group {1},تم تخطي {0}: لا توجد مجموعة رئيسية {1}
+street,الشارع
+tables,طاولات
+target {0}%,المستهدف {0}%
+to,إلى
+until {0},حتى {0}
+updated {0},آخر تحديث {0}
+void item,إبطال صنف
+voided {0},أُبطل {0}
+vs forecast,مقارنة بالتوقع
+vs last year,مقارنة بالعام الماضي
+vs previous period,مقارنة بالفترة السابقة
+vs same period last year,مقارنة بالفترة نفسها من العام الماضي
+weekday,يوم الأسبوع
+without VAT,بدون ضريبة القيمة المضافة
+"{0} ""{1}"" does not exist yet and will be created","{0} ""{1}"" غير موجود بعد وسيتم إنشاؤه"
+{0} ({1} guests) is first in line. Seat them at the best-fit table.,{0} ({1} ضيوف) في مقدمة الدور. أجلسهم على الطاولة الأنسب.
+{0} Grubtech orders today,{0} طلبات Grubtech اليوم
+{0} access cannot do this. Ask a {1}.,صلاحية {0} لا تسمح بذلك. اطلب من {1}.
+{0} accounts set to {1} (they were in another currency and had no entries),تم ضبط {0} حسابات على {1} (كانت بعملة أخرى وبدون قيود)
+"{0} at {1}, in {2} min",{0} الساعة {1}، بعد {2} دقيقة
+{0} available,{0} متاح
+"{0} averages {1} min per ticket, over the {2}-minute target.",متوسط {0} هو {1} دقيقة لكل تذكرة، متجاوزًا الهدف البالغ {2} دقيقة.
+{0} billed,{0} مفوتر
+{0} bills,{0} فواتير
+{0} booked ({1}),تم قيد {0} ({1})
+{0} cannot be used in a recipe: its Item is disabled,لا يمكن استخدام {0} في وصفة: صنفه معطّل
+{0} cannot take an opening balance here,لا يمكن إدخال رصيد افتتاحي لـ {0} هنا
+{0} demo bills and {1} open demo orders are loaded.,تم تحميل {0} فواتير تجريبية و{1} طلبات تجريبية مفتوحة.
+{0} dishes,{0} أطباق
+"{0} dishes are named ""{1}"". Use the item code: {2}","يوجد {0} أطباق باسم ""{1}"". استخدم رمز الصنف: {2}"
+"{0} dishes have no cost yet (no default BOM and no valuation rate on the Item), so they count as zero food cost. Add a BOM (recipe) to each menu Item for real margins.",{0} أطباق ليس لها تكلفة بعد (لا يوجد BOM افتراضي ولا معدل تقييم على الصنف)، لذا تُحتسب تكلفة طعامها صفرًا. أضف BOM (وصفة) لكل صنف في القائمة للحصول على هوامش حقيقية.
+"{0} dishes have no recipe yet, so they are left out of the totals: open Menu, edit the dish and add the raw materials of one plate under Recipe.",{0} أطباق ليس لها وصفة بعد، لذا استُبعدت من الإجماليات: افتح القائمة، وعدّل الطبق، وأضف المواد الخام لطبق واحد ضمن الوصفة.
+{0} dishes · food cost above {1}% in red,{0} أطباق · تكلفة الطعام فوق {1}% باللون الأحمر
+{0} each,{0} لكل شخص
+{0} earns the most per seat even though guests stay longer.,يحقق {0} أعلى عائد لكل مقعد رغم بقاء الضيوف مدة أطول.
+{0} earns the most per seat.,يحقق {0} أعلى عائد لكل مقعد.
+{0} grew fastest ({1}%); {2} is at {3}% vs the previous {4} days.,حقق {0} أسرع نمو ({1}%)؛ و{2} عند {3}% مقارنة بالأيام الـ {4} السابقة.
+{0} guests at a {1}-seat table. Add extra chairs and seat them?,{0} ضيوف على طاولة من {1} مقاعد. إضافة كراسٍ وإجلاسهم؟
+{0} has no Opening Balance Equity account. Ask your accountant to add it,لا يوجد لدى {0} حساب حقوق ملكية الأرصدة الافتتاحية. اطلب من محاسبك إضافته
+"{0} has no account ""{1}"". An Admin can add it from Masters > Saudi setup","لا يوجد لدى {0} حساب ""{1}"". يمكن للمسؤول إضافته من البيانات الأساسية > الإعداد السعودي"
+{0} has no account of type Temporary (Temporary Opening). Ask your accountant to add it,لا يوجد لدى {0} حساب من نوع مؤقت (Temporary Opening). اطلب من محاسبك إضافته
+{0} has no purchase price: enter the cost per unit,ليس لـ {0} سعر شراء: أدخل التكلفة لكل وحدة
+"{0} has no recipe yet. Open Menu, edit the dish and add the raw materials of one plate under Recipe.",{0} ليس له وصفة بعد. افتح القائمة، وعدّل الطبق، وأضف المواد الخام لطبق واحد ضمن الوصفة.
+{0} has no warehouse,ليس لـ {0} مستودع
+{0} has no warehouse of its own: it will share the stock of the company's main warehouse,ليس لـ {0} مستودع خاص: سيشترك في مخزون المستودع الرئيسي للشركة
+{0} has {1} seats for {2} guests. Seat them anyway?,{0} بها {1} مقاعد لـ {2} ضيوف. إجلاسهم على أي حال؟
+{0} in kitchen,{0} في المطبخ
+{0} in now,{0} موجودون الآن
+{0} is connected to Eat App. Import bookings there; they then appear here,{0} مرتبط بـ Eat App. استورد الحجوزات هناك وستظهر هنا بعد ذلك
+{0} is counted in whole {1},يُحسب {0} بوحدات {1} كاملة
+{0} is counted in whole {1}: enter a whole number per plate,يُحتسب {0} بوحدات {1} كاملة: أدخل عددًا صحيحًا لكل طبق
+{0} is counted in {1}; the unit cannot be changed,يُحسب {0} بوحدة {1}؛ لا يمكن تغيير الوحدة
+{0} is counted in {1}; {2} cannot be converted to it,يُحسب {0} بوحدة {1}؛ لا يمكن تحويل {2} إليها
+{0} is entered twice,تم إدخال {0} مرتين
+{0} is not a raw material,{0} ليس مادة خام
+{0} is not a stock item,{0} ليس صنفًا مخزنيًا
+{0} is not available right now,{0} غير متاح حاليًا
+{0} is not on this outlet's menu,{0} غير موجود في قائمة هذا الفرع
+{0} is sold out,{0} نفد
+{0} is the most popular plowhorse ({1} sold): every {2} added to its menu price brings in about {3} more per period.,{0} هو أكثر أحصنة العمل طلبًا ({1} مباع): كل {2} تُضاف إلى سعره في القائمة تجلب نحو {3} إضافية في كل فترة.
+{0} is used on bills and cannot be deleted,{0} مستخدم في الفواتير ولا يمكن حذفه
+{0} is {1}% of the cost.,يمثل {0} نسبة {1}% من التكلفة.
+{0} items · {1} qty,{0} أصناف · الكمية {1}
+{0} keeps {1}% of each riyal as profit; {2} keeps {3}%.,يحتفظ {0} بنسبة {1}% من كل ريال كربح؛ ويحتفظ {2} بنسبة {3}%.
+{0} kitchen tickets are late,{0} تذاكر مطبخ متأخرة
+{0} kitchen tickets are running late,{0} تذاكر مطبخ متأخرة
+{0} late,{0} متأخرة
+{0} lines,{0} أسطر
+{0} matching reports,{0} تقارير مطابقة
+{0} material requests waiting for approval,{0} طلبات مواد بانتظار الاعتماد
+{0} materials,{0} مواد
+{0} materials below half their par level,{0} مواد أقل من نصف الحد الأدنى للمخزون
+"{0} materials have no cost saved in the recipe, so their current cost is used.",{0} مواد ليس لها تكلفة محفوظة في الوصفة، لذا تُستخدم تكلفتها الحالية.
+"{0} materials have no cost yet (no stock value or purchase price), so they count as zero: {1}.",{0} مواد ليس لها تكلفة بعد (لا قيمة مخزون ولا سعر شراء)، لذا تُحتسب صفرًا: {1}.
+"{0} materials were not bought in the period, so their current cost is used.",لم تُشترَ {0} مواد في الفترة، لذا تُستخدم تكلفتها الحالية.
+{0} materials · quantities for one plate and for the {1} plates sold,{0} مواد · الكميات لطبق واحد وللأطباق المباعة البالغة {1}
+{0} min,{0} دقيقة
+{0} min ago,قبل {0} دقيقة
+{0} more in the download,{0} أخرى في الملف المُنزَّل
+{0} new,{0} جديد
+{0} of {1} ERPNext reports have data here.,{0} من {1} من تقارير ERPNext تحتوي على بيانات هنا.
+"{0} of {1} Saudi staff are not documented in Qiwa, so Nitaqat counts only {2} of {3} people as Saudi.",{0} من أصل {1} موظفين سعوديين غير موثقين في Qiwa، لذا يحتسب نطاقات {2} فقط من أصل {3} أشخاص كسعوديين.
+{0} of {1} columns matched,تمت مطابقة {0} من {1} أعمدة
+"{0} older than 24 hours, not reported",{0} أقدم من 24 ساعة، لم يتم الإبلاغ عنها
+{0} on these tables. Offer dessert or the bill to turn them.,{0} على هذه الطاولات. اعرض الحلوى أو الفاتورة لتفريغها.
+{0} online orders today,{0} طلبات إلكترونية اليوم
+{0} parties are waiting for a table,{0} مجموعات بانتظار طاولة
+"{0} parties waiting, longest {1} min",{0} مجموعات في الانتظار، أطولها {1} دقيقة
+{0} per worker (configurable),{0} لكل عامل (قابل للتعديل)
+{0} posts to {1},{0} يُرحّل إلى {1}
+{0} prayer,صلاة {0}
+{0} queued again,أُعيد {0} إلى قائمة الإرسال
+"{0} raw materials are named ""{1}"". Use the code: {2}","يوجد {0} مواد خام باسم ""{1}"". استخدم الرمز: {2}"
+{0} recipes · per plate and for all plates sold,{0} وصفات · لكل طبق ولجميع الأطباق المباعة
+"{0} reservations checked, {1} updated",تم فحص {0} حجوزات، وتحديث {1}
+{0} rows,{0} صفوف
+{0} seated at {1},تم إجلاس {0} على {1}
+{0} staff have no wage yet.,{0} موظفين ليس لديهم أجر بعد.
+"{0} statuses found, {1} added",تم العثور على {0} حالة، وإضافة {1}
+{0} tables seated over {1} minutes,{0} طاولات جالسة منذ أكثر من {1} دقيقة
+{0} to accept,{0} بانتظار القبول
+{0} to {1},من {0} إلى {1}
+{0} today,{0} اليوم
+"{0} voided {1}, discounted {2} and reprinted {3} paid bills in {4} working days. Review those shifts.",أبطل {0} {1}، وخصم {2}، وأعاد طباعة {3} فواتير مدفوعة خلال {4} أيام عمل. راجع تلك الورديات.
+{0} voids and cancels today,{0} عمليات إبطال وإلغاء اليوم
+{0} waiting,{0} في الانتظار
+{0} went from {1}% to {2}% of net revenue ({3}).,تغيّر {0} من {1}% إلى {2}% من صافي الإيرادات ({3}).
+{0} written off. See who and why in Voids & discounts.,تم شطب {0}. اطلع على المسؤول والسبب في الإبطال والخصومات.
+{0} {1} does not belong to company {2},{0} {1} لا يتبع الشركة {2}
+{0} {1} does not exist,{0} {1} غير موجود
+{0} {1} not found,لم يتم العثور على {0} {1}
+{0}% Saudi · {1}% expat,{0}% سعوديون · {1}% وافدون
+{0}% accepted,{0}% مقبولة
+{0}% net margin,هامش صافٍ {0}%
+{0}% of bills,{0}% من الفواتير
+{0}% of delivery net sales,{0}% من صافي مبيعات التوصيل
+{0}% of orders,{0}% من الطلبات
+{0}% of revenue,{0}% من الإيرادات
+"{0}. Secret key {1}, publishable key {2}. Webhook URL: {3}",{0}. المفتاح السري {1}، المفتاح القابل للنشر {2}. رابط الويب هوك: {3}
+{0}: tax category set on {1},{0}: تم تعيين الفئة الضريبية على {1}
+{0}: the quantity must be more than 0,{0}: يجب أن تكون الكمية أكبر من 0
+{0}: the quantity must be more than 0. Leave returns and cancelled bills out,{0}: يجب أن تكون الكمية أكبر من 0. استبعد المرتجعات والفواتير الملغاة
+"{0}: {1} per seat-hour, against {2} on {3}.",{0}: {1} لكل ساعة مقعد، مقابل {2} في {3}.
+{0}: {1} {2} per plate is too small to record,{0}: الكمية {1} {2} لكل طبق صغيرة جدًا ولا يمكن تسجيلها
+{0}: {1} {2} per plate is too small to record. The smallest amount is {3} {2}.,{0}: الكمية {1} {2} لكل طبق صغيرة جدًا للتسجيل. أصغر كمية هي {3} {2}.
+•••••••• saved,•••••••• محفوظ
+API URL uses https,رابط API يستخدم https
+Already posted,مُرحّل بالفعل
+Already received,تم استلامه بالفعل
+Amount differs,المبلغ مختلف
+Approval Failed,فشل الاعتماد
+Approval code needed,رمز الموافقة مطلوب
+Attach the platform's statement or paste it,أرفق كشف المنصة أو الصقه
+Cancelled with {0},أُلغي مع {0}
+Card Terminal,جهاز الدفع
+Card last 4 must be 4 digits.,آخر 4 أرقام من البطاقة يجب أن تكون 4 أرقام.
+Cash variance needs approval,فرق النقدية يحتاج إلى اعتماد
+Charged,المحتسب
+Commission and fees charged,العمولات والرسوم المحتسبة
+Count every payment method before closing: {0},عُدّ كل طرق الدفع قبل الإغلاق: {0}
+Count missing,العدّ ناقص
+Count whole notes and coins: {0} x {1} is not valid.,عُدّ الأوراق والعملات كاملة: {0} × {1} غير صحيح.
+Deliverect is off (one aggregator per outlet),Deliverect متوقف (منصة تجميع واحدة لكل فرع)
+Deliverect is on,Deliverect مفعّل
+"Delivered in the POS, not on the statement",مُسلَّم في نقطة البيع وغير موجود في الكشف
+Delivered orders not paid out,طلبات مُسلَّمة لم تُدفع
+Differs,مختلف
+Enter the approval code from the {0} terminal slip for {1}.,أدخل رمز الموافقة من إيصال جهاز {0} للمبلغ {1}.
+Expected by your terms,المتوقع حسب شروطك
+From,من
+Geidea,Geidea
+Grubtech API host reachable,خادم Grubtech API متاح
+Grubtech turned on for this outlet,تم تفعيل Grubtech لهذا الفرع
+Integration ID (needed for the menu),معرّف التكامل (مطلوب لقائمة الطعام)
+"Key {0} into the terminal, then type the approval code.",أدخل {0} في جهاز الدفع، ثم اكتب رمز الموافقة.
+Loyalty Redeem,استبدال نقاط الولاء
+Mada (other bank),مدى (بنك آخر)
+Matched,مطابق
+Missing from statement,غير موجود في الكشف
+Moyasar did not confirm the refund of {0}. Check the payment in the Moyasar dashboard.,لم يؤكد Moyasar استرداد {0}. راجع الدفعة في لوحة تحكم Moyasar.
+Network International,Network International
+No POS order with this number for {0},لا يوجد طلب في نقطة البيع بهذا الرقم لـ {0}
+"No amount columns found (gross, commission or net payout). Headings seen: {0}",لم يُعثر على أعمدة المبالغ (الإجمالي أو العمولة أو صافي الدفعة). العناوين الموجودة: {0}
+No order lines found in the statement,لا توجد طلبات في الكشف
+No order number column found. Headings seen: {0},لم يُعثر على عمود رقم الطلب. العناوين الموجودة: {0}
+No statement yet,لا يوجد كشف بعد
+Not in POS,غير موجود في نقطة البيع
+Not ready: fix the items marked as failed.,غير جاهز: أصلح البنود المعلّمة بالفشل.
+Not valid JSON: {0},JSON غير صالح: {0}
+Only a card / bank method can be tied to a card terminal.,يمكن ربط طريقة دفع بالبطاقة أو البنك فقط بجهاز الدفع.
+Overcharged,رسوم زائدة
+Partly Received,مُستلم جزئيًا
+"Paste the terminal batch (date, amount, approval code, card last 4) or upload its CSV.",الصق دفعة جهاز الدفع (التاريخ، المبلغ، رمز الموافقة، آخر 4 أرقام من البطاقة) أو ارفع ملف CSV الخاص بها.
+Payout,الدفعة
+Platform Settlement,تسوية المنصة
+Platform orders with no payout,طلبات المنصة بدون دفعة
+"Purchase {0} already has posted documents ({1}). Cancel them as well, or receive the rest and close it.",عملية الشراء {0} لها مستندات مرحّلة ({1}). ألغِها أيضًا، أو استلم الباقي وأغلقها.
+QR Order,طلب عبر QR
+Ready. The keys are confirmed by Grubtech on the first menu push or order status update.,جاهز. يؤكد Grubtech المفاتيح عند أول إرسال لقائمة الطعام أو أول تحديث لحالة طلب.
+Reconciled,تمت المطابقة
+Shift Close,إغلاق الوردية
+Shift {0} is already closed,الوردية {0} مغلقة بالفعل
+Statements,الكشوفات
+Stock Not Deducted,لم يُخصم من المخزون
+Switch to outlet {0} to post this settlement,انتقل إلى الفرع {0} لترحيل هذه التسوية
+The approval code must be 2 to 12 letters or digits (got {0}).,يجب أن يتكون رمز الموافقة من 2 إلى 12 حرفًا أو رقمًا (المُدخل: {0}).
+The file is empty,الملف فارغ
+The period ends before it starts,تنتهي الفترة قبل أن تبدأ
+Their value,قيمتها
+"These items are not on this outlet's menu (match by Item code, then dish name): {0}",هذه الأصناف ليست في قائمة طعام هذا الفرع (المطابقة برمز الصنف ثم اسم الطبق): {0}
+This is not a Grubtech or Deliverect order (no items / source / _id).,هذا ليس طلب Grubtech أو Deliverect (لا يوجد items / source / _id).
+To,إلى
+Unknown card terminal {0},جهاز دفع غير معروف {0}
+Unknown sample {0},عينة غير معروفة {0}
+Webhook key (X-API-KEY Grubtech sends us),مفتاح الويب هوك (X-API-KEY الذي يرسله Grubtech)
+Why,السبب
+commission {0} vs expected {1},العمولة {0} مقابل المتوقع {1}
+missing,ناقص
+order value {0} vs POS {1},قيمة الطلب {0} مقابل نقطة البيع {1}
+{0} is not a cash method of this shift,{0} ليست طريقة دفع نقدية في هذه الوردية
+{0} is not a payment method of this outlet,{0} ليست طريقة دفع في هذا الفرع
+{0} is not set up as a delivery platform of this outlet (Settings > Delivery),{0} غير مُعدّة كمنصة توصيل لهذا الفرع (الإعدادات > التوصيل)
+Balance,الرصيد
+Card refund failed,فشل الاسترداد على البطاقة
+Charged above terms,رسوم أعلى من الشروط
+Charged vs expected by platform,المحتسب مقابل المتوقع حسب المنصة
+Choose a supplier to see their statement of account.,اختر موردًا لعرض كشف حسابه.
+Closing balance,الرصيد الختامي
+Credit (invoiced),دائن (مفوتر)
+Days overdue,أيام التأخير
+Debit (paid),مدين (مدفوع)
+Document,المستند
+Journal Entry,قيد يومية
+Outstanding,المستحق
+Overdue today,متأخر اليوم
+Paid / returned,مدفوع / مرتجع
+Refund from supplier,استرداد من المورد
+Refunded {0} from the POS with credit note {1}.,تم استرداد {0} من نقطة البيع بالإشعار الدائن {1}.
+Statement of account: {0},كشف حساب: {0}
+Supplier no.,رقم المورد
+due {0},مستحق {0}
+supplier no. {0},رقم المورد {0}
+"{0} Nothing was refunded. Try again, or refund by another payment method (for example cash).",{0} لم يتم استرداد أي مبلغ. حاول مرة أخرى، أو استرد بطريقة دفع أخرى (مثل النقد).
+Material Request,طلب مواد
+Purchase Order,أمر شراء
+{0} was not created in ERPNext: {1},لم يُنشأ {0} في ERPNext: {1}
+the outlet has no warehouse,الفرع ليس له مستودع
+Not in ERPNext,غير موجود في ERPNext
+ERPNext Material Request,طلب المواد في ERPNext
+ERPNext Purchase Order,أمر الشراء في ERPNext
+optional: tap a table to choose it. Tables that seat the party come first; smaller ones are faded; booked ones are dashed and cannot be chosen,اختياري: اضغط على طاولة لاختيارها. الطاولات التي تتسع للمجموعة تظهر أولاً؛ الأصغر باهتة؛ والمحجوزة متقطعة ولا يمكن اختيارها
+{0} has {1} seats for {2} guests,{0} بها {1} مقاعد لـ {2} ضيوف

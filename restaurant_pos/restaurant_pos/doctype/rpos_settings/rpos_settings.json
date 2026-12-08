@@ -14,6 +14,7 @@
   "void_needs_manager_pin",
   "max_discount_without_pin",
   "reprint_needs_manager_pin",
+  "void_wastage_entry",
   "demo_setup_done",
   "sb_hr",
   "gosi_saudi_percent",
@@ -28,7 +29,19 @@
   "cb_prayer",
   "hold_delivery_in_prayer",
   "fire_batch_size",
-  "fire_stagger_minutes"
+  "fire_stagger_minutes",
+  "sb_stock",
+  "consume_stock_on_sale",
+  "max_discount_amount_without_pin",
+  "cb_stock",
+  "blind_shift_close",
+  "shift_variance_limit",
+  "cash_denominations",
+  "sb_customers",
+  "auto_enroll_loyalty",
+  "cb_customers",
+  "qr_ordering",
+  "qr_orders_need_accept"
  ],
  "fields": [
   {
@@ -70,6 +83,13 @@
    "fieldname": "reprint_needs_manager_pin",
    "fieldtype": "Check",
    "label": "Manager PIN for Bill Reprint"
+  },
+  {
+   "fieldname": "void_wastage_entry",
+   "fieldtype": "Check",
+   "label": "Post wastage for dishes voided after the kitchen got them",
+   "default": "1",
+   "description": "Issues the recipe's ingredients from stock to the Food Wastage account"
   },
   {
    "fieldname": "demo_setup_done",
@@ -155,13 +175,80 @@
    "fieldtype": "Int",
    "label": "Minutes between batches",
    "default": "2"
+  },
+  {
+   "fieldname": "sb_stock",
+   "fieldtype": "Section Break",
+   "label": "Stock and cash control"
+  },
+  {
+   "fieldname": "consume_stock_on_sale",
+   "fieldtype": "Check",
+   "label": "Use up recipe ingredients on each sale",
+   "default": "1",
+   "description": "When a bill is paid, a Stock Entry takes the raw materials of each dish's recipe (default BOM) out of the outlet's warehouse."
+  },
+  {
+   "fieldname": "max_discount_amount_without_pin",
+   "fieldtype": "Currency",
+   "label": "Discount amount allowed without manager approval",
+   "description": "0 = no amount limit; the percent limit above still applies."
+  },
+  {
+   "fieldname": "cb_stock",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "blind_shift_close",
+   "fieldtype": "Check",
+   "label": "Blind cash count",
+   "description": "Hide expected amounts while the cashier counts the drawer."
+  },
+  {
+   "fieldname": "shift_variance_limit",
+   "fieldtype": "Currency",
+   "label": "Cash variance needing manager approval",
+   "description": "0 = never ask."
+  },
+  {
+   "fieldname": "cash_denominations",
+   "fieldtype": "Data",
+   "label": "Cash denominations",
+   "default": "500,200,100,50,20,10,5,1,0.5,0.25,0.1,0.05",
+   "description": "Comma separated, used by the drawer count."
+  },
+  {
+   "fieldname": "sb_customers",
+   "fieldtype": "Section Break",
+   "label": "Customers and QR ordering"
+  },
+  {
+   "fieldname": "auto_enroll_loyalty",
+   "fieldtype": "Check",
+   "label": "Enrol named customers in the outlet's loyalty program",
+   "default": "1"
+  },
+  {
+   "fieldname": "cb_customers",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "qr_ordering",
+   "fieldtype": "Check",
+   "label": "QR menu: guests can order from the table"
+  },
+  {
+   "fieldname": "qr_orders_need_accept",
+   "fieldtype": "Check",
+   "label": "QR orders wait for staff to accept",
+   "default": "1"
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "istable": 0,
  "links": [],
- "modified": "2026-11-30 21:00:00.000000",
+ "modified": "2026-12-08 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Settings",

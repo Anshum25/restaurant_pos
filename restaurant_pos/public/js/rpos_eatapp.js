@@ -114,7 +114,7 @@ window.RPOSEatApp = {
 		m.$.on("click", "[data-sz]", (e) => m.$.find(".s-size").val(Math.max(1, size() + Number(e.currentTarget.dataset.sz))));
 		m.$.on("click", "[data-t]", (e) => {
 			pick = e.currentTarget.dataset.t;
-			m.$.find("[data-t]").each((i, el) => el.classList.toggle("on", el.dataset.t === pick));
+			m.$.find("[data-t]").each((i, el) => { el.classList.toggle("on", el.dataset.t === pick); });
 			m.$.find("[data-ok]").prop("disabled", false);
 		});
 		m.$.on("click", "[data-ok]", async () => {
@@ -143,7 +143,8 @@ window.RPOSEatApp = {
 						<div class="rp-qty rp-res-size"><button type="button" data-sz="-1">${icon("minus")}</button><input class="rp-input n-size" type="number" min="1" value="${(r && r.party_size) || 2}"><button type="button" data-sz="1">${icon("plus")}</button></div></div>
 					<div class="rp-field"><label>${__("Date")}</label><input class="rp-input n-day" type="date" value="${esc(day)}"></div>
 					<div class="rp-field"><label>${__("Time")}</label><input class="rp-input n-time" type="time" value="${esc(time)}"></div></div>
-				<div class="rp-field"><label>${__("Table")} <small class="rp-muted">${__("optional: tap a table to choose it. Tables that seat the party come first; smaller ones are faded; booked ones are dashed and cannot be chosen")}</small></label>
+				<div class="rp-field"><label>${__("Table")} <small class="rp-muted">${__("optional: tap a table to choose it. Tables too small for the party (faded) or already booked (dashed) cannot be chosen")}</small></label>
+					<div class="rp-res-picked n-picked"></div>
 					<div class="rp-opts rp-res-tables n-tables"><p class="rp-muted">${__("Loading...")}</p></div></div>
 				<div class="rp-grid2"><div class="rp-field"><label>${__("E-mail (optional)")}</label><input class="rp-input n-mail" type="email" dir="ltr" value="${esc((r && r.email) || "")}"></div>
 					<div class="rp-field"><label>${__("Notes")}</label><input class="rp-input n-notes" placeholder="${__("Birthday, high chair, window seat...")}" value="${esc((r && r.notes) || "")}"></div></div>`,
@@ -152,10 +153,20 @@ window.RPOSEatApp = {
 		const v = (c) => (m.$.find(c).val() || "").trim();
 		let table = r ? (r.tables || "").split(",").filter(Boolean)[0] || null : null;
 		let seq = 0;
-		let shown = []; // the tables last listed, for the "too small" hint on pick
+		let shown = []; // the tables last listed
+		const seats = (n) => `${n} ${Number(n) === 1 ? __("seat") : __("seats")}`;
+		let listed = ""; // date, time and size of the list on screen: an unchanged list is not drawn again
+		// the chosen table, shown in words under the label as well as on its button
+		const mark = () => {
+			m.$.find(".n-tables [data-t]").each((i, el) => { el.classList.toggle("on", (el.dataset.t || null) === table); });
+			const t = table && shown.find((x) => x.name === table);
+			m.$.find(".n-picked").html(t ? `${__("Selected")}: <b>${esc(t.table_name)}</b> · ${seats(t.capacity)}` : __("No table chosen yet"));
+		};
 		const load_tables = async () => {
-			const my = ++seq;
 			const size = Math.max(1, parseInt(v(".n-size"), 10) || 1);
+			const key = `${v(".n-day")} ${v(".n-time")} ${size}`;
+			const my = ++seq; // also drops a list still loading for a date / time / size typed in between
+			if (key === listed) return;
 			let list = [];
 			try {
 				list = await this.call("eatapp.api.booking_tables", { start_time: `${v(".n-day")} ${v(".n-time") || "20:00"}:00`, party_size: size, exclude: r ? r.name : "" }, false);
@@ -163,12 +174,21 @@ window.RPOSEatApp = {
 				return;
 			}
 			if (my !== seq) return; // a newer date / time / size was typed meanwhile
-			if (table && list.some((t) => t.name === table && t.busy)) table = null;
+			// a table too small for the party, or booked meanwhile, cannot stay chosen
+			const was = table && list.find((t) => t.name === table);
+			if (was && (was.busy || !was.fits)) {
+				table = null;
+				this.toast(was.busy ? __("{0} is booked at that time. Choose another table.", [was.table_name])
+					: __("{0} seats only {1}. Choose a bigger table.", [was.table_name, was.capacity]));
+			}
 			list.sort((a, b) => (b.fits - a.fits) || (a.capacity - b.capacity));
 			shown = list;
+			listed = key;
 			m.$.find(".n-tables").html(`<button class="rp-opt ${table ? "" : "on"}" data-t="">${__("No table yet")}</button>`
-				+ list.map((t) => `<button class="rp-opt ${t.name === table ? "on" : ""} ${t.fits ? "" : "dim"}" data-t="${esc(t.name)}" ${t.busy ? `disabled title="${esc(__("Booked {0}", [t.busy]))}"` : ""}>
-					${esc(t.table_name)} <small>· ${t.capacity}${t.floor_name ? " · " + esc(t.floor_name) : ""}${t.busy ? " · " + esc(__("booked {0}", [t.busy])) : ""}</small></button>`).join(""));
+				+ list.map((t) => `<button class="rp-opt ${t.name === table ? "on" : ""} ${t.fits ? "" : "dim"} ${t.busy ? "busy" : ""}" data-t="${esc(t.name)}" ${t.busy ? `disabled title="${esc(__("Booked {0}", [t.busy]))}"`
+					: t.fits ? "" : `disabled title="${esc(__("Too small for {0} guests", [size]))}"`}>
+					${esc(t.table_name)} <small>· ${t.capacity}${t.floor_name ? " · " + esc(t.floor_name) : ""}${t.busy ? " · " + esc(__("booked {0}", [t.busy])) : t.fits ? "" : " · " + esc(__("too small"))}</small></button>`).join(""));
+			mark();
 		};
 		load_tables();
 		let tmr;
@@ -179,11 +199,14 @@ window.RPOSEatApp = {
 			m.$.find(".n-size").val(n);
 			reload();
 		});
-		m.$.on("click", "[data-t]", (e) => {
-			table = e.currentTarget.dataset.t || null;
-			m.$.find("[data-t]").each((i, el) => el.classList.toggle("on", (el.dataset.t || null) === table));
-			const t = table && shown.find((x) => x.name === table);
-			if (t && !t.fits) this.toast(__("{0} has {1} seats for {2} guests", [t.table_name, t.capacity, Math.max(1, parseInt(v(".n-size"), 10) || 1)]));
+		// taken when the finger or mouse is lifted, not only on "click": leaving the time box redraws the list, and a
+		// click whose press began on the old button and ended on the new one never fires, so the tap looked ignored.
+		// A scroll that starts on a table sends pointercancel, not pointerup, so scrolling does not pick.
+		m.$.on("pointerup click", ".n-tables [data-t]", (e) => {
+			if (e.currentTarget.disabled) return;
+			const pick = e.currentTarget.dataset.t || null;
+			table = pick;
+			mark();
 		});
 		m.$.on("click", "[data-ok]", async () => {
 			if (!v(".n-name")) return this.toast(__("Enter the guest name"));

@@ -2784,3 +2784,14 @@ ERPNext Material Request,طلب المواد في ERPNext
 ERPNext Purchase Order,أمر الشراء في ERPNext
 optional: tap a table to choose it. Tables that seat the party come first; smaller ones are faded; booked ones are dashed and cannot be chosen,اختياري: اضغط على طاولة لاختيارها. الطاولات التي تتسع للمجموعة تظهر أولاً؛ الأصغر باهتة؛ والمحجوزة متقطعة ولا يمكن اختيارها
 {0} has {1} seats for {2} guests,{0} بها {1} مقاعد لـ {2} ضيوف
+"Saved in the POS, but its {0} for the accounts could not be made. Your administrator can see why in the Error Log.",تم الحفظ في نقطة البيع، لكن تعذّر إنشاء {0} في الحسابات. يمكن للمسؤول معرفة السبب في سجل الأخطاء.
+"Saved in the POS, but its Material Request for the accounts needs a warehouse on the outlet (Settings).",تم الحفظ في نقطة البيع، لكن طلب المواد في الحسابات يحتاج إلى مستودع للفرع (الإعدادات).
+Saved in the POS,تم الحفظ في نقطة البيع
+Selected,المختارة
+No table chosen yet,لم تُختر طاولة بعد
+optional: tap a table to choose it. Tables too small for the party (faded) or already booked (dashed) cannot be chosen,اختياري: اضغط على طاولة لاختيارها. لا يمكن اختيار الطاولات الصغيرة على عدد الضيوف (باهتة) أو المحجوزة (بإطار متقطع)
+{0} is booked at that time. Choose another table.,{0} محجوزة في ذلك الوقت. اختر طاولة أخرى.
+{0} seats only {1}. Choose a bigger table.,{0} تتسع لـ {1} فقط. اختر طاولة أكبر.
+{0} seats only {1}. Choose a bigger table for {2} guests.,{0} تتسع لـ {1} فقط. اختر طاولة أكبر لـ {2} ضيوف.
+Too small for {0} guests,صغيرة على {0} ضيوف
+too small,صغيرة

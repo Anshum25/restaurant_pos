@@ -1310,3 +1310,10 @@ html[lang="ar"] .rpos, html[lang="ar"] .rpos * { letter-spacing: 0 !important; }
 .rp-res-size { display: inline-flex; align-items: center; gap: 6px; }
 .rp-res-size input { width: 70px; text-align: center; }
 .rp-res-tables .rp-opt:disabled { opacity: .4; cursor: not-allowed; border-style: dashed; }
+
+/* booking form: the chosen table in words, so a pick is plain at once */
+.rp-res-picked { margin-block: 2px 8px; font-size: 13px; color: var(--rp-muted); }
+.rp-res-picked b { color: var(--rp-brand); font-size: 15px; }
+.rp-res-tables { padding-block-start: 8px; }
+/* booking form: dashed means booked; a table too small for the party is only faded (and cannot be chosen either) */
+.rp-res-tables .rp-opt.dim:disabled:not(.busy) { border-style: solid; }

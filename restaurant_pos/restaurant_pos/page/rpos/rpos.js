@@ -14,18 +14,22 @@ function rp_viewport() {
 	m.content = "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover";
 }
 
-// nginx lets browsers keep /assets for a year, so each URL carries a stamp of the files (api.extend_bootinfo);
-// a till then loads new screens after an update without a hard refresh. Until that hook runs, the hour is used.
-const rp_asset = (u) => `${u}?v=${(frappe.boot && frappe.boot.rpos_asset_v) || moment().format("YYYYMMDDHH")}`;
 frappe.pages["rpos"].on_page_load = function (wrapper) {
 	rp_viewport();
+	// frappe.require adds ?v=<build version> to these URLs, which changes only on `bench build`, and nginx lets
+	// browsers keep /assets for a year: a till kept old screens after an update. A stamp of the POS's own files
+	// (api.extend_bootinfo; the hour until that hook is loaded) is added to it for this one call. require()
+	// reads the version synchronously, so it is put back right after.
+	const rp_build = window._version_number;
+	window._version_number = `${rp_build}-${frappe.boot.rpos_asset_v || moment().format("YYYYMMDDHH")}`;
 	frappe.require(
-		["/assets/restaurant_pos/css/rpos.css", "/assets/restaurant_pos/js/rpos_back.js", "/assets/restaurant_pos/js/rpos_ops.js", "/assets/restaurant_pos/js/rpos_import.js", "/assets/restaurant_pos/js/rpos_opening.js", "/assets/restaurant_pos/js/rpos_eatapp.js", "/assets/restaurant_pos/js/rpos_moyasar.js", "/assets/restaurant_pos/js/rpos_ksa.js", "/assets/restaurant_pos/js/rpos_stock.js", "/assets/restaurant_pos/js/rpos_cash.js", "/assets/restaurant_pos/js/rpos_guest.js"].map(rp_asset),
+		["/assets/restaurant_pos/css/rpos.css", "/assets/restaurant_pos/js/rpos_back.js", "/assets/restaurant_pos/js/rpos_ops.js", "/assets/restaurant_pos/js/rpos_import.js", "/assets/restaurant_pos/js/rpos_opening.js", "/assets/restaurant_pos/js/rpos_eatapp.js", "/assets/restaurant_pos/js/rpos_moyasar.js", "/assets/restaurant_pos/js/rpos_ksa.js", "/assets/restaurant_pos/js/rpos_stock.js", "/assets/restaurant_pos/js/rpos_cash.js", "/assets/restaurant_pos/js/rpos_guest.js"],
 		() => {
 			Object.assign(RPOS.prototype, window.RPOSBack || {}, window.RPOSOps || {}, window.RPOSImport || {}, window.RPOSOpening || {}, window.RPOSEatApp || {}, window.RPOSMoyasar || {}, window.RPOSKsa || {}, window.RPOSStock || {}, window.RPOSCash || {}, window.RPOSGuest || {});
 			wrapper.rpos = new RPOS(wrapper);
 		}
 	);
+	window._version_number = rp_build;
 };
 frappe.pages["rpos"].on_page_show = function (wrapper) {
 	if (wrapper.rpos) wrapper.rpos.on_show();
@@ -1004,7 +1008,7 @@ class RPOS {
 				(floors.length > 1 ? card("", __("All floors"), this.tables || []) : "")
 		);
 		const plan = this.view === "plan" && this.floor;
-		this.$root.find(".rp-viewseg button").each((i, el) => el.classList.toggle("on", el.dataset.v === (plan ? "plan" : "grid")));
+		this.$root.find(".rp-viewseg button").each((i, el) => { el.classList.toggle("on", el.dataset.v === (plan ? "plan" : "grid")); });
 		this.$root.find(".rp-zoom").toggle(!!plan);
 		const list = this.floor_tables(this.floor);
 		const busy = list.filter((t) => t.current_order);
@@ -1273,7 +1277,7 @@ class RPOS {
 	}
 	a_cat(d) {
 		this.cat = d.c;
-		this.$root.find(".rp-menu .rp-pill").each((i, el) => el.classList.toggle("on", el.dataset.c === d.c));
+		this.$root.find(".rp-menu .rp-pill").each((i, el) => { el.classList.toggle("on", el.dataset.c === d.c); });
 		this.render_items();
 	}
 	item_color(i) {
@@ -2052,8 +2056,8 @@ class RPOS {
 			footer: `<button class="rp-btn" data-clear>${__("Remove discount")}</button><button class="rp-btn primary" data-ok>${__("Apply")}</button>`,
 		});
 		const mark = () => {
-			m.$.find("[data-t]").each((i, el) => el.classList.toggle("on", el.dataset.t === type));
-			m.$.find("[data-r]").each((i, el) => el.classList.toggle("on", el.dataset.r === reason));
+			m.$.find("[data-t]").each((i, el) => { el.classList.toggle("on", el.dataset.t === type); });
+			m.$.find("[data-r]").each((i, el) => { el.classList.toggle("on", el.dataset.r === reason); });
 		};
 		mark();
 		m.$.on("click", "[data-t]", (e) => ((type = e.currentTarget.dataset.t), mark()));

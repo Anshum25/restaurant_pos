@@ -732,7 +732,7 @@ window.RPOSOps = {
 		$scroll.replaceWith($wrap);
 		const show = (i) => {
 			this._set_sec = i;
-			$wrap.find(".rp-msub-i").each((n, el) => el.classList.toggle("on", Number(el.dataset.sec) === i));
+			$wrap.find(".rp-msub-i").each((n, el) => { el.classList.toggle("on", Number(el.dataset.sec) === i); });
 			$wrap.find(".rp-setbody > .rp-card").each((n, el) => $(el).toggle(Number(el.dataset.sec) === i));
 			$wrap.find(".rp-setbody").scrollTop(0);
 		};
@@ -808,7 +808,7 @@ window.RPOSOps = {
 		this._mkey = key;
 		const item = this.masters_nav().flatMap(([, items]) => items).find((x) => x[0] === key);
 		if (!item) return;
-		this.$root.find(".rp-msub-i").each((i, el) => el.classList.toggle("on", el.dataset.mk === key));
+		this.$root.find(".rp-msub-i").each((i, el) => { el.classList.toggle("on", el.dataset.mk === key); });
 		// a fresh element every time, so handlers from the previous list never stack up
 		const $pane = this.$root.find(".rp-mpane");
 		$pane.html(`<div class="rp-mpane-h"><b>${item[2]}</b><small>${esc(item[3])}</small><span class="grow"></span>${this.import_button(key)}</div>`);

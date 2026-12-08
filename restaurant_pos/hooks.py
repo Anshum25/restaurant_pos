@@ -18,7 +18,7 @@ add_to_apps_screen = [
 ]
 
 # POS users (Admin / Manager / Staff) stay inside the POS portal and never see the ERPNext desk
-app_include_js = ["/assets/restaurant_pos/js/rpos_guard.js?v=2"]
+app_include_js = ["/assets/restaurant_pos/js/rpos_guard.js?v=3"]
 app_include_css = ["/assets/restaurant_pos/css/rpos_guard.css"]
 
 # POS users land directly on /app/rpos after logging in at /login

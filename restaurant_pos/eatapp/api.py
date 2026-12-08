@@ -362,6 +362,8 @@ def _check_booking(o, start, party, table, exclude=None):
 		t = frappe.db.get_value("RPOS Table", table, ["outlet", "disabled", "table_name", "capacity"], as_dict=True)
 		if not t or t.outlet != o.name or t.disabled:
 			frappe.throw(_("Choose a table of this outlet"))
+		if cint(t.capacity) and cint(party) > cint(t.capacity):
+			frappe.throw(_("{0} seats only {1}. Choose a bigger table for {2} guests.").format(t.table_name, cint(t.capacity), cint(party)))
 		c = _clash(o.name, table, start, end, exclude)
 		if c:
 			frappe.throw(_("Table {0} is already booked {1}-{2} for {3} ({4} guests). Choose another table or time.").format(

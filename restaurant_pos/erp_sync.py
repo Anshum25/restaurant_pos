@@ -33,8 +33,9 @@ def _guard(label, doc, fn, *args):
 	except Exception as e:
 		frappe.db.rollback(save_point="rpos_erp")
 		frappe.clear_messages()
+		# staff never see ERPNext's own messages: the reason goes to the Error Log, the screen gets a plain note
 		frappe.log_error(title=f"Restaurant POS: {label} for {doc.name} failed")
-		return None, _("{0} was not created in ERPNext: {1}").format(_(label), frappe.utils.strip_html(str(e))[:300])
+		return None, _("Saved in the POS, but its {0} for the accounts could not be made. Your administrator can see why in the Error Log.").format(_(label))
 
 
 def _ready(doc, field):
@@ -102,7 +103,7 @@ def mr_raised(doc, o):
 	if not _ready(doc, MR_FIELD):
 		return None
 	if not o.warehouse:
-		return _("{0} was not created in ERPNext: {1}").format(_("Material Request"), _("the outlet has no warehouse"))
+		return _("Saved in the POS, but its Material Request for the accounts needs a warehouse on the outlet (Settings).")
 	name, note = _guard("Material Request", doc, _mr_new, doc, o)
 	if name:
 		frappe.db.set_value(doc.doctype, doc.name, MR_FIELD, name, update_modified=False)

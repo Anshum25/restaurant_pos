@@ -148,7 +148,7 @@ window.RPOSBack = {
 		});
 		m.$.on("click", "[data-sh]", (e) => {
 			shape = e.currentTarget.dataset.sh;
-			m.$.find("[data-sh]").each((i, el) => el.classList.toggle("on", el.dataset.sh === shape));
+			m.$.find("[data-sh]").each((i, el) => { el.classList.toggle("on", el.dataset.sh === shape); });
 			if (!t && ["Rectangle", "Booth", "Majlis"].includes(shape) && Number(m.$.find(".f-w").val()) <= 100) m.$.find(".f-w").val(shape === "Majlis" ? 200 : 160);
 		});
 		m.$.on("click", "[data-del]", async () => {
@@ -273,8 +273,8 @@ window.RPOSBack = {
 			footer: `<button class="rp-btn primary big" data-ok>${__("Save user")}</button>`,
 		});
 		const mark = () => {
-			m.$.find("[data-t]").each((i, el) => el.classList.toggle("on", el.dataset.t === type));
-			m.$.find("[data-d]").each((i, el) => el.classList.toggle("on", el.dataset.d === duty));
+			m.$.find("[data-t]").each((i, el) => { el.classList.toggle("on", el.dataset.t === type); });
+			m.$.find("[data-d]").each((i, el) => { el.classList.toggle("on", el.dataset.d === duty); });
 			m.$.find(".f-duty").toggle(type === "Staff");
 		};
 		mark();
@@ -679,7 +679,7 @@ window.RPOSBack = {
 		this.bind_material_picker(m, rows, false);
 		m.$.on("click", "[data-pr]", (e) => {
 			priority = e.currentTarget.dataset.pr;
-			m.$.find("[data-pr]").each((i, el) => el.classList.toggle("on", el.dataset.pr === priority));
+			m.$.find("[data-pr]").each((i, el) => { el.classList.toggle("on", el.dataset.pr === priority); });
 		});
 		m.$.on("click", "[data-ok]", async () => {
 			const items = rows.filter((r) => Number(r.qty) > 0).map((r) => ({ item: r.item, qty: r.qty, rate: r.rate }));
@@ -694,7 +694,7 @@ window.RPOSBack = {
 	},
 	// a POS purchasing document was saved, but its ERPNext copy could not be made: say so, the POS record stands
 	erp_warn(note) {
-		if (note) frappe.msgprint({ title: __("Not in ERPNext"), message: esc(note), indicator: "orange" });
+		if (note) frappe.msgprint({ title: __("Saved in the POS"), message: esc(note), indicator: "orange" });
 	},
 	async request_detail(name) {
 		const d = await this.call("purchasing.get_material_request", { name });

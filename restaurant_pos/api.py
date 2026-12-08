@@ -2576,6 +2576,9 @@ def extend_bootinfo(bootinfo):
 			for f in os.scandir(os.path.join(base, sub)):
 				if f.name.endswith((".js", ".css")):
 					stamp = max(stamp, int(f.stat().st_mtime))
+		# the page script too: the desk keeps it in localStorage, and rpos_guard.js drops it when this changes
+		page = frappe.get_app_path("restaurant_pos", "restaurant_pos", "page", "rpos", "rpos.js")
+		stamp = max(stamp, int(os.stat(page).st_mtime))
 		bootinfo.rpos_asset_v = str(stamp)
 	except Exception:
 		pass  # boot must never fail because of this

@@ -1,0 +1,171 @@
+/* RPOS theme "Ember & Cream" · motion: transitions, card hover system, press feedback, entrances, status,
+   reduced motion. Loaded last.
+   Budget: animates transform, opacity, filter, background-position and custom properties; box-shadow changes
+   only on hover. transform is used for hover / press / entrance only, never to place anything, so no box
+   moves or changes size. Entrances and add-to-cart effects need rpos-fx.js, which sets data-fx-in, --i,
+   .fx-added, .fx-bump and .fx-pop; without it the UI is exactly the same, just without those effects. */
+
+/* ================================================================== transitions */
+.rp-btn, .rp-pill, .rp-opt, .rp-type, .rp-ptile, .rp-pbtn, .rp-fcard, .rp-seg button, .rp-qty button, .rp-lang button,
+.rp-hpill, .rp-qsearch, .rp-x, .rp-side .rp-nav, .rp-input, .rp-list-row, .rp-msub-i {
+	transition:
+		background-color var(--dur-2) var(--ease-out),
+		border-color var(--dur-2) var(--ease-out),
+		color var(--dur-2) var(--ease-out),
+		box-shadow var(--dur-2) var(--ease-out),
+		transform var(--dur-3) var(--spring),
+		background-position 650ms var(--ease-out);
+}
+.rp-item, .rp-tcard, .rp-mcard, .rp-kot {
+	transition:
+		transform var(--dur-3) var(--ease-out),
+		box-shadow var(--dur-3) var(--ease-out),
+		border-color var(--dur-2) var(--ease-out);
+}
+.rp-ic { transition: transform var(--dur-3) var(--spring); }
+.rp-item .pr { transition: color var(--dur-2) var(--ease-out); }
+.rp-item .sig { transition: transform var(--dur-3) var(--spring); }
+.rpos .rp-check input[type="checkbox"] { transition: background-color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out); }
+/* the grid is rebuilt on every tap (rpos.js re-renders it): rpos-fx.js holds transitions off for that moment,
+   so the card under the finger does not replay its lift */
+.rp-items[data-fx-hold] .rp-item, .rp-items[data-fx-hold] .rp-item * { transition: none; }
+
+/* ================================================================== press (every pointer, incl. touch) */
+.rp-btn:active:not([disabled]), .rp-pill:active, .rp-opt:active:not(:disabled), .rp-type:active:not([disabled]),
+.rp-ptile:active:not([disabled]), .rp-pbtn:active:not([disabled]), .rp-fcard:active, .rp-lang button:active,
+.rp-hpill:active, .rp-side .rp-nav:active, .rp-list-row:active, .rp-msub-i:active {
+	transform: scale(0.97);
+	transition-duration: var(--dur-1);
+}
+.rp-btn.icon:active:not([disabled]), .rp-x:active { transform: scale(0.92); }
+.rp-qty button:active:not([disabled]) { transform: scale(0.9); transition-duration: var(--dur-1); }
+.rp-item:active:not(.na), .rp-tcard:active, .rp-mcard:active { transform: scale(0.98); box-shadow: var(--shadow-2); transition-duration: var(--dur-1); }
+.rpos.rp-phone .rp-item:active:not(.na) { transform: scale(0.98); } /* rpos.css turns hover lift off on phone, press stays */
+
+/* ================================================================== hover system (mouse only) */
+@media (hover: hover) and (pointer: fine) {
+	/* primary CTA: lift 1px, shine sweeps across once, send / chevron icon slides 4px forward */
+	.rp-btn.primary:not([disabled]), .rp-btn.gold:not([disabled]), .rp-btn.green:not([disabled]), .rp-pbtn.primary:not([disabled]) {
+		background-image: linear-gradient(105deg, transparent 42%, rgb(255 255 255 / 0.3) 50%, transparent 58%), var(--grad-red);
+		background-size: 250% 100%, 100% 100%;
+		background-repeat: no-repeat;
+		background-position: 120% 0, 0 0;
+	}
+	.rp-btn.primary:not([disabled]):hover, .rp-btn.gold:not([disabled]):hover, .rp-btn.green:not([disabled]):hover, .rp-pbtn.primary:not([disabled]):hover {
+		background-image: linear-gradient(105deg, transparent 42%, rgb(255 255 255 / 0.3) 50%, transparent 58%), linear-gradient(var(--action-hover), var(--action-hover));
+		background-position: -30% 0, 0 0;
+		transform: translateY(-1px);
+	}
+	.rp-btn.primary:not([disabled]):active, .rp-btn.gold:not([disabled]):active, .rp-btn.green:not([disabled]):active {
+		background-image: linear-gradient(var(--action-press), var(--action-press));
+		transform: scale(0.97);
+	}
+	.rp-btn:hover .rp-i-send, .rp-btn:hover .rp-i-chevron, .rpos.rp-phone .rp-mbar:hover .rp-i-chevron { transform: translateX(4px); }
+	[dir="rtl"] .rp-btn:hover .rp-i-send, [dir="rtl"] .rp-btn:hover .rp-i-chevron { transform: translateX(-4px); }
+
+	/* ghost / icon buttons: the icon grows a touch */
+	.rp-btn.ghost:hover .rp-ic, .rp-btn.icon:hover .rp-ic, .rp-x:hover .rp-ic { transform: scale(1.08); }
+	.rp-qty button:last-child:hover:not([disabled]) { box-shadow: var(--shadow-red); }
+
+	/* food card: lift, warm shadow, border ignites, a red-to-amber line draws along the bottom,
+	   badge wiggles, price turns red, photo zooms inside its frame (where the browser can) */
+	.rpos:not(.rp-phone) .rp-item:not(.na):hover {
+		transform: translateY(-4px); /* spec says 6px; .rp-items has 4px top padding, so more clips the first row */
+		box-shadow: var(--shadow-2);
+		border-color: var(--border-red);
+		will-change: transform;
+	}
+	.rp-item::after {
+		content: "";
+		position: absolute;
+		inset-inline: 14px;
+		bottom: 0;
+		height: 2px;
+		border-radius: 2px;
+		background: linear-gradient(90deg, var(--action), var(--amber-500));
+		transform: scaleX(0);
+		transform-origin: left;
+		transition: transform var(--dur-3) var(--ease-out);
+		pointer-events: none;
+	}
+	[dir="rtl"] .rp-item::after { background: linear-gradient(270deg, var(--action), var(--amber-500)); transform-origin: right; }
+	.rpos:not(.rp-phone) .rp-item:not(.na):hover:active { transform: translateY(-2px) scale(0.98); transition-duration: var(--dur-1); }
+	.rpos:not(.rp-phone) .rp-item:not(.na):hover::after { transform: scaleX(1); }
+	.rpos:not(.rp-phone) .rp-item:not(.na):hover .pr { color: var(--text-red); }
+	.rpos:not(.rp-phone) .rp-item:not(.na):hover .sig { transform: rotate(-6deg) scale(1.08); }
+	@supports (object-view-box: inset(0)) {
+		.rp-item img.ph { transition: object-view-box var(--dur-4) var(--ease-out); }
+		.rpos:not(.rp-phone) .rp-item:not(.na):hover img.ph { object-view-box: inset(4%); } /* zoom inside the same box */
+	}
+
+	/* order tickets and table cards: small lift; table cards also ignite */
+	.rp-tcard:hover, .rp-mcard:hover { transform: translateY(-2px); box-shadow: var(--shadow-2); will-change: transform; }
+	.rp-tcard:hover:active, .rp-mcard:hover:active { transform: scale(0.98); transition-duration: var(--dur-1); }
+	.rp-tcard::after {
+		content: "";
+		position: absolute;
+		inset-inline: 14px;
+		bottom: 0;
+		height: 2px;
+		border-radius: 2px;
+		background: linear-gradient(90deg, var(--action), var(--amber-500));
+		transform: scaleX(0);
+		transform-origin: left;
+		transition: transform var(--dur-3) var(--ease-out);
+		pointer-events: none;
+	}
+	[dir="rtl"] .rp-tcard::after { background: linear-gradient(270deg, var(--action), var(--amber-500)); transform-origin: right; }
+	.rp-tcard:hover::after { transform: scaleX(1); }
+	.rp-kot:hover { transform: translateY(-2px); box-shadow: var(--shadow-2); }
+
+	/* sidebar, menu icons: a small nudge */
+	.rp-side .rp-nav:not(.on):hover .rp-ic { transform: translateY(-1px) rotate(-6deg); }
+	.rp-mcard:hover .rp-ic { transform: translateY(-3px) rotate(-6deg); }
+}
+
+/* ================================================================== entrances (only after a user action:
+   category, screen, floor tab or station change; rpos-fx.js sets data-fx-in and --i, up to 12) */
+@keyframes fx-rise { from { opacity: 0; transform: translateY(12px); } }
+[data-fx-in] :is(.rp-items, .rp-kds, .rp-tgrid, .rp-minis, .rp-kstrip, .rp-dgrid) > * {
+	animation: fx-rise var(--dur-3) var(--ease-out) both;
+	animation-delay: calc(var(--i, 0) * 35ms);
+}
+
+/* dialogs rise in; the phone keeps its bottom-sheet slide from rpos.css */
+@keyframes fx-modal { from { opacity: 0; transform: translateY(12px); } }
+.rpos:not(.rp-phone) .rp-modal { animation: fx-modal var(--dur-3) var(--spring); }
+.rp-modal-bg { animation-duration: var(--dur-2); }
+
+/* toast: rises from below; keeps rpos.css' translateX(-50%) centring */
+@keyframes fx-toast { from { opacity: 0; transform: translate(-50%, 16px); } }
+.rp-toast { animation: fx-toast var(--dur-3) var(--spring); }
+
+/* ================================================================== add to cart, counts, totals */
+@keyframes fx-ring {
+	from { filter: drop-shadow(0 0 0 rgb(var(--red-rgb) / 0.6)); }
+	to { filter: drop-shadow(0 0 12px rgb(var(--red-rgb) / 0)); }
+}
+.rp-item.fx-added { animation: fx-ring 500ms var(--ease-out); }
+@keyframes fx-bump { from { transform: scale(1.35); } }
+.fx-bump { animation: fx-bump 420ms var(--spring); }
+@keyframes fx-pop { 50% { transform: scale(1.05); } }
+.fx-pop { animation: fx-pop 300ms var(--ease-out); }
+
+/* ================================================================== status: a late ticket breathes red
+   (filter, so the ticket's box is untouched). Late tables keep rpos.css' still outline on purpose. */
+@keyframes fx-breathe {
+	0%, 100% { filter: drop-shadow(0 0 0 rgb(var(--red-rgb) / 0)); }
+	50% { filter: drop-shadow(0 0 10px rgb(var(--red-rgb) / 0.45)); }
+}
+.rp-kot.late { animation: fx-breathe 2s ease-in-out infinite; }
+
+/* ================================================================== reduced motion
+   !important: has to beat every animation and transition above and in rpos.css, whatever its specificity. */
+@media (prefers-reduced-motion: reduce) {
+	.rpos *, .rpos *::before, .rpos *::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+}

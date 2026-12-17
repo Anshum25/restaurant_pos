@@ -206,3 +206,30 @@ Playwright (Python 1.58) and its Chromium are installed and ready. No local site
 **Verified:** 5 screens × (1366, phone). 0 elements move vertically and 0 change height. The remaining changes are in-box width changes already listed in Step 2. ruff 0.14.10, compileall and `node --check` all pass.
 
 **Left for Step 5:** dark surfaces (quick search, sidebar and cart backgrounds still use light cream). Dark mode stays switched off.
+
+## 7d. Step 4 — motion, card hover system, rpos-fx.js (awaiting approval)
+
+**New files:** `public/css/rpos-theme/motion.css` (loaded last) and `public/js/rpos-fx.js` (147 lines, no dependencies). `rpos.js` changes only its asset list (adds both files).
+
+**Motion:**
+- One transition set for all controls, with a spring on transforms.
+- Press feedback for every pointer: scale .97 on buttons, pills and tiles, .92 on icon buttons, .9 on the qty stepper, .98 on cards.
+- Hover runs only under `(hover: hover) and (pointer: fine)`:
+  - Primary CTA: lifts 1px, a shine sweeps across it, and the send/chevron icon slides 4px (mirrored in RTL).
+  - Food card: lifts with a warm shadow and a red border, a red→amber line draws along the bottom, the Signature badge wiggles, the price turns red, and the photo zooms inside its own frame (`object-view-box`, where supported).
+  - Table cards: lift and the same bottom line. Menu tiles and KDS tickets: lift.
+- Entrances: staggered fade-rise, at most 12 steps of 35ms. They run only after a user changes screen, category, floor, station or view; polls and add-to-cart re-renders never replay them.
+- Dialogs rise in; the phone keeps its bottom sheet. The toast rises in.
+- Add to cart: a ring on the card, the photo flies to the total (or to the phone cart bar), the count bumps, and the total counts up and pops.
+- A late KDS ticket "breathes" red, using `filter`.
+- Reduced motion turns all of this off.
+
+**rpos-fx.js** sets only `data-fx-in`, `data-fx-hold`, `--i` and the classes `fx-added`, `fx-bump` and `fx-pop`. It creates one aria-hidden, click-through ghost image that removes itself. During the count-up it writes in-between numbers; the final text is always exactly what RPOS rendered. The count-up runs only for the plain `1,234.00` number format, and only when the same order's total changes. It reads no data and calls nothing in RPOS.
+
+**Deviations from the master prompt:**
+- Food card lifts 4px, not 6px. `.rp-items` has 4px of top padding, so more would clip the first row.
+- No lift on category pills or floor tabs. They sit in a sideways-scrolling row with 2px padding, so a lift would be clipped. They get colour and press feedback only.
+- Late tables keep rpos.css' still red outline: the Saudi work removed their pulse on purpose.
+- Not built, because RPOS has nothing to attach them to: wishlist heart, segmented sliding thumb (it would need an extra element), the warm sheen over photos (the first thing the performance budget says to drop), cursor glow, and route-change View Transitions.
+
+**Verified (harness):** the same 5 screens × 2 widths as Step 3 give the same counts, with 0 vertical moves or height changes. A simulated rpos.js (one that rebuilds the grid on each tap) confirms ring, bump, one ghost that is removed, an exact final total, no entrance on add, and nothing at all under reduced motion. A 28s recording was made.

@@ -214,7 +214,11 @@ window.RPOSOps = {
 				this.load_panel();
 			}
 		});
-		$p.on("keydown", ".wl-name, .wl-phone", (e) => e.key === "Enter" && $p.find("[data-wl=save]").trigger("click"));
+		// braces matter: a jQuery handler that returns false blocks the key, so `(e) => e.key === "Enter" && ...`
+		// would swallow every other key typed into the field
+		$p.on("keydown", ".wl-name, .wl-phone", (e) => {
+			if (e.key === "Enter") $p.find("[data-wl=save]").trigger("click");
+		});
 		$p.on("click", "[data-seat]", (e) => this.seat_guest(e.currentTarget.dataset.seat));
 		$p.on("click", "[data-left]", async (e) => {
 			await this.call("remove_waitlist", { name: e.currentTarget.dataset.left }, false);
@@ -770,8 +774,7 @@ window.RPOSOps = {
 				["wastage", "trash", __("Wastage"), __("Spoiled or expired stock")],
 				["stockuse", "package", __("Ingredient stock"), __("Recipe stock used by sales")],
 			]],
-			...(admin ? [[__("Accounts & Saudi compliance"), [
-				["saudi", "check", __("Saudi setup"), __("ZATCA, chart of accounts, checklist")],
+			...(admin ? [[__("Accounts"), [
 				["opening", "clipboard", __("Opening balance"), __("Every balance on day one")],
 				["monthend", "clock", __("Month-end"), __("GOSI, end of service, VAT, Zakat, payouts")],
 				["platforms", "truck", __("Platform statements"), __("Commission check, order replay, Grubtech test")],
@@ -831,7 +834,6 @@ window.RPOSOps = {
 			suppliers: () => this.master_suppliers($body),
 			materials: () => this.master_materials($body),
 			opening: () => this.master_opening($body),
-			saudi: () => this.master_saudi($body),
 			monthend: () => this.master_monthend($body),
 			wastage: () => this.master_wastage($body),
 			qr: () => this.master_qr && this.master_qr($body),

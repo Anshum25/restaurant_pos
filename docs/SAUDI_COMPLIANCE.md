@@ -2,25 +2,24 @@
 
 For the restaurant's admin, who sets things up, and the Saudi accountant (or Zakat/VAT advisor), who reviews the postings in section 5 before go-live.
 
-All screens below are in the POS portal (`/app/rpos`) under **Masters**. You need the Admin role.
+The POS screens below are in the POS portal (`/app/rpos`) under **Masters** and need the Admin role. ZATCA onboarding is done in ERPNext (the POS no longer has a Saudi setup page).
 
 | # | Requirement | Where |
 |---|---|---|
-| 1 | ZATCA Phase 2 e-invoicing (QR, hash, B2C reporting, B2B clearance) | Masters > Saudi setup > ZATCA e-invoicing |
+| 1 | ZATCA Phase 2 e-invoicing (QR, hash, B2C reporting, B2B clearance) | ERPNext > **ZATCA Business Settings** (KSA Compliance app) |
 | 2 | Arabic tax invoice on 80 mm receipts | Automatic (receipt and credit-note printouts) |
-| 3 | Saudi restaurant chart of accounts | Masters > Saudi setup > *Set up Saudi chart of accounts* |
+| 3 | Saudi restaurant chart of accounts | Already set up for Sufra Restaurant (see section 1) |
 | 4 | Opening balances | Masters > Opening balance |
 | 5 | Automatic posting | Automatic; month-end items under Masters > Month-end |
 | 6 | Monthly VAT return in ZATCA format | Reports > VAT return |
 | 7 | Zakat report for annual filing | Reports > Zakat |
 
-The checklist at the bottom of **Saudi setup** shows what is still missing for the current branch's company.
 
 ---
 
 ## 1. Chart of accounts (do this first)
 
-Masters > Saudi setup > **Set up Saudi chart of accounts**. The button can be run any number of times. It only adds what is missing and never deletes or renumbers your own accounts.
+The Saudi chart of accounts is already set up for Sufra Restaurant. For a new company, run `bench --site <site> execute restaurant_pos.ksa.coa.ensure --kwargs "{'company': '<Company>'}"`. It can be run any number of times. It only adds what is missing and never deletes or renumbers your own accounts.
 
 It creates the accounts below (an existing account with the same purpose is reused) and wires them up:
 
@@ -74,7 +73,7 @@ Stock is not entered here. Enter opening stock at cost with a Stock Reconciliati
 
 ## 3. ZATCA e-invoicing (Fatoora Phase 2)
 
-Masters > Saudi setup > **ZATCA e-invoicing** runs six steps. The KSA Compliance app does the signing and sending; this screen drives it.
+ZATCA onboarding is done in ERPNext: open **ZATCA Business Settings** for the company (KSA Compliance app) and go through the six steps below there. The KSA Compliance app does the signing and sending; RPOS bills are signed and reported automatically once it is enabled.
 
 | Step | What you do | What happens |
 |---|---|---|

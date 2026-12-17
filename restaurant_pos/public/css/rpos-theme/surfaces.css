@@ -3,7 +3,7 @@
    border would move things by 1px); a border the design does not want is made transparent instead. */
 
 /* ================================================================== sidebar: cream rail */
-.rp-side { background: var(--surface-cream); color: var(--text); border-inline-end-color: transparent; }
+.rp-side { background: var(--surface-cream); color: var(--text); border-inline-end-color: var(--border-strong); } /* a visible edge against the cream canvas */
 .rp-brand .rp-logo, .rp-logo { background: var(--grad-red); color: var(--text-on-red); box-shadow: var(--shadow-red), inset 0 1px 0 rgb(var(--white-rgb) / 0.25); }
 .rp-brand small { color: var(--text-3); }
 .rp-side-me { border-top-color: var(--border-cream); }
@@ -144,7 +144,7 @@
 .rp-tbl tr.pl-net td { border-bottom-color: var(--text-2); }
 
 /* report list rail and masters/settings sub-sidebar: cream panels */
-.rp-rail, .rp-msub { background: var(--surface-cream); border-inline-end-color: var(--border-cream); }
+.rp-rail, .rp-msub { background: var(--surface-cream); border-inline-end-color: var(--border-strong); }
 .rp-rsearch { border-bottom-color: var(--border-cream); }
 .rp-rsearch input { background: var(--surface); border-color: var(--border-strong); border-radius: var(--radius-md); }
 .rp-rsearch input:focus { background: var(--surface); border-color: var(--red-400); box-shadow: var(--ring); }

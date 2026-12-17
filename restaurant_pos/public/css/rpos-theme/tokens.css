@@ -83,9 +83,14 @@ body[data-route="rpos"] :is(.modal, .modal-backdrop, #freeze) {
 	--ring: 0 0 0 3px rgb(var(--red-rgb) / 0.25);
 
 	/* non-red series colour for charts, bars, progress (red is for action, not decoration) */
-	--data-1: var(--esp-700);
-	--data-1-soft: rgb(var(--esp-rgb) / 0.1);
-	--data-2: var(--amber-500);
+	/* charts: a categorical order validated for colour-blind separation (dataviz validate_palette.js: all hard
+	   checks pass light and dark). Red is left out: it means action and lateness here. Fixed order, never cycled. */
+	--series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600;
+	--series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2;
+	--series-1-soft: rgb(37 125 224 / 0.14);
+	--data-1: var(--series-1);
+	--data-1-soft: var(--series-1-soft);
+	--data-2: var(--series-2);
 
 	/* ---------------------------------------------------------------- 3. radius, depth, glass, type, motion */
 	--radius-xs: 5px; --radius-sm: 8px; --radius-md: 12px; --radius-lg: 18px; --radius-xl: 24px; --radius-full: 999px;
@@ -178,8 +183,11 @@ body[data-route="rpos"]:has(.rpos[data-theme="dark"]) :is(.modal, .modal-backdro
 	--action: var(--red-600);   /* the prompt says red-500, but white labels on it are 4.0:1; red-600 passes AA */
 	--action-hover: var(--red-700);
 	--action-press: var(--red-800);
-	--data-1: var(--cream-300);
-	--data-1-soft: rgba(255, 240, 225, 0.1);
+	--series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05;
+	--series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef;
+	--series-1-soft: rgb(51 140 237 / 0.18);
+	--data-1: var(--series-1);
+	--data-1-soft: var(--series-1-soft);
 	--scrim: rgba(8, 5, 4, 0.6);
 	--glass-bg: rgba(33, 23, 20, 0.72);
 	--glass-bg-strong: rgba(33, 23, 20, 0.9);

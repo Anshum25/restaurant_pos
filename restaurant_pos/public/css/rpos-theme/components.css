@@ -247,20 +247,21 @@
 .imp-steps .done i { background: var(--success); color: var(--text-on-red); }
 .imp-state > .rp-ic, .imp-req { color: var(--danger); }
 
-/* ================================================================== data viz: espresso series, amber highlight.
-   Red is reserved for action, so bars and lines never use it; "bad" tones use the danger red-700. */
+/* ================================================================== data viz: one strong hue for a single series
+   (--data-1, blue), the validated --series-* order for several. Red is reserved for action, so bars and lines
+   never use it; "bad" tones use the danger red-700. Values and labels stay in text colours. */
 .rp-hbar .t, .rp-fbar i, .rp-bar, .rp-lowrow i, .imp-bar, .rp-stack { background: var(--track); }
 .rp-hbar .t i, .rp-vbar i, .rp-fbar em, .rp-bar i, .imp-bar i { background: var(--data-1); }
-.rp-vbar:hover i { background: var(--amber-500); }
+.rp-vbar:hover i { background: var(--series-2); }
 .rp-bar i.warn, .rp-hbar .t i.warn { background: var(--warning); }
 .rp-bar i.bad, .rp-hbar .t i.bad, .rp-lowrow em { background: var(--danger); }
-.rp-trend .c i { background: var(--cream-400); }   /* warm tan, never grey */
-.rp-trend .c.wk i { background: var(--esp-500); }
-.rp-trend .c.today i { background: var(--amber-500); }
+.rp-trend .c i { background: var(--series-1); }        /* weekdays */
+.rp-trend .c.wk i { background: var(--series-3); }     /* weekend (Fri, Sat) */
+.rp-trend .c.today i { background: var(--series-2); }  /* today */
 .rp-chart .grid { stroke: var(--rule-soft); }
 .rp-chart .area { fill: var(--data-1-soft); }
 .rp-chart .ac { stroke: var(--data-1); }
-.rp-chart .fc, .rp-chart .now { stroke: var(--amber-500); }
+.rp-chart .fc, .rp-chart .now { stroke: var(--series-2); }
 .rp-chart .lw { stroke: var(--esp-300); }
 .rp-chart .pr { fill: color-mix(in srgb, var(--st-new-dot) 12%, transparent); }
 .rp-chart .prt { fill: var(--st-new-fg); }

@@ -290,3 +290,17 @@ These scores come from scanning the computed styles of every element on the 5 ha
 | 8 | No Frappe defaults on POS routes | 2 | Freeze, msgprint, confirm and backdrop are themed (§7e). `show_alert`, `ui.Dialog`, `prompt` and awesomplete are not used by the POS. Checked against the live `desk.bundle.css`, not yet in the live app. |
 | 9 | Nothing from §8 | 2 | Fixed in this pass: the last `#fff` and white overlays in theme CSS are now tokens (`--text-on-red`, new `--white-rgb`), and the last off-scale radii moved onto 5/8/12/18/24 (food marks, booth tables and circles kept on purpose). No emoji icons, no glass on cards, no shadow heavier than shadow-3. `!important` is used only against Frappe's own `!important` and in the reduced-motion block the prompt prescribes. |
 | 10 | Same bar as the reference fast-food look | 1 | Strong: red CTAs, cream panels, Poppins headings, food cards with inset photos, warm data colours. Weaker: RPOS has no hero, promo or banner areas, which carry much of that look in the reference; the status palette brings in blue and violet; photo quality depends on each outlet's menu images; nothing has been seen on a real terminal yet. Those are content and testing gaps, not CSS ones. |
+
+## 9. Follow-up after the live review (sidebar edge, chart colours)
+
+- **Sidebar edge:** the sidebar and the reports/menu rails now draw their right edge (left in Arabic) in `--border-strong`. The sidebar's was transparent, and the rails' cream line barely showed against the cream canvas. Colour only; the 1px border was already there.
+- **Charts:** a categorical order, `--series-1…7` (blue, orange, aqua, yellow, magenta, green, violet), defined light and dark in `tokens.css`. It was checked with the dataviz validator, and every hard check passes in both modes:
+  - Light: worst adjacent colour-blind ΔE 11.8, worst normal-vision ΔE 20.5.
+  - Dark: worst adjacent colour-blind ΔE 10.1, every slot at least 3:1 against the dark surface.
+  - Red stays out of charts, because it means action and lateness. Espresso was rejected because it reads as grey.
+  - In light mode, orange, aqua, yellow and magenta are under 3:1 against white. Every multi-series chart keeps its legend and labels (the relief rule).
+- **Where the colours go:**
+  - Single-series bars and areas use `--data-1` (series-1 blue).
+  - Weekly trend: weekdays blue, weekend aqua, today orange.
+  - Channel bars and payment mix take the series order.
+- **Server colours:** report series coloured by the server with the previous theme's hexes are remapped in `rpos_back.js` (`RP_RECOLOR`), each to its own slot, so no two series in a chart match. No Python changed.

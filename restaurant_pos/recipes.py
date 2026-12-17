@@ -106,7 +106,7 @@ def period_rates(codes, outlets, f, t):
 		return {}
 	rows = _sql("""select pi.item, sum(pi.amount) / sum(pi.qty) rate
 		from `tabRPOS Purchase` pu join `tabRPOS Purchase Item` pi on pi.parent=pu.name and pi.parenttype='RPOS Purchase'
-		where pu.outlet in %(o)s and pu.status in ('Ordered', 'Received') and pu.order_date between %(from)s and %(to)s
+		where pu.outlet in %(o)s and pu.status in ('Ordered', 'Partly Received', 'Received') and pu.order_date between %(from)s and %(to)s
 		  and pi.item in %(c)s and pi.qty > 0
 		group by pi.item""", {"o": tuple(outlets), "from": f, "to": t, "c": codes})
 	return {r.item: flt(r.rate) for r in rows if flt(r.rate) > 0}

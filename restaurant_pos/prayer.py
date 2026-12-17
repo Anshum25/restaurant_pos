@@ -174,8 +174,10 @@ def windows(outlet, around=None):
 
 def phase(outlet, now=None):
 	"""Current phase: {'phase': 'pre'|'prayer'|'bounce'|None, 'prayer', 'adhan', 'end'...} (aware datetimes)."""
-	wins, cfg = windows(outlet)
-	now = now or datetime.now(_tz(wins[0].tz if wins else DEFAULT_TZ))
+	zone = _tz(outlet_tz(outlet))
+	# windows around the instant asked about, not around today
+	wins, cfg = windows(outlet, around=now.astimezone(zone).date() if now else None)
+	now = now or datetime.now(zone)
 	for w in wins:
 		if w.pre <= now < w.adhan:
 			return frappe._dict(phase="pre", win=w, cfg=cfg)

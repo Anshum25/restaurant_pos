@@ -31,6 +31,33 @@ BILL_NET = "(b.grand_total - b.tax_amount)"
 ITEM_NET = "(i.amount * (b.grand_total - b.tax_amount) / nullif(b.net_total, 0))"
 # Stock Entry Type (purpose Material Issue) for spoiled / expired stock. Created by install.ensure_roles.
 WASTE_ENTRY_TYPE = "Wastage"
+# Remarks of the Wastage entries ksa.posting writes: "Wastage (<reason>): <note>". Entries for a dish voided after the
+# kitchen got it start with VOID_WASTE_REMARK; the void itself is already counted from the order, so reports that add
+# voided dishes leave those entries out (NOT_VOID_WASTE) to count each plate once.
+VOID_WASTE_REMARK = "Wastage (void after kitchen)"
+NOT_VOID_WASTE = "ifnull(se.remarks, '') not like 'Wastage (void after kitchen)%%'"
+
+
+# What was actually received from suppliers, one row per delivery: (d, outlet, supplier, net, grand). Purchases
+# received before deliveries were recorded (one full receipt) count from their header.
+RECEIVED = """(select date(dv.received_on) d, pu.outlet, pu.supplier, dv.net_amount net, dv.grand_amount grand
+	from `tabRPOS Purchase Delivery` dv join `tabRPOS Purchase` pu on pu.name=dv.parent and dv.parenttype='RPOS Purchase'
+	where pu.status != 'Cancelled'
+	union all
+	select date(pu.received_on) d, pu.outlet, pu.supplier, pu.net_total net, pu.grand_total grand from `tabRPOS Purchase` pu
+	where pu.status='Received' and not exists (select 1 from `tabRPOS Purchase Delivery` dv
+		where dv.parent=pu.name and dv.parenttype='RPOS Purchase')) rcv"""
+LIVE_PURCHASE = "('Ordered', 'Partly Received', 'Received')"
+
+
+def waste_reason(remarks, default=None):
+	"""The reason in a Wastage entry's remarks ("Wastage (Expired): note" -> "Expired")."""
+	text = (remarks or "").strip()
+	if text.startswith("Wastage (") and ")" in text:
+		reason = text[len("Wastage ("):text.index(")")].strip()
+		if reason:
+			return reason
+	return default
 
 
 def _sql(q, p=None):
@@ -767,13 +794,13 @@ def _r_calendar(o, f, t):
 	for w in weeks:
 		ds = [w + timedelta(days=i) for i in range(7) if w + timedelta(days=i) in index]
 		best = max(ds, key=lambda d: index[d])
-		weekly.append([w, sum(avg_day * index[d] for d in ds), f"{st.WEEKDAYS_SUN0[st.weekday_sun0(best)]} {best.strftime('%d-%m')}", len(ds)])
+		weekly.append([w, sum(avg_day * index[d] for d in ds), f"{st.WEEKDAYS_SUN0[st.weekday_sun0(best)]} {st.fmt_date(best, year=False)}", len(ds)])
 	return {
 		"from_date": today, "to_date": days[-1],
 		"kpis": [
 			{"label": _("Average day, last 8 weeks (net)"), "value": avg_day, "type": "currency"},
 			{"label": _("Busiest weekday"), "value": _(st.WEEKDAYS_SUN0[max(range(7), key=lambda i: wd_index[i])]), "type": "text"},
-			{"label": _("Next major event"), "value": f"{_(major[1])} · {major[0].strftime('%d-%m-%Y')}" if major else "-", "type": "text"},
+			{"label": _("Next major event"), "value": f"{_(major[1])} · {st.fmt_date(major[0])}" if major else "-", "type": "text"},
 			{"label": _("Ramadan days ahead"), "value": ramadan_days, "type": "int"},
 		],
 		"heatmaps": [{
@@ -962,7 +989,7 @@ def _r_prices(o, f, t):
 	rows = _sql("""select date_format(pu.order_date, '%%Y-%%m') m, pi.item, max(pi.item_name) name, max(pi.uom) uom,
 		sum(pi.amount) amount, sum(pi.qty) qty
 		from `tabRPOS Purchase` pu join `tabRPOS Purchase Item` pi on pi.parent=pu.name and pi.parenttype='RPOS Purchase'
-		where pu.outlet=%(outlet)s and pu.status in ('Ordered', 'Received') and pu.order_date between %(from)s and %(to)s and pi.qty > 0
+		where pu.outlet=%(outlet)s and pu.status in ('Ordered', 'Partly Received', 'Received') and pu.order_date between %(from)s and %(to)s and pi.qty > 0
 		group by date_format(pu.order_date, '%%Y-%%m'), pi.item""", p)
 	items = {r.item for r in rows}
 	cat = {r.item: r.category for r in frappe.get_all("RPOS Raw Material", filters={"item": ["in", list(items) or [""]]}, fields=["item", "category"])}
@@ -1038,15 +1065,27 @@ def _r_waste(o, f, t):
 	costs = _unit_costs(r.item_code for r in dishes)
 	for r in dishes:
 		r.cost = flt(r.qty) * costs.get(r.item_code, 0)
-	issued = []
+	issued, lines = [], []
 	if o.warehouse:
-		issued = _sql("""select sed.item_code, max(sed.item_name) name, max(sed.stock_uom) uom, sum(sed.transfer_qty) qty,
-			sum(sed.amount) amount, count(distinct se.name) entries
+		# stock written off (spoiled, expired, ...), without the entries of voided dishes: those are counted above
+		lines = _sql(f"""select se.name entry, se.remarks, sed.item_code, sed.item_name name, sed.stock_uom uom,
+			sed.transfer_qty qty, sed.amount
 			from `tabStock Entry` se join `tabStock Entry Detail` sed on sed.parent=se.name
-			where se.docstatus=1 and se.stock_entry_type=%(wtype)s and sed.s_warehouse=%(wh)s and se.posting_date between %(from)s and %(to)s
-			group by sed.item_code order by amount desc limit 300""", p)
-	by_reason = defaultdict(float)
+			where se.docstatus=1 and se.stock_entry_type=%(wtype)s and sed.s_warehouse=%(wh)s
+			and se.posting_date between %(from)s and %(to)s and {NOT_VOID_WASTE}""", p)
+		agg = {}
+		for r in lines:
+			r.reason = waste_reason(r.remarks, p["none"])
+			key = (r.item_code, r.reason)
+			a = agg.setdefault(key, frappe._dict(name=r.name, uom=r.uom, reason=r.reason, qty=0, amount=0, entries=set()))
+			a.qty += flt(r.qty)
+			a.amount += flt(r.amount)
+			a.entries.add(r.entry)
+		issued = sorted(agg.values(), key=lambda r: -r.amount)[:300]
+	by_reason = defaultdict(float)  # at food cost, so dishes and stock write-offs add up
 	for r in dishes:
+		by_reason[r.reason] += flt(r.cost)
+	for r in lines:
 		by_reason[r.reason] += flt(r.amount)
 	food = sum(r.cost for r in dishes)
 	written = sum(flt(r.amount) for r in issued)
@@ -1059,14 +1098,15 @@ def _r_waste(o, f, t):
 			{"label": _("Waste as % of net sales"), "value": _pct(food + written, net), "type": "pct"},
 		],
 		"layout": "grid-2",
-		"charts": [{"title": _("By reason"), "sub": _("menu value"), "tone": "warn", "horizontal": 1,
-					"rows": [{"label": k, "value": v} for k, v in sorted(by_reason.items(), key=lambda x: -x[1])]}],
+		"charts": [{"title": _("By reason"), "sub": _("food cost: voided dishes and stock written off"), "tone": "warn", "horizontal": 1,
+					"rows": [{"label": k, "value": v} for k, v in sorted(by_reason.items(), key=lambda x: -x[1]) if v]}],
 		"tables": [
 			{"title": _("Dishes voided after the kitchen got them"), "columns": [_("Dish"), _("Reason"), _("Qty"), _("Menu value"), _("Food cost")],
 			 "types": ["text", "text", "qty", "currency", "currency"],
 			 "rows": [[r.name, r.reason, r.qty, r.amount, r.cost or None] for r in sorted(dishes, key=lambda r: -flt(r.amount))]},
-			{"title": _("Stock written off"), "columns": [_("Material"), _("Unit"), _("Qty"), _("Value"), _("Entries")],
-			 "types": ["text", "text", "float", "currency", "int"], "rows": [[r.name, r.uom, r.qty, r.amount, r.entries] for r in issued]},
+			{"title": _("Stock written off"), "columns": [_("Material"), _("Reason"), _("Unit"), _("Qty"), _("Value"), _("Entries")],
+			 "types": ["text", "text", "text", "float", "currency", "int"],
+			 "rows": [[r.name, r.reason, r.uom, r.qty, r.amount, len(r.entries)] for r in issued]},
 		],
 		"note": _("Record spoiled or expired stock in ERPNext as a Stock Entry of type \"{0}\" from warehouse {1} so it shows here. "
 				  "Other stock issues count as normal kitchen use (see Recipe vs actual usage).").format(WASTE_ENTRY_TYPE, o.warehouse or "-"),
@@ -1110,7 +1150,8 @@ def _r_branches(o, f, t):
 		if wh:
 			waste[oname] += flt(frappe.db.sql("""select coalesce(sum(sed.amount), 0) from `tabStock Entry` se
 				join `tabStock Entry Detail` sed on sed.parent=se.name where se.docstatus=1 and se.stock_entry_type=%s
-				and sed.s_warehouse=%s and se.posting_date between %s and %s""", (WASTE_ENTRY_TYPE, wh, f, t))[0][0])
+				and sed.s_warehouse=%s and se.posting_date between %s and %s and {NOT_VOID_WASTE}""".format(NOT_VOID_WASTE=NOT_VOID_WASTE),
+				(WASTE_ENTRY_TYPE, wh, f, t))[0][0])
 	rows = []
 	for x in outlets:
 		n = now.get(x.name)
@@ -1223,7 +1264,7 @@ def _r_daily(o, f, t):
 	return {
 		"kpis": [
 			{"label": _("Average day (net)"), "value": avg, "type": "currency"},
-			{"label": _("Best day"), "value": f"{_(st.WEEKDAYS_SUN0[st.weekday_sun0(days[best])])} {days[best].strftime('%d-%m')}" if best is not None and net[best] else "-", "type": "text"},
+			{"label": _("Best day"), "value": f"{_(st.WEEKDAYS_SUN0[st.weekday_sun0(days[best])])} {st.fmt_date(days[best], year=False)}" if best is not None and net[best] else "-", "type": "text"},
 			{"label": _("Busiest weekday"), "value": max(wd_rows, key=lambda r: r[2])[0] if wd_rows else "-", "type": "text"},
 		],
 		"columns": [{"title": _("Net sales by day"), "type": "currency", "colors": ["#0e5a4a"], "names": [_("Net sales")],

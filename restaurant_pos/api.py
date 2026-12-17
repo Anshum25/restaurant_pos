@@ -212,26 +212,85 @@ def _check_pin(staff_name, pin):
 	return bool(real) and bool(pin) and str(real) == str(pin)
 
 
+APPROVAL_MAX_FAILS = 5  # wrong manager passwords per POS user ...
+APPROVAL_WINDOW_SEC = 600  # ... within 10 minutes locks approvals for that user until the window ends
+
+
+def _approval_key():
+	return f"rpos_approval_fails:{frappe.session.user}"
+
+
+def _approval_fails():
+	"""(failures, seconds left in the window) for the logged-in user."""
+	data = frappe.cache.get_value(_approval_key()) or {}
+	left = APPROVAL_WINDOW_SEC - (now_datetime().timestamp() - flt(data.get("t")))
+	if not data or left <= 0:
+		return 0, 0
+	return cint(data.get("n")), int(left)
+
+
+def _approval_failed(staff):
+	now = now_datetime().timestamp()
+	data = frappe.cache.get_value(_approval_key()) or {}
+	if not data or now - flt(data.get("t")) >= APPROVAL_WINDOW_SEC:
+		data = {"n": 0, "t": now}  # the window starts at the first wrong password
+	data["n"] = cint(data["n"]) + 1
+	frappe.cache.set_value(_approval_key(), data, expires_in_sec=max(1, int(APPROVAL_WINDOW_SEC - (now - flt(data["t"])))))
+	n = data["n"] - 1
+	# The request is rolled back by the error that follows, so the audit row is written by a job that is queued now
+	# (enqueue_after_commit=False), not in this transaction.
+	frappe.enqueue("restaurant_pos.api._log_approval_failed", queue="short", enqueue_after_commit=False,
+				   outlet=_user_outlet(), staff=staff.name if staff else None, user=frappe.session.user, attempt=n + 1)
+
+
+def _log_approval_failed(outlet, staff, user, attempt):
+	if not _log_type_ready("Approval Failed"):
+		return
+	_log("Approval Failed", outlet, staff, reason=_("Wrong manager password"),
+		 details=_("Attempt {0} by {1}").format(attempt, user))
+
+
 def _verify_manager(pin, staff=None):
-	"""Return the approving manager. A logged-in manager approves without re-entering a PIN."""
+	"""Return the approving manager. A logged-in manager approves without re-entering a PIN.
+
+	Every manager's password is tried, so a wrong password is counted: after APPROVAL_MAX_FAILS wrong ones within
+	APPROVAL_WINDOW_SEC the logged-in user cannot ask for approvals until the window ends (logged as Approval Failed)."""
 	pin = (str(pin).strip() if pin is not None else "") or None
 	if not pin and staff and staff.role_type in MANAGER:
 		return staff.name
 	from frappe.utils.password import check_password
 
 	if pin:
+		fails, left = _approval_fails()
+		if fails >= APPROVAL_MAX_FAILS:
+			frappe.throw(_("Too many wrong manager passwords. Try again in {0} minutes.").format(max(1, -(-left // 60))),
+						 title=_("Approval locked"))
 		for m in frappe.get_all(
 			"RPOS Staff", filters={"enabled": 1, "role_type": ["in", list(MANAGER)]}, fields=["name", "user", "pin"]
 		):
 			if m.user:
 				try:
 					check_password(m.user, pin, delete_tracker_cache=False)
+					frappe.cache.delete_value(_approval_key())
 					return m.name
 				except Exception:
 					pass
 			if m.pin and _check_pin(m.name, pin):  # legacy 4-digit PIN
+				frappe.cache.delete_value(_approval_key())
 				return m.name
+		_approval_failed(staff)
 	frappe.throw(_("Manager password is not valid."), title=_("Approval needed"))
+
+
+def _has_field(doctype, fieldname):
+	"""False on a site that runs this code before `bench migrate` added the column (the meta comes from the database)."""
+	return frappe.db.table_exists(doctype) and bool(frappe.get_meta(doctype).has_field(fieldname))
+
+
+def _log_type_ready(log_type):
+	"""A log type added in a newer version is only accepted by RPOS Audit Log once the site is migrated."""
+	field = frappe.get_meta("RPOS Audit Log").get_field("log_type")
+	return bool(field) and log_type in (field.options or "").split("\n")
 
 
 def _log(log_type, outlet, staff=None, approved_by=None, order=None, bill=None, amount=0, reason=None, details=None):
@@ -346,7 +405,9 @@ def get_boot():
 			"online_payment_mode": o.get("deliverect_payment_mode"),  # used for Deliverect and Grubtech orders
 			"customer": o.customer,
 			"payment_modes": [
-				{"mode": p.mode_of_payment, "is_cash": p.is_cash, "is_credit": p.is_credit} for p in o.payment_modes
+				{"mode": p.mode_of_payment, "is_cash": p.is_cash, "is_credit": p.is_credit,
+				 "terminal_provider": p.get("terminal_provider") or "", "terminal_id": p.get("terminal_id") or ""}
+				for p in o.payment_modes
 			],
 		},
 		"outlets": frappe.get_all("RPOS Outlet", filters={"disabled": 0}, fields=["name", "outlet_name"]) if is_admin else [],
@@ -356,6 +417,9 @@ def get_boot():
 			"max_discount_without_pin": settings.max_discount_without_pin,
 			"reprint_needs_manager_pin": settings.reprint_needs_manager_pin,
 			"kot_delay_minutes": settings.kot_delay_minutes or 15,
+			"max_discount_amount_without_pin": flt(settings.get("max_discount_amount_without_pin")),
+			"blind_shift_close": cint(settings.get("blind_shift_close")),
+			"cash_denominations": settings.get("cash_denominations") or "",
 		},
 		"categories": categories,
 		"items": items,
@@ -625,6 +689,8 @@ def create_pos_user(email, full_name, role_type, password=None, enabled=1, by_sy
 	u.last_name = parts[1] if len(parts) > 1 else ""
 	u.user_type = "System User"
 	u.enabled = cint(enabled)
+	# staff read the restaurant's clock: a personal zone would override the site's in the desk
+	u.time_zone = frappe.db.get_single_value("System Settings", "time_zone") or "Asia/Riyadh"
 	if u.meta.has_field("default_app"):
 		u.default_app = "restaurant_pos"
 	_set_pos_role(u, role_type)
@@ -680,7 +746,29 @@ def get_tables(outlet=None):
 			t.waiter_name = staff_names.get(r.waiter)
 			t.sent = r.name in sent  # food already with the kitchen = "dining", else just "seated"
 			t.prebill = cint(r.prebill_printed)
+	_next_bookings(o.name, tables)
 	return tables
+
+
+def _next_bookings(outlet, tables):
+	"""Each free table's next booking (from 30 min ago to 3 h ahead), so the floor shows it and the host can seat it."""
+	from frappe.utils import add_to_date, now_datetime
+
+	if not frappe.db.table_exists("RPOS Reservation"):
+		return
+	now = now_datetime()
+	rows = frappe.get_all("RPOS Reservation", filters={"outlet": outlet, "status": ["in", ("Booked", "Confirmed", "Arrived", "Waitlist")],
+													   "tables": ["is", "set"], "start_time": ["between", [add_to_date(now, minutes=-30), add_to_date(now, hours=3)]]},
+						  fields=["name", "guest_name", "party_size", "start_time", "status", "tables"], order_by="start_time asc")
+	first = {}
+	for r in rows:
+		for tb in (r.tables or "").split(","):
+			first.setdefault(tb, r)
+	for t in tables:
+		r = first.get(t.name)
+		if r and not t.current_order:
+			t.booking = {"name": r.name, "guest_name": r.guest_name, "party_size": r.party_size, "start_time": r.start_time,
+						 "status": r.status, "soon": r.start_time <= add_to_date(now, hours=1)}
 
 
 @frappe.whitelist()
@@ -724,6 +812,23 @@ def _clamp(v, lo, hi):
 	return max(lo, min(hi, cint(v)))
 
 
+def _free_spot(outlet, floor, w, h, gap=20):
+	"""The first place (top-left first) on a floor's 1000 x 600 plan where a w x h table keeps a gap from
+	every placed table; the middle of the plan when the floor is full. Same rule as rpos.js free_spot."""
+	taken = [r for r in frappe.get_all("RPOS Table", filters={"outlet": outlet, "floor": floor or ["is", "not set"], "disabled": 0},
+									   fields=["pos_x", "pos_y", "width", "height"]) if r.pos_x or r.pos_y]
+
+	def hit(x, y):
+		return any(x < cint(r.pos_x) + cint(r.width or 100) + gap and x + w + gap > cint(r.pos_x)
+				   and y < cint(r.pos_y) + cint(r.height or 100) + gap and y + h + gap > cint(r.pos_y) for r in taken)
+
+	for y in range(gap, PLAN_H - gap - h + 1, 10):
+		for x in range(gap, PLAN_W - gap - w + 1, 10):
+			if not hit(x, y):
+				return x, y
+	return (PLAN_W - w) // 2, (PLAN_H - h) // 2
+
+
 @frappe.whitelist()
 def add_table(token=None, table_name=None, capacity=4, floor=None, new_floor=None, shape="Square", zone=None,
 			  width=None, height=None, pos_x=None, pos_y=None):
@@ -746,6 +851,9 @@ def add_table(token=None, table_name=None, capacity=4, floor=None, new_floor=Non
 	shape = shape if shape in TABLE_SHAPES else "Square"
 	w = _clamp(width or (150 if shape in ("Rectangle", "Booth", "Majlis") else 100), 40, 600)
 	h = _clamp(height or 100, 40, 500)
+	if pos_x is None and pos_y is None:
+		# into free space on its floor, not the middle of the plan on top of the tables already there
+		pos_x, pos_y = _free_spot(o.name, floor, w, h)
 	t = frappe.get_doc(
 		{"doctype": "RPOS Table", "table_name": table_name, "outlet": o.name, "floor": floor or None,
 		 "capacity": cint(capacity) or 4, "sort_order": sort, "shape": shape, "zone": (zone or "").strip() or None,
@@ -968,46 +1076,115 @@ def _price_line(line, items_cache):
 
 @frappe.whitelist()
 def open_order(token, order_type="Dine-in", table=None, guests=1, customer=None):
-	staff = _staff(token)
+	"""Start an order. Nothing is saved: a free table or a new takeaway / delivery comes back as a draft
+	(no `name`) that lives only on the screen until save_order creates it together with its first dish.
+	A table that already has a running order returns that order."""
+	return _draft_order(_staff(token), order_type, table, guests, customer)
+
+
+def _draft_order(staff, order_type="Dine-in", table=None, guests=1, customer=None, delivery_address=None,
+				 reservation=None):
+	"""A new order that exists only on the screen: no `name`, nothing saved, the table left as it is."""
 	o = _outlet()
 	if order_type not in ("Dine-in", "Takeaway", "Delivery"):
 		frappe.throw(_("Invalid order type"))
 	t = None
-	if order_type == "Takeaway" and not customer:
-		# "Point of sale" button: reuse this person's empty takeaway order instead of piling up blank ones
-		for name in frappe.get_all("RPOS Order", filters={"outlet": o.name, "order_type": "Takeaway", "status": "Open",
-														   "waiter": staff.name, "net_total": 0}, pluck="name", limit=5):
-			if not frappe.db.exists("RPOS Order Item", {"parent": name, "parenttype": "RPOS Order"}):
-				return _order_dict(frappe.get_doc("RPOS Order", name))
+	if order_type == "Dine-in":
+		if not table:
+			frappe.throw(_("Please choose a table"))
+		t = frappe.get_doc("RPOS Table", table)
+		if t.outlet != o.name:
+			frappe.throw(_("Table belongs to another outlet"))
+		_check_floor(t)
+		if t.current_order and frappe.db.get_value("RPOS Order", t.current_order, "status") in ACTIVE_ORDER:
+			return _order_dict(frappe.get_doc("RPOS Order", t.current_order))
+	return frappe._dict(
+		name=None, is_draft=1, outlet=o.name, company=o.company, order_type=order_type,
+		table=t.name if t else None, table_name=t.table_name if t else None, guests=cint(guests) or 1,
+		waiter=staff.name if staff else None, waiter_name=staff.staff_name if staff else None,
+		customer=customer or o.customer, delivery_address=delivery_address or None, reservation=reservation or None,
+		status="Open", version=0, net_total=0, prebill_printed=0, items=[], bills=[], billed_qty={},
+		online_waiting=False,
+	)
+
+
+def _start_order(staff, order_type="Dine-in", table=None, guests=1, customer=None, delivery_address=None,
+				 reservation=None):
+	"""The draft's first dish arrived: build the new order (save_order saves it together with the dish).
+	Returns (doc, joined); joined means another device opened this table meanwhile and the dish goes onto
+	that order instead."""
+	o = _outlet()
+	if order_type not in ("Dine-in", "Takeaway", "Delivery"):
+		frappe.throw(_("Invalid order type"))
+	t = None
 	if order_type == "Dine-in":
 		if not table:
 			frappe.throw(_("Please choose a table"))
 		t = frappe.get_doc("RPOS Table", table, for_update=True)
+		if t.outlet != o.name:
+			frappe.throw(_("Table belongs to another outlet"))
 		_check_floor(t)
 		if t.current_order and frappe.db.get_value("RPOS Order", t.current_order, "status") in ACTIVE_ORDER:
-			return _order_dict(frappe.get_doc("RPOS Order", t.current_order))
-	order = frappe.get_doc(
-		{
-			"doctype": "RPOS Order",
-			"outlet": o.name,
-			"company": o.company,
-			"order_type": order_type,
-			"table": t.name if t else None,
-			"guests": cint(guests) or 1,
-			"waiter": staff.name,
-			"customer": customer or o.customer,
-			"status": "Open",
-			"posting_date": nowdate(),
-			"version": 1,
-		}
-	).insert(ignore_permissions=True)
-	if t:
-		t.status = "Occupied"
-		t.current_order = order.name
-		t.save(ignore_permissions=True)
-		_eatapp("order_event", order.name, "open")
-	_publish(o.name, "tables", by=staff.name)
-	return _order_dict(order)
+			return _get_order_locked(t.current_order), True
+	doc = frappe.get_doc({
+		"doctype": "RPOS Order", "outlet": o.name, "company": o.company, "order_type": order_type,
+		"table": t.name if t else None, "guests": cint(guests) or 1, "waiter": staff.name if staff else None,
+		"customer": customer or o.customer, "delivery_address": delivery_address or None, "status": "Open",
+		"posting_date": nowdate(), "version": 0,
+	})
+	res = _seated_reservation(o.name, reservation, t.name) if t else None
+	if res:
+		doc.update({"reservation": res.name, "eat_reservation_id": res.eat_reservation_id,
+					"channel_source": "Eat App" if res.eat_reservation_id else None, "channel_name": res.channel})
+	return doc, False
+
+
+def _seated_reservation(outlet, reservation=None, table=None):
+	"""The reservation a new dine-in order belongs to: the one seated from the POS (it travels with the
+	draft), else a reservation seated at this table that has no running order yet."""
+	fields = ["name", "eat_reservation_id", "channel", "order", "tables"]
+	if reservation:
+		rows = frappe.get_all("RPOS Reservation", filters={"name": reservation, "outlet": outlet}, fields=fields)
+	else:
+		rows = [r for r in frappe.get_all("RPOS Reservation", filters={"outlet": outlet, "status": "Seated",
+					"tables": ["like", f"%{table}%"]}, fields=fields, order_by="seated_on desc", limit=5)
+				if table in (r.tables or "").split(",")]
+	for r in rows:
+		if not r.order or frappe.db.get_value("RPOS Order", r.order, "status") not in ACTIVE_ORDER + ("Paid",):
+			return r
+	return None
+
+
+def _order_created(doc, staff):
+	"""A draft just became a real order with its first dish: only now is the table occupied and the
+	reservation linked. Eat App hears of the ticket through save_order's usual order_event."""
+	if doc.table:
+		frappe.db.set_value("RPOS Table", doc.table, {"status": "Occupied", "current_order": doc.name})
+	if doc.get("reservation"):
+		frappe.db.set_value("RPOS Reservation", doc.reservation, "order", doc.name)
+	_publish(doc.outlet, "tables", by=staff.name if staff else None)
+
+
+def _discardable(doc):
+	"""An order that never had a dish reach the kitchen, a bill or a delivery app."""
+	return (not doc.items and not doc.get("external_order_id") and not doc.get("qr_pending")
+			and not frappe.db.exists("RPOS Bill", {"order": doc.name})
+			and not frappe.db.exists("RPOS KOT", {"order": doc.name}))
+
+
+def _discard_order(doc, staff):
+	"""Every dish of an order was removed before any reached the kitchen or a bill: delete the order
+	instead of keeping it empty, free its table, and hand the screen back a draft to carry on with."""
+	_eatapp("order_event", doc.name, "voided")  # queues only if Eat App already has this ticket
+	for t in frappe.get_all("RPOS Table", filters={"current_order": doc.name}, pluck="name"):
+		frappe.db.set_value("RPOS Table", t, {"status": "Reserved" if doc.get("reservation") else "Available",
+											  "current_order": None})
+	if doc.get("reservation"):
+		frappe.db.set_value("RPOS Reservation", doc.reservation, "order", None)
+	frappe.delete_doc("RPOS Order", doc.name, ignore_permissions=True, force=True)  # force: logs may link it
+	_publish(doc.outlet, "tables", by=staff.name if staff else None)
+	return _draft_order(staff, doc.order_type, doc.table, doc.guests, doc.customer, doc.delivery_address,
+						doc.get("reservation"))
 
 
 @frappe.whitelist()
@@ -1017,15 +1194,37 @@ def get_order(order):
 
 
 @frappe.whitelist()
-def save_order(token, order, version, lines=None, send_kot=0, guests=None, customer=None, delivery_address=None):
-	"""Replace the not-yet-sent (Pending) lines with `lines`, optionally send them to the kitchen."""
+def save_order(token, order=None, version=None, lines=None, send_kot=0, guests=None, customer=None,
+			   delivery_address=None, draft=None):
+	"""Replace the not-yet-sent (Pending) lines with `lines`, optionally send them to the kitchen.
+
+	Without `order` the order is still a draft that lives only on the screen (see open_order); `draft`
+	carries its type, table, guests, customer and reservation. The order is created here together with
+	its first dish, so no order exists without one. If every dish is removed again before anything
+	reached the kitchen or a bill, the order is deleted, its table freed and the screen gets a draft back."""
 	staff = _staff(token)
-	doc = _get_order_locked(order, version)
+	lines = _json(lines, [])
+	created = joined = False
+	if order:
+		doc = _get_order_locked(order, version)
+	else:
+		d = frappe._dict(_json(draft, {}) or {})
+		start = {
+			"order_type": d.order_type or "Dine-in", "table": d.table, "reservation": d.reservation,
+			"guests": guests if guests is not None else d.guests, "customer": customer or d.customer,
+			"delivery_address": delivery_address if delivery_address is not None else d.delivery_address,
+		}
+		if not lines:
+			return _draft_order(staff, **start)  # nothing ordered yet: guests / customer only change the draft
+		doc, joined = _start_order(staff, **start)
+		created = not joined
+		guests = customer = delivery_address = None  # already on the new order; a joined order keeps its own
 	if doc.status not in ("Open", "On Hold", "Billed"):
 		frappe.throw(_("Order {0} is {1} and cannot be changed").format(doc.name, doc.status))
-	lines = _json(lines, [])
 	cache = {}
-	keep = [r for r in doc.items if r.kot_status != "Pending"]
+	# guest (QR) lines waiting for staff are not in the device's cart: keep them (see qr_order.py).
+	# joined: another device opened this table meanwhile; its unsent lines stay and ours are added to them.
+	keep = list(doc.items) if joined else [r for r in doc.items if r.kot_status != "Pending" or (r.get("from_qr") and not r.voided)]
 	doc.set("items", [])
 	for r in keep:
 		doc.append("items", r)
@@ -1051,8 +1250,12 @@ def save_order(token, order, version, lines=None, send_kot=0, guests=None, custo
 			 details=", ".join(f"{flt(r.qty):g} x {r.item_name}" for r in added)[:500])
 	if lines:
 		doc.prebill_printed = 0
+	if not created and not doc.items and _discardable(doc):
+		return _discard_order(doc, staff)
 	_recalc(doc)
-	doc.save(ignore_permissions=True)
+	doc.save(ignore_permissions=True)  # a new order: save() inserts it
+	if created:
+		_order_created(doc, staff)
 	kots = []
 	if cint(send_kot):
 		kots = _make_kots(doc, staff)
@@ -1062,15 +1265,17 @@ def save_order(token, order, version, lines=None, send_kot=0, guests=None, custo
 	_publish(doc.outlet, "order", order=doc.name, by=staff.name)
 	if kots:
 		_publish(doc.outlet, "kot", kots=kots)
-	_eatapp("order_event", doc.name, "update")
+	_eatapp("order_event", doc.name, "open" if created else "update")
 	res = _order_dict(doc)
+	res["joined"] = joined
 	# held tickets (prayer) are printed by the kitchen screen when they fire, not now
 	res["new_kots"] = [d for d in (get_kot(k) for k in kots) if d.get("status") != "Held"]
 	return res
 
 
-def _make_kots(order, staff):
-	pending = [r for r in order.items if r.kot_status == "Pending" and not r.voided]
+def _make_kots(order, staff, include_guest=False):
+	"""Kitchen tickets for the Pending lines. Guest (QR) lines wait for staff to accept them (include_guest)."""
+	pending = [r for r in order.items if r.kot_status == "Pending" and not r.voided and (include_guest or not r.get("from_qr"))]
 	if not pending:
 		return []
 	order.kot_round = cint(order.kot_round) + 1
@@ -1168,6 +1373,11 @@ def void_item(token, order, version, row, qty, reason, manager_pin=None):
 		_publish(doc.outlet, "kot", kots=[kot.name])
 	_recalc(doc)
 	doc.save(ignore_permissions=True)
+	if r.kot_status != "Pending":
+		# the kitchen already cooked it: its ingredients are wasted (Stock Entry to Food Wastage, never blocks the void)
+		from restaurant_pos.ksa.posting import void_wastage
+
+		void_wastage(_outlet(doc.outlet), r.item_code, qty, doc.name, reason)
 	_log(
 		"Item Void", doc.outlet, staff.name, approver, order=doc.name, amount=qty * flt(r.rate), reason=reason,
 		details=f"{qty} x {r.item_name} {r.variant or ''}",
@@ -1272,7 +1482,7 @@ def _cancel_order(staff, order, version, reason, manager_pin=None):
 	if doc.status not in ACTIVE_ORDER:
 		frappe.throw(_("Order cannot be cancelled"))
 	if frappe.db.exists("RPOS Bill", {"order": doc.name, "status": "Paid"}):
-		frappe.throw(_("A bill of this order is already paid. Cancel the Sales Invoice from the desk instead."))
+		frappe.throw(_("A bill of this order is already paid. Refund it from the Bills screen (it makes a credit note)."))
 	approver = None
 	if any(r.kot_status != "Pending" and not r.voided for r in doc.items):
 		approver = _verify_manager(manager_pin, staff)
@@ -1539,41 +1749,22 @@ def build_invoice(bill, o):
 		si.taxes_and_charges = o.taxes_and_charges
 		for t in get_taxes_and_charges("Sales Taxes and Charges Template", o.taxes_and_charges) or []:
 			si.append("taxes", t)
-	if flt(o.service_charge_percent) and bill.order_type == "Dine-in" and cint(bill.apply_service_charge):
-		si.append(
-			"taxes",
-			{
-				"charge_type": "On Net Total",
-				"account_head": o.service_charge_account,
-				"rate": o.service_charge_percent,
-				"description": _("Service Charge"),
-				"cost_center": o.cost_center,
-			},
-		)
-	if flt(o.packaging_charge) and bill.order_type in ("Takeaway", "Delivery"):
-		si.append(
-			"taxes",
-			{
-				"charge_type": "Actual",
-				"account_head": o.packaging_account,
-				"tax_amount": o.packaging_charge,
-				"description": _("Packaging Charge"),
-				"cost_center": o.cost_center,
-			},
-		)
-	if flt(bill.tip_amount):
-		if not o.tip_account:
-			frappe.throw(_("Set a Tips Account on the outlet to accept tips."))
-		si.append(
-			"taxes",
-			{
-				"charge_type": "Actual",
-				"account_head": o.tip_account,
-				"tax_amount": bill.tip_amount,
-				"description": _("Tip"),
-				"cost_center": o.cost_center,
-			},
-		)
+	# Service and packaging charges are invoice lines (non-stock service items), not tax rows: VAT applies to them
+	# and the ZATCA e-invoice reads every tax row as VAT. The tip is not part of the tax invoice at all: it is
+	# the staff's money, booked to the tips account when the bill is settled (see _post_tip).
+	food = sum(flt(r.qty) * flt(r.rate) for r in si.items)
+	for kind, amount, account, label in _charge_lines(bill, o, food):
+		from restaurant_pos.ksa.coa import charge_item
+
+		row = {"item_code": charge_item(kind), "item_name": label, "description": label, "qty": 1, "rate": amount,
+			   "price_list_rate": amount, "discount_percentage": 0, "income_account": account}
+		if o.cost_center:
+			row["cost_center"] = o.cost_center
+		si.append("items", row)
+	if bill.discount_type and flt(bill.discount_value) and frappe.db.get_single_value("Selling Settings", "enable_discount_accounting"):
+		from restaurant_pos.ksa.coa import account as ksa_account
+
+		si.additional_discount_account = ksa_account(o.company, "discounts", False)
 	if bill.discount_type and flt(bill.discount_value):
 		si.apply_discount_on = "Net Total"
 		if bill.discount_type == "Percent":
@@ -1586,18 +1777,56 @@ def build_invoice(bill, o):
 	if si.get("price_list_currency") != currency:
 		si.price_list_currency = currency
 	si.plc_conversion_rate = 1
+	from restaurant_pos import loyalty
+
+	loyalty.apply(si, bill, o)  # the outlet's Loyalty Program; points redeemed on this bill
 	si.calculate_taxes_and_totals()
+	if loyalty.cap(si, bill):
+		si.calculate_taxes_and_totals()
 	return si
 
 
+def _charge_lines(bill, o, food):
+	"""(kind, amount, income account, label) of the service and packaging charges this bill carries."""
+	out = []
+	if flt(o.service_charge_percent) and bill.order_type == "Dine-in" and cint(bill.apply_service_charge):
+		if not o.service_charge_account:
+			frappe.throw(_("Please set a Service Charge Account on the outlet."))
+		out.append(("service", flt(food * flt(o.service_charge_percent) / 100, 2), o.service_charge_account, _("Service Charge")))
+	if flt(o.packaging_charge) and bill.order_type in ("Takeaway", "Delivery"):
+		if not o.packaging_account:
+			frappe.throw(_("Please set a Packaging Charge Account on the outlet."))
+		out.append(("packaging", flt(o.packaging_charge, 2), o.packaging_account, _("Packaging Charge")))
+	if flt(bill.tip_amount) and not o.tip_account:
+		frappe.throw(_("Set a Tips Account on the outlet to accept tips."))
+	return [x for x in out if x[1] > 0]
+
+
+def _is_charge_line(row):
+	from restaurant_pos.ksa.coa import CHARGE_ITEMS
+
+	return row.item_code in {c[0] for c in CHARGE_ITEMS.values()}
+
+
 def _apply_totals(bill, si):
-	bill.net_total = si.total
+	"""Copy the invoice totals to the bill. Charge lines and the tip are shown as lines under the subtotal, as
+	before; `tax_amount` keeps meaning "everything on top of the dishes" so reports' net sales
+	(grand_total - tax_amount) stay the dishes' net amount."""
+	charges = [r for r in si.items if _is_charge_line(r)]
+	tip = flt(bill.tip_amount)
+	bill.net_total = flt(si.total - sum(flt(r.amount) for r in charges), 2)
 	bill.discount_amount = si.discount_amount
-	bill.tax_amount = si.total_taxes_and_charges
-	bill.grand_total = si.grand_total
+	bill.tax_amount = flt(si.total_taxes_and_charges + sum(flt(r.net_amount) for r in charges) + tip, 2)
+	bill.grand_total = flt(si.grand_total + tip, 2)
 	bill.rounding_adjustment = si.rounding_adjustment
-	bill.payable_amount = si.rounded_total or si.grand_total
+	# loyalty points pay part of the invoice (ERPNext counts them as paid): the guest pays the rest
+	from restaurant_pos import loyalty
+
+	loyalty.to_bill(si, bill)
+	bill.payable_amount = flt((si.rounded_total or si.grand_total) + tip - flt(bill.get("loyalty_amount")), 2)
 	bill.set("taxes", [])
+	for r in charges:
+		bill.append("taxes", {"description": r.description, "rate": 0, "tax_amount": r.amount})
 	for t in si.taxes:
 		if flt(t.tax_amount_after_discount_amount or t.tax_amount):
 			# prices that already include VAT: show the VAT line as "included" so the bill adds up
@@ -1606,11 +1835,13 @@ def _apply_totals(bill, si):
 				"taxes",
 				{"description": desc, "rate": t.rate, "tax_amount": t.tax_amount_after_discount_amount or t.tax_amount},
 			)
+	if tip:
+		bill.append("taxes", {"description": _("Tip"), "rate": 0, "tax_amount": tip})
 
 
 @frappe.whitelist()
 def make_bill(token, order, rows=None, bill=None, discount_type=None, discount_value=0, discount_reason=None,
-			  manager_pin=None, tip_amount=0, customer=None, apply_service_charge=1):
+			  manager_pin=None, tip_amount=0, customer=None, apply_service_charge=1, loyalty_points=None):
 	"""Create or refresh the draft bill that is being paid. Only called from the Pay screen.
 	`rows` = [{row, qty}] for split-by-item; default = everything unbilled."""
 	staff = _staff(token, CASHIER)
@@ -1618,6 +1849,8 @@ def make_bill(token, order, rows=None, bill=None, discount_type=None, discount_v
 	doc = _get_order_locked(order)
 	if doc.status not in ACTIVE_ORDER:
 		frappe.throw(_("Order {0} is {1}").format(doc.name, doc.status))
+	if any(r.kot_status == "Pending" and not r.voided and r.get("from_qr") for r in doc.items):
+		frappe.throw(_("A guest ordered from the table QR code. Accept or reject the guest order first."))
 	if any(r.kot_status == "Pending" and not r.voided for r in doc.items):
 		frappe.throw(_("Some items are not sent to the kitchen yet. Send KOT or remove them first."))
 
@@ -1633,6 +1866,8 @@ def make_bill(token, order, rows=None, bill=None, discount_type=None, discount_v
 	if bill:
 		for it in b.items:
 			billed[it.order_item] -= flt(it.qty)
+	# what the earlier discount approval covered: the same lines at the same price
+	approved_rows = sorted((it.order_item, flt(it.qty), flt(it.amount)) for it in b.items) if bill else None
 	wanted = {x["row"]: flt(x["qty"]) for x in _json(rows, [])} if rows else None
 	b.set("items", [])
 	for r in doc.items:
@@ -1670,10 +1905,15 @@ def make_bill(token, order, rows=None, bill=None, discount_type=None, discount_v
 		pct = discount_value if discount_type == "Percent" else (discount_value / gross * 100 if gross else 100)
 		if pct > 100:
 			frappe.throw(_("Discount cannot be more than the bill"))
-		same_as_before = bool(bill) and b.discount_type == discount_type and flt(b.discount_value) == discount_value
+		disc_amount = gross * pct / 100
+		# an approval is reused only for the very same discount on the very same lines: a flat amount on fewer
+		# items is a bigger percentage, a percentage on more items a bigger amount
+		same_as_before = (bool(bill) and b.discount_type == discount_type and flt(b.discount_value) == discount_value
+						  and approved_rows == sorted((it.order_item, flt(it.qty), flt(it.amount)) for it in b.items))
 		if same_as_before:
 			approver = b.discount_approved_by
-		elif pct > flt(_settings().max_discount_without_pin):
+		cap = flt(_settings().get("max_discount_amount_without_pin"))
+		if not approver and (pct > flt(_settings().max_discount_without_pin) or (cap and flt(disc_amount, 2) > cap)):
 			approver = _verify_manager(manager_pin, staff)
 	else:
 		discount_type, discount_value, discount_reason = None, 0, None
@@ -1699,6 +1939,8 @@ def make_bill(token, order, rows=None, bill=None, discount_type=None, discount_v
 			"apply_service_charge": cint(apply_service_charge),
 		}
 	)
+	if loyalty_points is not None:  # None = keep what the bill had; 0 = use no points
+		b.loyalty_points = max(cint(loyalty_points), 0)
 	si = build_invoice(b, o)
 	_apply_totals(b, si)
 	b.save(ignore_permissions=True)
@@ -1752,7 +1994,30 @@ def get_bill(bill):
 	d["waiter_name"] = frappe.db.get_value("RPOS Staff", b.waiter, "staff_name") if b.waiter else None
 	d["cashier_name"] = frappe.db.get_value("RPOS Staff", b.settled_by, "staff_name") if b.settled_by else None
 	d["customer_name"] = frappe.db.get_value("Customer", b.customer, "customer_name")
+	d["ksa"] = _receipt_ksa(b)
+	from restaurant_pos import loyalty
+
+	d["loyalty"] = loyalty.receipt(b)
 	return d
+
+
+def _receipt_ksa(b):
+	"""ZATCA QR, seller and buyer identity for the receipt; one block per credit note of the bill."""
+	if not b.sales_invoice:
+		from restaurant_pos.ksa import receipt
+
+		o = _outlet(b.outlet)
+		return {"seller": receipt.seller(b.company, o), "buyer": receipt.buyer(b.customer)}
+	try:
+		from restaurant_pos.ksa import receipt
+
+		o = _outlet(b.outlet)
+		out = receipt.for_invoice(b.sales_invoice, b.company, o) or {}
+		out["credit_notes"] = [receipt.for_invoice(r.credit_note, b.company, o) for r in (b.get("refunds") or []) if r.credit_note]
+		return out
+	except Exception:
+		frappe.log_error(title=f"Restaurant POS: receipt details for {b.name}")
+		return None
 
 
 @frappe.whitelist()
@@ -1808,8 +2073,13 @@ def _settle(staff, bill, payments, idempotency_key=None, extra_modes=None, requi
 		cfg = modes.get(p.get("mode_of_payment"))
 		if not cfg:
 			frappe.throw(_("Mode of Payment {0} is not enabled for this outlet").format(p.get("mode_of_payment")))
-		pays.append({"mode_of_payment": cfg.mode_of_payment, "amount": amt, "reference": p.get("reference"),
-					 "is_cash": cfg.is_cash, "is_credit": cfg.is_credit})
+		row = {"mode_of_payment": cfg.mode_of_payment, "amount": amt, "reference": p.get("reference"),
+			   "is_cash": cfg.is_cash, "is_credit": cfg.is_credit}
+		# a method tied to a card terminal needs the approval code from the slip (restaurant_pos.terminals)
+		from restaurant_pos.terminals import payment_fields
+
+		row.update(payment_fields(cfg, p))
+		pays.append(row)
 	if not pays:
 		frappe.throw(_("Enter a payment"))
 
@@ -1832,6 +2102,8 @@ def _settle(staff, bill, payments, idempotency_key=None, extra_modes=None, requi
 	if any(p["is_credit"] for p in pays) and b.customer == o.customer:
 		frappe.throw(_("Choose a named customer for credit / house-account bills."))
 
+	_split_tip(pays, flt(b.tip_amount))
+
 	si.remarks = _("Restaurant Bill {0} / Order {1}").format(b.name, b.order)
 	si.insert(ignore_permissions=True)
 	si.submit()
@@ -1840,9 +2112,14 @@ def _settle(staff, bill, payments, idempotency_key=None, extra_modes=None, requi
 	for p in pays:
 		if p["amount"] <= 0:
 			continue
-		pe_name = None if p["is_credit"] else _post_payment(si, p, b)
+		invoice_part = flt(p["amount"] - p.get("tip", 0), 2)
+		pe_name = None if p["is_credit"] or invoice_part <= 0 else _post_payment(si, dict(p, amount=invoice_part), b)
 		b.append("payments", {"mode_of_payment": p["mode_of_payment"], "amount": p["amount"],
-							  "reference": p["reference"], "is_credit": p["is_credit"], "payment_entry": pe_name})
+							  "reference": p["reference"], "is_credit": p["is_credit"], "payment_entry": pe_name,
+							  "approval_code": p.get("approval_code"), "card_last4": p.get("card_last4"),
+							  "terminal": p.get("terminal")})
+	if flt(b.tip_amount) and b.meta.has_field("tip_journal_entry"):
+		b.tip_journal_entry = _as_system(_post_tip, si, o, b, pays)
 	b.sales_invoice = si.name
 	b.status = "Paid"
 	b.paid_amount = sum(flt(p.amount) for p in b.payments)
@@ -1853,6 +2130,13 @@ def _settle(staff, bill, payments, idempotency_key=None, extra_modes=None, requi
 	b.posting_date = si.posting_date
 	b.posting_time = nowtime()
 	b.save(ignore_permissions=True)
+	if cint(b.get("loyalty_points")):
+		_log("Loyalty Redeem", o.name, staff.name, order=b.order, bill=b.name, amount=b.loyalty_amount,
+			 details=f"{b.loyalty_points} points of {b.customer} on {si.name}")
+	# recipe ingredients out of the store (never blocks the payment, see consumption.py)
+	from restaurant_pos import consumption
+
+	consumption.on_bill_paid(b)
 
 	order = frappe.get_doc("RPOS Order", b.order, for_update=True)
 	billed = _billed_qty(order.name)
@@ -1875,6 +2159,54 @@ def _settle(staff, bill, payments, idempotency_key=None, extra_modes=None, requi
 	return {"bill": get_bill(b.name), "order": _order_dict(order), "change": change}
 
 
+def mode_account(mode_of_payment, company):
+	"""The account a Mode of Payment posts to for a company. ERPNext v16 renamed get_bank_cash_account to
+	get_mode_of_payment_account; either one works."""
+	from erpnext.accounts.doctype.sales_invoice import sales_invoice
+
+	fn = getattr(sales_invoice, "get_mode_of_payment_account", None) or sales_invoice.get_bank_cash_account
+	account = (fn(mode_of_payment, company) or {}).get("account")
+	if not account:
+		frappe.throw(_("Mode of Payment {0} has no account for {1}").format(mode_of_payment, company))
+	return account
+
+
+def _split_tip(pays, tip):
+	"""Mark which payments carry the tip: card / wallet first, then cash, never a credit (house account) payment."""
+	left = flt(tip, 2)
+	if left <= 0:
+		return
+	for p in sorted((p for p in pays if not p["is_credit"]), key=lambda p: p["is_cash"]):
+		cut = min(left, flt(p["amount"]))
+		if cut > 0:
+			p["tip"] = cut
+			left = flt(left - cut, 2)
+		if left <= 0:
+			return
+	frappe.throw(_("The tip must be paid in cash or by card, not on credit."))
+
+
+def _post_tip(si, o, bill, pays):
+	"""Tips belong to the staff: Dr the money received, Cr the outlet's tips account (Staff Tips Payable)."""
+	rows = []
+	for p in pays:
+		if flt(p.get("tip")):
+			account = mode_account(p["mode_of_payment"], si.company)
+			rows.append({"account": account, "debit_in_account_currency": flt(p["tip"], 2), "cost_center": o.cost_center})
+	if not rows:
+		return None
+	rows.append({"account": o.tip_account, "credit_in_account_currency": flt(sum(r["debit_in_account_currency"] for r in rows), 2),
+				 "cost_center": o.cost_center})
+	je = frappe.get_doc({
+		"doctype": "Journal Entry", "voucher_type": "Journal Entry", "company": si.company, "posting_date": si.posting_date,
+		"cheque_no": bill.name, "cheque_date": si.posting_date,
+		"user_remark": _("Tip on Restaurant Bill {0} / {1}").format(bill.name, si.name), "accounts": rows,
+	})
+	je.insert(ignore_permissions=True)
+	je.submit()
+	return je.name
+
+
 def _post_payment(si, p, bill):
 	name = _as_system(_make_payment_entry, si, p, bill)
 	# keep the cashier, not the system user, as the creator
@@ -1884,9 +2216,7 @@ def _post_payment(si, p, bill):
 
 def _make_payment_entry(si, p, bill):
 	from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
-	from erpnext.accounts.doctype.sales_invoice.sales_invoice import get_bank_cash_account
-
-	account = get_bank_cash_account(p["mode_of_payment"], si.company).get("account")
+	account = mode_account(p["mode_of_payment"], si.company)
 	try:
 		pe = get_payment_entry("Sales Invoice", si.name, party_amount=p["amount"], ignore_permissions=True)
 	except TypeError:
@@ -1926,16 +2256,23 @@ def on_sales_invoice_cancel(doc, method=None):
 		frappe.db.set_value("RPOS Bill", name, "status", "Cancelled")
 		outlet = frappe.db.get_value("RPOS Bill", name, "outlet")
 		_log("Bill Cancel", outlet, details=_("Sales Invoice {0} cancelled from desk by {1}").format(doc.name, frappe.session.user), bill=name)
+	# the sale did not happen, so its recipe ingredients were not used either
+	from restaurant_pos import consumption
+
+	consumption.on_invoice_cancel(doc.name)
 
 
 @frappe.whitelist()
-def recent_bills(outlet=None, limit=30):
+def recent_bills(outlet=None, limit=30, customer=None):
 	_require_pos_role()
 	o = _outlet(outlet)
+	filters = {"outlet": o.name, "status": ["in", ["Paid", "Refunded"]]}
+	if customer:
+		filters["customer"] = customer
 	return frappe.get_all(
 		"RPOS Bill",
-		filters={"outlet": o.name, "status": "Paid"},
-		fields=["name", "table_name", "order_type", "payable_amount", "posting_date", "posting_time", "sales_invoice", "customer"],
+		filters=filters,
+		fields=["name", "table_name", "order_type", "payable_amount", "posting_date", "posting_time", "sales_invoice", "customer", "status", "refunded_amount"],
 		order_by="creation desc",
 		limit=cint(limit),
 	)
@@ -1950,15 +2287,25 @@ def search_customers(txt=""):
 		"Customer",
 		or_filters={"customer_name": ["like", txt], "mobile_no": ["like", txt], "name": ["like", txt]},
 		filters={"disabled": 0},
-		fields=["name", "customer_name", "mobile_no"],
+		fields=["name", "customer_name", "mobile_no", "loyalty_program"],
 		limit=20,
 	)
 
 
 @frappe.whitelist()
-def create_customer(customer_name, mobile_no=None):
+def create_customer(customer_name, mobile_no=None, vat_number=None, cr_number=None, building_number=None, street=None,
+					district=None, city=None, postal_code=None):
+	"""A walk-in guest (name, mobile) or, with a VAT number, a business buyer: ZATCA then needs a standard tax
+	invoice with the buyer's VAT number and national address."""
 	_require_pos_role()
-	if mobile_no:
+	from restaurant_pos.ksa import receipt
+
+	vat_number = receipt.validate_vat(vat_number)
+	if vat_number and frappe.get_meta("Customer").has_field("custom_vat_registration_number"):
+		existing = frappe.db.get_value("Customer", {"custom_vat_registration_number": vat_number}, "name")
+		if existing:
+			return existing
+	if mobile_no and not vat_number:
 		existing = frappe.db.get_value("Customer", {"mobile_no": mobile_no}, "name")
 		if existing:
 			return existing
@@ -1972,6 +2319,8 @@ def create_customer(customer_name, mobile_no=None):
 			"mobile_no": mobile_no,
 		}
 	).insert(ignore_permissions=True)
+	if vat_number:
+		receipt.make_business_customer(c, vat_number, cr_number, building_number, street, district, city, postal_code)
 	return c.name
 
 
@@ -2004,60 +2353,28 @@ def open_shift(token, opening_cash=0):
 
 @frappe.whitelist()
 def shift_summary(shift=None):
-	_require_pos_role()
-	o = _outlet()
-	shift = shift or _open_shift(o.name)
+	"""Expected amount per payment method of the open shift (hidden from staff when blind counting is on).
+	Logic in restaurant_pos.shifts."""
+	from restaurant_pos import shifts
+
+	staff = _me()
+	shift = shift or _open_shift(_outlet().name)
 	if not shift:
 		return None
-	s = frappe.get_doc("RPOS Shift", shift)
-	bills = frappe.get_all("RPOS Bill", filters={"shift": shift, "status": "Paid"}, fields=["name", "payable_amount"])
-	expected = defaultdict(float)
-	cash_modes = {p.mode_of_payment for p in o.payment_modes if p.is_cash}
-	for m in cash_modes:
-		expected[m] += 0
-	if bills:
-		for p in frappe.get_all(
-			"RPOS Bill Payment",
-			filters={"parent": ["in", [b.name for b in bills]], "parenttype": "RPOS Bill"},
-			fields=["mode_of_payment", "amount"],
-		):
-			expected[p.mode_of_payment] += flt(p.amount)
-	first_cash = sorted(cash_modes)[0] if cash_modes else None
-	if first_cash:
-		expected[first_cash] += flt(s.opening_cash)
-	return {
-		"name": s.name,
-		"opening_time": s.opening_time,
-		"opening_cash": s.opening_cash,
-		"bill_count": len(bills),
-		"total_sales": sum(flt(b.payable_amount) for b in bills),
-		"expected": [{"mode_of_payment": k, "expected_amount": v} for k, v in expected.items()],
-	}
+	return shifts.summary(shift, staff)
 
 
 @frappe.whitelist()
-def close_shift(token, counts, notes=None):
+def close_shift(token, counts, notes=None, cash_count=None, manager_pin=None):
+	"""Close the open shift with the drawer count. `cash_count` = {denomination: pieces} for the cash method.
+	May answer {"needs_approval": true} when the cash variance is over the limit: send again with manager_pin."""
+	from restaurant_pos import shifts
+
 	staff = _staff(token, CASHIER)
-	o = _outlet()
-	shift = _open_shift(o.name)
+	shift = _open_shift(_outlet().name)
 	if not shift:
 		frappe.throw(_("No open shift"))
-	summary = shift_summary(shift)
-	counts = _json(counts, {})
-	s = frappe.get_doc("RPOS Shift", shift, for_update=True)
-	s.set("payments", [])
-	total_diff = 0
-	for e in summary["expected"]:
-		counted = flt(counts.get(e["mode_of_payment"], e["expected_amount"]))
-		diff = counted - flt(e["expected_amount"])
-		total_diff += diff
-		s.append("payments", {"mode_of_payment": e["mode_of_payment"], "expected_amount": e["expected_amount"],
-							  "counted_amount": counted, "difference": diff})
-	s.update({"status": "Closed", "closing_time": now_datetime(), "closed_by": staff.name,
-			  "total_sales": summary["total_sales"], "bill_count": summary["bill_count"],
-			  "total_difference": total_diff, "closing_notes": notes})
-	s.save(ignore_permissions=True)
-	return s.as_dict()
+	return shifts.close(staff, shift, _json(counts, {}), _json(cash_count, {}), notes, manager_pin)
 
 
 # --------------------------------------------------------------------------- setup
@@ -2195,22 +2512,26 @@ def add_waitlist(guest_name, party_size=2, phone=None, preference=None):
 
 @frappe.whitelist()
 def seat_waitlist(name, table):
-	"""Seat a waiting party at a free table: opens the dine-in order with the party size."""
+	"""Seat a waiting party at a free table: the table is held for them (Reserved) and the screen gets a
+	draft dine-in order for the party; the order itself is created with their first dish."""
 	staff = _staff(None, WAITER)
 	w = frappe.get_doc("RPOS Waitlist", name, for_update=True)
 	if w.outlet != _outlet().name or w.status != "Waiting":
 		frappe.throw(_("This guest is no longer waiting"))
-	t = frappe.get_doc("RPOS Table", table)
+	t = frappe.get_doc("RPOS Table", table, for_update=True)
 	if t.outlet != w.outlet:
 		frappe.throw(_("Table belongs to another outlet"))
 	if t.current_order and frappe.db.get_value("RPOS Order", t.current_order, "status") in ACTIVE_ORDER:
 		frappe.throw(_("Table {0} is occupied").format(t.table_name))
-	order = open_order(None, "Dine-in", table, w.party_size)
+	order = open_order(None, "Dine-in", table, w.party_size)  # a draft: nothing saved yet
+	if t.status == "Available":
+		frappe.db.set_value("RPOS Table", t.name, "status", "Reserved")  # held for the party until they order
 	w.status = "Seated"
 	w.table = table
 	w.seated_on = now_datetime()
 	w.save(ignore_permissions=True)
 	_publish(w.outlet, "waitlist", by=staff.name)
+	_publish(w.outlet, "tables", by=staff.name)
 	return order
 
 
@@ -2224,3 +2545,40 @@ def remove_waitlist(name):
 	w.save(ignore_permissions=True)
 	_publish(w.outlet, "waitlist", by=staff.name)
 	return True
+
+
+POS_LANGUAGES = ("en", "ar")
+
+
+@frappe.whitelist()
+def set_language(lang):
+	"""Switch the POS between English and Arabic for this login. The desk reads the user's language at boot,
+	so the page reloads afterwards and comes back right-to-left in Arabic. A till shared by several staff
+	(one RPOS User login) switches for all of them."""
+	_require_pos_role()
+	if lang not in POS_LANGUAGES:
+		frappe.throw(_("Language not supported"))
+	# the user may not have write access to their own User record; only this one field changes
+	frappe.db.set_value("User", frappe.session.user, "language", lang)
+	frappe.clear_cache(user=frappe.session.user)
+	return lang
+
+
+def extend_bootinfo(bootinfo):
+	"""A stamp of the POS's own JS / CSS files. nginx lets browsers keep /assets for a year and the POS loads
+	these files by plain URL, so without it a till keeps old screens after an update. rpos.js puts it on the URLs."""
+	try:
+		import os
+
+		base = frappe.get_app_path("restaurant_pos", "public")
+		stamp = 0
+		for sub in ("js", "css"):
+			for f in os.scandir(os.path.join(base, sub)):
+				if f.name.endswith((".js", ".css")):
+					stamp = max(stamp, int(f.stat().st_mtime))
+		# the page script too: the desk keeps it in localStorage, and rpos_guard.js drops it when this changes
+		page = frappe.get_app_path("restaurant_pos", "restaurant_pos", "page", "rpos", "rpos.js")
+		stamp = max(stamp, int(os.stat(page).st_mtime))
+		bootinfo.rpos_asset_v = str(stamp)
+	except Exception:
+		pass  # boot must never fail because of this

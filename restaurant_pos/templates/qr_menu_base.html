@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+{#- Bare page for the guest QR menu (www/menu.html): no website header, footer or desk assets. -#}
+<html lang="{{ lang or 'en' }}" dir="{{ 'rtl' if lang == 'ar' else 'ltr' }}">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<meta name="robots" content="noindex, nofollow">
+	<meta name="theme-color" content="#7d4f27">
+	<title>{% block title %}{% endblock %}</title>
+	{% block style %}{% endblock %}
+</head>
+<body>
+	{% block page_content %}{% endblock %}
+	{% block script %}{% endblock %}
+</body>
+</html>

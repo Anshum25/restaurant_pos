@@ -253,14 +253,16 @@ class TestEatApp(TestCase):
 		self.assertEqual(frappe.db.get_value(LOG, row.name, "attempts"), 3)
 
 	def test_walk_ins_stay_local_by_default(self):
-		o = api.open_order(None, "Dine-in", self.t2, 2)
+		o = api.save_order(None, None, None, [{"menu_item": "RPOS-TEST-PANEER", "qty": 1}],
+						   draft=api.open_order(None, "Dine-in", self.t2, 2))
 		self.assertFalse(self.fake.calls)
 		self.assertFalse(self.logs())
 		api.cancel_order(None, o["name"], o["version"], "test cleanup")
 
 	def test_queue_failure_never_blocks_the_pos(self):
 		with patch("restaurant_pos.eatapp.outbound.order_event", side_effect=RuntimeError("boom")):
-			o = api.open_order(None, "Dine-in", self.t2, 2)
+			o = api.save_order(None, None, None, [{"menu_item": "RPOS-TEST-PANEER", "qty": 1}],
+							   draft=api.open_order(None, "Dine-in", self.t2, 2))
 		self.assertEqual(api.get_order(o["name"])["status"], "Open")
 		api.cancel_order(None, o["name"], api.get_order(o["name"])["version"], "test cleanup")
 

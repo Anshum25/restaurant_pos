@@ -67,7 +67,7 @@ def _install_frappe_stub(stored_timezone, site_timezone):
 
 
 def _dhuhr(prayer):
-	wins, _cfg = prayer.windows("OUTLET-1")
+	wins, _cfg = prayer.windows("OUTLET-1", around=DAY)  # the stubbed day, not the real one
 	return next(w for w in wins if w.prayer == "dhuhr" and w.adhan.date() == DAY)
 
 
@@ -110,6 +110,17 @@ class TestPrayerClock(unittest.TestCase):
 		self.assertLess(w.adhan, w.end)
 		self.assertLess(w.end, w.bounce_end)
 		self.assertEqual(w.tz, "Asia/Riyadh")
+
+	def test_phase_at_given_instants_from_an_indian_bench(self):
+		# "Done" (no phase) must only come after the rush, on the Riyadh clock, even on a bench on Indian time
+		prayer = _install_frappe_stub("Asia/Kolkata", "Asia/Kolkata")
+		ist = ZoneInfo("Asia/Kolkata")
+		at = lambda h, m: datetime(2026, 12, 8, h, m, tzinfo=RIYADH).astimezone(ist)  # noqa: E731
+		self.assertIsNone(prayer.phase("OUTLET-1", now=at(9, 30)).phase)  # Dhuhr 11:52 still ahead
+		self.assertEqual(prayer.phase("OUTLET-1", now=at(11, 40)).phase, "pre")
+		self.assertEqual(prayer.phase("OUTLET-1", now=at(12, 0)).phase, "prayer")
+		self.assertEqual(prayer.phase("OUTLET-1", now=at(12, 20)).phase, "bounce")
+		self.assertIsNone(prayer.phase("OUTLET-1", now=at(12, 40)).phase)  # done: past 11:52 + 20 + 25
 
 
 if __name__ == "__main__":

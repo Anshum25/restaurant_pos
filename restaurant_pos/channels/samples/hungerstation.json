@@ -1,0 +1,113 @@
+{
+ "id": "6f1c2a9e-hs-4d1b-9a77-2c4be1f0a001",
+ "displayId": "HS-48213",
+ "status": "OrderCreated",
+ "storeId": "SAMPLE-STORE",
+ "type": "DELIVERY_BY_FOOD_AGGREGATOR",
+ "createdAt": "2026-12-08T13:05:22Z",
+ "brand": {
+  "id": "brand-1",
+  "name": "Sufra"
+ },
+ "kitchen": {
+  "id": "kitchen-1",
+  "name": "Sufra - Riyadh Olaya"
+ },
+ "customer": {
+  "name": "Abdullah",
+  "contactNumber": "0551234567"
+ },
+ "delivery": {
+  "receiverName": "Abdullah",
+  "receiverMobileNumber": "0551234567",
+  "notes": "Call on arrival",
+  "location": {
+   "address": "Olaya St, Al Olaya, Riyadh 12213",
+   "latitude": 24.6936,
+   "longitude": 46.6853
+  }
+ },
+ "items": [
+  {
+   "id": "SAMPLE-DISH-1",
+   "name": "Chicken Kabsa",
+   "quantity": 2,
+   "instructions": "Less spicy",
+   "price": {
+    "unitPrice": {
+     "amount": 3800,
+     "currencyCode": "SAR"
+    },
+    "taxAmount": {
+     "amount": 991,
+     "currencyCode": "SAR"
+    },
+    "totalPrice": {
+     "amount": 7600,
+     "currencyCode": "SAR"
+    }
+   },
+   "modifiers": [
+    {
+     "id": "MOD::rice-1",
+     "name": "Extra rice",
+     "quantity": 1,
+     "price": {
+      "unitPrice": {
+       "amount": 500,
+       "currencyCode": "SAR"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "SAMPLE-DISH-2",
+   "name": "Hummus",
+   "quantity": 1,
+   "instructions": "",
+   "price": {
+    "unitPrice": {
+     "amount": 1800,
+     "currencyCode": "SAR"
+    },
+    "taxAmount": {
+     "amount": 235,
+     "currencyCode": "SAR"
+    },
+    "totalPrice": {
+     "amount": 1800,
+     "currencyCode": "SAR"
+    }
+   },
+   "modifiers": []
+  }
+ ],
+ "source": {
+  "name": "hungerstation",
+  "uniqueOrderId": "HS2612081305"
+ },
+ "payment": {
+  "status": "PREPAID",
+  "method": "CARD",
+  "charges": {
+   "subTotal": {
+    "amount": 10400,
+    "currencyCode": "SAR"
+   },
+   "deliveryFee": {
+    "amount": 900,
+    "currencyCode": "SAR"
+   },
+   "discount": {
+    "amount": 1000,
+    "currencyCode": "SAR"
+   },
+   "total": {
+    "amount": 10300,
+    "currencyCode": "SAR"
+   }
+  }
+ },
+ "instructions": "No cutlery please"
+}

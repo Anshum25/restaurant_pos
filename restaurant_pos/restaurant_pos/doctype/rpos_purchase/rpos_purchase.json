@@ -13,6 +13,7 @@
   "supplier",
   "status",
   "material_request",
+  "purchase_order",
   "legacy_no",
   "cb1",
   "order_date",
@@ -30,8 +31,12 @@
   "cb2",
   "notes",
   "purchase_receipt",
+  "supplier_invoice_no",
+  "purchase_invoice",
   "stock_note",
-  "is_demo"
+  "is_demo",
+  "sb_deliveries",
+  "deliveries"
  ],
  "fields": [
   {
@@ -64,7 +69,7 @@
    "fieldname": "status",
    "fieldtype": "Select",
    "label": "Status",
-   "options": "Draft\nOrdered\nReceived\nCancelled",
+   "options": "Draft\nOrdered\nPartly Received\nReceived\nCancelled",
    "default": "Draft",
    "in_list_view": 1,
    "in_standard_filter": 1,
@@ -76,6 +81,14 @@
    "label": "Material Request",
    "options": "RPOS Material Request",
    "read_only": 1
+  },
+  {
+   "fieldname": "purchase_order",
+   "fieldtype": "Link",
+   "label": "ERPNext Purchase Order",
+   "options": "Purchase Order",
+   "read_only": 1,
+   "no_copy": 1
   },
   {
    "fieldname": "legacy_no",
@@ -177,6 +190,20 @@
    "read_only": 1
   },
   {
+   "fieldname": "supplier_invoice_no",
+   "fieldtype": "Data",
+   "label": "Supplier Invoice No",
+   "description": "The supplier's tax invoice number (needed to claim input VAT)"
+  },
+  {
+   "fieldname": "purchase_invoice",
+   "fieldtype": "Link",
+   "label": "Purchase Invoice",
+   "options": "Purchase Invoice",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
    "fieldname": "stock_note",
    "fieldtype": "Small Text",
    "label": "Stock update note",
@@ -188,13 +215,25 @@
    "label": "Demo data",
    "read_only": 1,
    "search_index": 1
+  },
+  {
+   "fieldname": "sb_deliveries",
+   "fieldtype": "Section Break",
+   "label": "Deliveries"
+  },
+  {
+   "fieldname": "deliveries",
+   "fieldtype": "Table",
+   "label": "Deliveries",
+   "options": "RPOS Purchase Delivery",
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 0,
  "istable": 0,
  "links": [],
- "modified": "2026-12-07 12:00:00.000000",
+ "modified": "2026-12-08 16:30:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Purchase",

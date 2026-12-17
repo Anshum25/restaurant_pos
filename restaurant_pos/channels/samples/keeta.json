@@ -1,0 +1,105 @@
+{
+ "id": "e9a47b13-kt-4c02-b3f9-0d5e8a1fc003",
+ "displayId": "K2049",
+ "status": "OrderCreated",
+ "storeId": "SAMPLE-STORE",
+ "type": "PICK_UP",
+ "createdAt": "2026-12-08T13:05:22Z",
+ "brand": {
+  "id": "brand-1",
+  "name": "Sufra"
+ },
+ "kitchen": {
+  "id": "kitchen-1",
+  "name": "Sufra - Riyadh Olaya"
+ },
+ "customer": {
+  "name": "Faisal",
+  "contactNumber": "0569876543"
+ },
+ "delivery": {
+  "receiverName": "Faisal",
+  "receiverMobileNumber": "0569876543",
+  "notes": "Call on arrival",
+  "location": {
+   "address": "",
+   "latitude": 24.6936,
+   "longitude": 46.6853
+  }
+ },
+ "items": [
+  {
+   "id": "SAMPLE-DISH-2",
+   "name": "Hummus",
+   "quantity": 2,
+   "instructions": "",
+   "price": {
+    "unitPrice": {
+     "amount": 1800,
+     "currencyCode": "SAR"
+    },
+    "taxAmount": {
+     "amount": 470,
+     "currencyCode": "SAR"
+    },
+    "totalPrice": {
+     "amount": 3600,
+     "currencyCode": "SAR"
+    }
+   },
+   "modifiers": [
+    {
+     "id": "MOD::bread-1",
+     "name": "Extra bread",
+     "quantity": 1,
+     "price": {
+      "unitPrice": {
+       "amount": 200,
+       "currencyCode": "SAR"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "SAMPLE-DISH-3",
+   "name": "Mint Lemonade",
+   "quantity": 1,
+   "instructions": "",
+   "price": {
+    "unitPrice": {
+     "amount": 1400,
+     "currencyCode": "SAR"
+    },
+    "taxAmount": {
+     "amount": 183,
+     "currencyCode": "SAR"
+    },
+    "totalPrice": {
+     "amount": 1400,
+     "currencyCode": "SAR"
+    }
+   },
+   "modifiers": []
+  }
+ ],
+ "source": {
+  "name": "keeta",
+  "uniqueOrderId": "KT-20261208-2049"
+ },
+ "payment": {
+  "status": "NOT_PAID",
+  "method": "CASH",
+  "charges": {
+   "subTotal": {
+    "amount": 5400,
+    "currencyCode": "SAR"
+   },
+   "total": {
+    "amount": 5400,
+    "currencyCode": "SAR"
+   }
+  }
+ },
+ "instructions": "Customer collects at the counter"
+}

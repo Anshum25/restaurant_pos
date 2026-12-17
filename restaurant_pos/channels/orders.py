@@ -66,6 +66,7 @@ def create(outlet, canon, source, auto_accept=True):
 		"external_total": flt(canon.get("total")) if canon.get("total") is not None else None,
 		"external_note": (canon.get("note") or "")[:1000] or None,
 		"is_demo": 1 if canon.get("test") or str(ext_id).startswith("TEST-") else 0,
+		"end_customer": end_customer(canon),
 	})
 	order.flags.ignore_permissions = True
 	_recalc(order)
@@ -132,6 +133,44 @@ def menu_item(plu, name, outlet):
 			if not r.disabled and (not r.outlet or r.outlet == outlet):
 				return r
 	return None
+
+
+def real_mobile(phone):
+	"""A Saudi mobile number in a usable form (05XXXXXXXX), or None. Platforms often send masked (05* *** **21) or
+	proxy numbers; anything with a mask character or not 9 digits after the 5 is not a customer's own number."""
+	raw = str(phone or "").strip()
+	if not raw or any(c in raw for c in "*xX#"):
+		return None
+	digits = "".join(c for c in raw if c.isdigit())
+	if digits.startswith("00966"):
+		digits = digits[5:]
+	elif digits.startswith("966"):
+		digits = digits[3:]
+	digits = digits.lstrip("0")
+	return "0" + digits if len(digits) == 9 and digits.startswith("5") else None
+
+
+def end_customer(canon):
+	"""The guest who ordered on the app, as a Customer found or made by mobile number. None when the platform sent
+	no real number: the bill always stays on the platform (it pays us), this only keeps the guest's history."""
+	mobile = real_mobile(canon.get("phone"))
+	if not mobile or canon.get("test") or not frappe.get_meta("RPOS Order").has_field("end_customer"):
+		return None
+	try:
+		existing = frappe.db.get_value("Customer", {"mobile_no": mobile, "disabled": 0}, "name")
+		if existing:
+			return existing
+		from restaurant_pos.api import _leaf
+
+		return frappe.get_doc({
+			"doctype": "Customer", "customer_name": (canon.get("customer_name") or mobile)[:140], "customer_type": "Individual",
+			"mobile_no": mobile,
+			"customer_group": _leaf("Customer Group", frappe.db.get_single_value("Selling Settings", "customer_group")),
+			"territory": _leaf("Territory", frappe.db.get_single_value("Selling Settings", "territory")),
+		}).insert(ignore_permissions=True).name
+	except Exception:
+		frappe.log_error(title="Restaurant POS: platform guest not saved as customer")
+		return None
 
 
 def platform_customer(name):

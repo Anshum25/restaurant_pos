@@ -19,7 +19,9 @@ import time
 
 import frappe
 from frappe import _
-from frappe.utils import add_days, cint, flt, formatdate, getdate, nowdate
+from frappe.utils import add_days, cint, flt, getdate, nowdate
+
+from restaurant_pos.saudi_time import fmt_date
 
 PREFIX = "erp:"
 MAX_ROWS = 2000
@@ -345,7 +347,7 @@ def run(key, outlet, from_date, to_date):
 		"kpis": [
 			{"label": _("Rows"), "value": len(rows), "type": "int"},
 			{"label": _("Company"), "value": outlet.company, "type": "text"},
-			{"label": _("Period"), "value": f"{formatdate(getdate(from_date))} - {formatdate(getdate(to_date))}", "type": "text"},
+			{"label": _("Period"), "value": f"{fmt_date(getdate(from_date))} - {fmt_date(getdate(to_date))}", "type": "text"},
 		],
 		"note": _("Run by ERPNext. Period and company come from the POS; every other filter uses the ERPNext default."),
 	}

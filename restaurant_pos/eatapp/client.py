@@ -47,11 +47,12 @@ def bucket(s=None):
 
 
 class EatAppClient:
-	def __init__(self, s=None):
+	def __init__(self, s=None, tokens=None):
 		self.s = s or settings()
+		self.tokens = tokens or {}  # typed on the settings screen but not saved yet (Test connection)
 
 	def secret(self, field):
-		return get_decrypted_password(SETTINGS, SETTINGS, field, raise_exception=False) or ""
+		return self.tokens.get(field) or get_decrypted_password(SETTINGS, SETTINGS, field, raise_exception=False) or ""
 
 	@property
 	def host(self):

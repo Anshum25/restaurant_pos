@@ -1,0 +1,93 @@
+{
+ "id": "b2d0c7f4-jz-41aa-8e10-77e2c3d4b002",
+ "displayId": "J-7731",
+ "status": "OrderCreated",
+ "storeId": "SAMPLE-STORE",
+ "type": "DELIVERY_BY_FOOD_AGGREGATOR",
+ "createdAt": "2026-12-08T13:05:22Z",
+ "brand": {
+  "id": "brand-1",
+  "name": "Sufra"
+ },
+ "kitchen": {
+  "id": "kitchen-1",
+  "name": "Sufra - Riyadh Olaya"
+ },
+ "customer": {
+  "name": "Noura",
+  "contactNumber": "+966 5* *** **21"
+ },
+ "delivery": {
+  "receiverName": "Noura",
+  "receiverMobileNumber": "+966 5* *** **21",
+  "notes": "Call on arrival",
+  "location": {
+   "address": "Tahlia St, As Sulimaniyah, Riyadh",
+   "latitude": 24.6936,
+   "longitude": 46.6853
+  }
+ },
+ "items": [
+  {
+   "id": "SAMPLE-DISH-1",
+   "name": "Chicken Kabsa",
+   "quantity": 1,
+   "instructions": "",
+   "price": {
+    "unitPrice": {
+     "amount": 3800,
+     "currencyCode": "SAR"
+    },
+    "taxAmount": {
+     "amount": 496,
+     "currencyCode": "SAR"
+    },
+    "totalPrice": {
+     "amount": 3800,
+     "currencyCode": "SAR"
+    }
+   },
+   "modifiers": []
+  },
+  {
+   "id": "SAMPLE-DISH-3",
+   "name": "Mint Lemonade",
+   "quantity": 2,
+   "instructions": "",
+   "price": {
+    "unitPrice": {
+     "amount": 1400,
+     "currencyCode": "SAR"
+    },
+    "taxAmount": {
+     "amount": 365,
+     "currencyCode": "SAR"
+    },
+    "totalPrice": {
+     "amount": 2800,
+     "currencyCode": "SAR"
+    }
+   },
+   "modifiers": []
+  }
+ ],
+ "source": {
+  "name": "jahez",
+  "uniqueOrderId": "JZ99817731"
+ },
+ "payment": {
+  "status": "PREPAID",
+  "method": "CARD",
+  "charges": {
+   "subTotal": {
+    "amount": 6600,
+    "currencyCode": "SAR"
+   },
+   "total": {
+    "amount": 6600,
+    "currencyCode": "SAR"
+   }
+  }
+ },
+ "instructions": ""
+}

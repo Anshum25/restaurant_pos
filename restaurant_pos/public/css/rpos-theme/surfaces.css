@@ -1,0 +1,235 @@
+/* RPOS theme "Ember & Cream" · surfaces: canvas zones, sidebar, top bar, cards, cream panels, overlays.
+   Rule of this file: colour, radius, shadow, backdrop only. Border WIDTHS are never touched (a removed
+   border would move things by 1px); a border the design does not want is made transparent instead. */
+
+/* ================================================================== sidebar: cream rail */
+.rp-side { background: var(--surface-cream); color: var(--text); border-right-color: transparent; }
+.rp-brand .rp-logo, .rp-logo { background: var(--grad-red); color: var(--text-on-red); box-shadow: var(--shadow-red), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+.rp-brand small { color: var(--text-3); }
+.rp-side-me { border-top-color: var(--border-cream); }
+.rp-side-me .rp-me small { color: var(--text-3); }
+.rp-me .av { background: var(--esp-700); color: var(--text-on-dark); }
+.rp-me { border-color: var(--border); background: var(--surface); }
+.rp-side-me .rp-me { background: transparent; }
+
+/* ================================================================== top bar: white, hairline + soft warm drop */
+.rp-head { background: var(--surface); border-bottom-color: var(--border); box-shadow: var(--shadow-edge), 0 6px 16px -12px rgb(var(--esp-rgb) / 0.22); }
+.rp-head .sub, .rp-today small { color: var(--text-3); }
+.rp-today b, .rp-head .rp-clock { color: var(--text); }
+.rp-head-r .rp-today, .rp-prayer { border-left-color: var(--border); }
+.rp-prayer .rp-ic { color: var(--amber-600); }
+.rp-pageic { background: var(--surface-cream); color: var(--esp-700); border-radius: var(--radius-md); }
+.rp-qsearch { background: var(--cream-50); border-color: var(--border-strong); color: var(--text-3); border-radius: var(--radius-md); }
+.rp-qsearch:hover { background: var(--surface); border-color: var(--rp-line-2); }
+.rp-qsearch kbd { background: var(--surface); border-color: var(--border-strong); color: var(--text-3); }
+.rpos.rp-phone .rp-qsearch { background: transparent; border-color: transparent; }
+
+/* ================================================================== cards: white, radius-lg, hairline, shadow-1 */
+.rp-card,
+.rp-kpi,
+.rp-kstrip,
+.rp-minis > div,
+.rp-mcard,
+.rp-ucard,
+.rp-fcard,
+.rp-pchip,
+.rp-item,
+.rp-held,
+.rp-type,
+.rp-ptile,
+.rp-psum,
+.rp-pstat {
+	background-color: var(--surface);
+	border-color: var(--border);
+	box-shadow: var(--shadow-1);
+}
+/* cards whose coloured edge carries a status: recolour only the plain sides */
+.rp-tcard, .rp-kot, .rp-inc { background-color: var(--surface); border-left-color: var(--border); border-right-color: var(--border); border-bottom-color: var(--border); box-shadow: var(--shadow-1); }
+.rp-res-row { background-color: var(--surface); border-block-color: var(--border); border-inline-end-color: var(--border); box-shadow: var(--shadow-1); }
+.rp-card, .rp-kpi, .rp-kstrip, .rp-mcard, .rp-ucard, .rp-tcard, .rp-res-row, .rp-inc, .rp-kot, .rp-item, .rp-psum, .rp-pstat { border-radius: var(--radius-lg); }
+.rp-minis > div, .rp-fcard, .rp-pchip, .rp-held, .rp-type, .rp-ptile { border-radius: var(--radius-md); }
+.rp-card-h, .rp-kstrip > div, .rp-kot-h, .rp-inc-h, .rp-psum-h, .rp-psum-tot { border-color: var(--border); }
+.rp-kstrip > div { border-right-color: var(--border); }
+.rp-kot-i, .rp-inc-i + .rp-inc-i, .rp-psum-items > div { border-color: var(--cream-200); }
+.rp-inc-n, .rp-inc-f { border-top-color: var(--border); }
+.rp-kpi small, .rp-kstrip small, .rp-minis small, .rp-mcard small, .rp-ucard small { color: var(--text-3); }
+
+/* Signature heading stroke: 28px red + 10px gap + 28px amber, 3px tall, under panel headings.
+   Painted as backgrounds inside the header's own bottom padding, so the box does not change. */
+.rp-card-h,
+.rp-cart-h,
+.rp-psum-h,
+.rp-drawer-h {
+	background-image: linear-gradient(var(--action), var(--action)), linear-gradient(var(--amber-500), var(--amber-500));
+	background-repeat: no-repeat;
+	background-size: 28px 3px, 28px 3px;
+	background-position: 16px calc(100% - 5px), 54px calc(100% - 5px);
+}
+.rp-psum-h, .rp-drawer-h { background-position: 14px calc(100% - 4px), 52px calc(100% - 4px); }
+.rp-setbody .rp-card-h { background-position: 20px calc(100% - 5px), 58px calc(100% - 5px); }
+.rpos.rp-phone .rp-card-h, .rpos.rp-phone .rp-cart-h { background-position: 12px calc(100% - 4px), 50px calc(100% - 4px); }
+
+/* ================================================================== food cards: photo inset 10px with rounded corners
+   clip-path frames the photo without changing its box, so the card keeps its exact size. */
+.rp-item .ph { clip-path: inset(10px 10px 0 10px round var(--radius-md)); background-color: var(--cream-100); }
+.rp-item .nm-ar, .rp-item .kc { color: var(--text-3); }
+
+/* ================================================================== order screen: cream order panel */
+.rp-menu { border-right-color: var(--border); }
+.rp-cart { background: var(--surface-cream); }
+.rp-cart-h { border-bottom-color: var(--border-cream); }
+.rp-line { border-bottom-color: var(--cream-200); }
+.rp-line .s { color: var(--text-3); }
+.rp-sec { color: var(--text-3); }
+.rp-cart-f { background-color: var(--surface-cream); border-top-color: var(--border-cream); }
+
+/* ================================================================== floor */
+.rp-plan {
+	background-color: var(--surface);
+	background-image: linear-gradient(var(--cream-100) 1px, transparent 1px), linear-gradient(90deg, var(--cream-100) 1px, transparent 1px);
+	border-color: var(--border);
+	box-shadow: var(--shadow-1);
+	border-radius: var(--radius-lg);
+}
+.rp-decor.zone { border-color: var(--cream-400); background: rgb(255 248 238 / 0.5); border-radius: var(--radius-md); }
+.rp-decor.zone span { color: var(--text-3); }
+.rp-decor.wall { background: repeating-linear-gradient(90deg, var(--esp-200) 0 18px, var(--esp-100) 18px 22px); }
+.rp-decor.screen { background: var(--esp-200); }
+.rp-decor.door { background: var(--cream-300); }
+.rp-fpanel { background: var(--surface-cream); border-left-color: var(--border-cream); }
+.rp-pgrid, .rp-psec { border-bottom-color: var(--border-cream); }
+.rp-psec-h { font-family: var(--font-display); letter-spacing: -0.01em; } /* same size: a pinned px line-height would be inherited by its badge */
+.rp-wl-form { background: var(--cream-200); border-radius: var(--radius-md); }
+.rp-wl { background: var(--surface); border-top-color: var(--border); border-right-color: var(--border); border-bottom-color: var(--border); }
+.rp-wl small { color: var(--text-3); }
+.rpos.rp-phone .rp-fpanel { border-top-color: var(--border-cream); }
+
+/* ================================================================== kitchen, prayer, held lane, online */
+.rp-kot-h small, .rp-kot-i .s { color: var(--text-3); }
+.rp-prayerbar { background: var(--amber-100); color: var(--st-cook-fg); border-bottom-color: var(--cream-300); }
+.rp-prayerbar .rp-pb-act { background: rgb(255 255 255 / 0.6); }
+.rp-prayerbar .rp-pb-act:hover { background: var(--surface); }
+.rp-prayerbar.prayer { background: var(--st-new-bg); color: var(--st-new-fg); }
+.rp-prayerbar.bounce { background: var(--st-late-bg); color: var(--st-late-fg); }
+@keyframes rp-glow { 50% { background: var(--red-100); } }
+.rp-heldlane { background: var(--st-new-bg); border-color: color-mix(in srgb, var(--st-new-dot) 45%, transparent); border-radius: var(--radius-lg); }
+.rp-heldlane .h { color: var(--st-new-fg); }
+.rp-held { border-color: color-mix(in srgb, var(--st-new-dot) 25%, transparent); }
+.rp-pchip.prayer { background: var(--st-new-bg); border-color: color-mix(in srgb, var(--st-new-dot) 30%, transparent); }
+.rp-pchip.pre { background: var(--amber-100); border-color: var(--amber-300); }
+.rp-pchip.bounce { background: var(--st-late-bg); border-color: var(--red-200); }
+.rp-pchip .rp-ic { color: var(--amber-600); }
+.rp-prhythm .r { border-bottom-color: var(--cream-200); }
+.rp-prhythm .r.prayer, .rp-prhythm .r.pre, .rp-prhythm .r.bounce { background: var(--cream-50); }
+.rp-online { background: var(--st-new-bg); border-color: color-mix(in srgb, var(--st-new-dot) 25%, transparent); border-radius: var(--radius-md); }
+.rp-online-acc { border-top-color: color-mix(in srgb, var(--st-new-dot) 25%, transparent); }
+.rp-incs-modal .rp-modal-b { background: var(--surface-cream); }
+
+/* ================================================================== back office: lists, rails, tables */
+.rp-list-row { border-bottom-color: var(--cream-200); }
+.rp-list-row:hover { background: var(--cream-50); }
+.rp-list-row small { color: var(--text-3); }
+.rp-tbl th { background: var(--cream-50); border-bottom-color: var(--border); }
+.rp-tbl td { border-bottom-color: var(--cream-100); }
+.rp-tbl tr.click:hover td { background: var(--cream-50); }
+.rp-tbl input { border-color: var(--border-strong); border-radius: var(--radius-sm); }
+.rp-tbl .thumb { background: var(--cream-100); border-radius: var(--radius-sm); }
+.rp-tbl.rp-pl th:first-child, .rp-tbl tr.pl-t td, .rp-tbl.rp-pl tr.pl-t td:first-child { background: var(--cream-50); }
+.rp-tbl tr.pl-t td { border-top-color: var(--esp-600); }
+.rp-tbl tr.pl-net td { border-bottom-color: var(--esp-600); }
+
+/* report list rail and masters/settings sub-sidebar: cream panels */
+.rp-rail, .rp-msub { background: var(--surface-cream); border-right-color: var(--border-cream); }
+.rp-rsearch { border-bottom-color: var(--border-cream); }
+.rp-rsearch input { background: var(--surface); border-color: var(--border-strong); border-radius: var(--radius-md); }
+.rp-rsearch input:focus { background: var(--surface); border-color: var(--red-400); box-shadow: var(--ring); }
+.rp-rsearch .rp-x { background: var(--cream-200); color: var(--text-2); }
+.rp-rscan { background: var(--cream-200); border-top-color: var(--border-cream); color: var(--text-3); }
+.rp-rgrp + .rp-rgrp { border-top-color: var(--border-cream); }
+.rp-rgrp .h .n { background: var(--cream-200); color: var(--text-2); }
+.rp-ritem .t small { color: var(--text-3); }
+.rp-ritem .st { color: var(--esp-300); }
+.rp-ritem .st:hover { background: var(--surface); color: var(--amber-600); }
+.rp-ritem .st.on { color: var(--amber-500); }
+.rp-rbar { background: var(--surface); border-bottom-color: var(--border); }
+.rp-rnote, .rp-rmeta, .rp-rhead p { color: var(--text-3); }
+.rp-rdates { background: var(--surface); border-color: var(--border-strong); color: var(--text-2); }
+.rp-hs-btn { background: var(--surface); border-color: var(--border-strong); color: var(--text-2); box-shadow: var(--shadow-2); }
+.rp-msub-h { border-bottom-color: var(--border-cream); }
+.rp-msub-h small, .rp-msub-i small, .rp-msub-i .cnt, .rp-msub-i .chev { color: var(--text-3); }
+.rp-msub-g { color: var(--text-3); }
+.rp-msub-i .ic { background: var(--cream-200); color: var(--esp-700); }
+.rpos.rp-phone .rp-msub { border-bottom-color: var(--border-cream); }
+.rpos.rp-phone .rp-msub-i { border-color: var(--border-cream); background: var(--surface); }
+.rp-mpane-h small { color: var(--text-3); }
+
+/* settings */
+.rp-setpane { background: var(--rp-bg); }
+.rp-setbody .rp-check { background: var(--cream-50); border-color: var(--border); border-radius: var(--radius-md); }
+.rp-setsave { background: var(--surface); border-top-color: var(--border); }
+
+/* masters > import */
+.imp-whole { background: var(--surface-cream); border-color: var(--border-cream); }
+.imp-mod { border-bottom-color: var(--cream-200); }
+.imp-mod .ic, .imp-steps i { background: var(--cream-200); color: var(--esp-700); }
+.imp-foot { background: var(--rp-bg); }
+.rp-steps-box, .rp-gmore { background: var(--cream-50); border-color: var(--border); }
+.rp-steps-box code { background: var(--cream-200); }
+
+/* payment dialog blocks */
+.rp-psum { background: var(--cream-50); }
+.rp-psum-h, .rp-psum-tot, .rp-psum-act { background: var(--surface); }
+.rp-psum-items .q { background: var(--cream-200); }
+.rp-pline { background: var(--cream-50); border-color: var(--border); border-radius: var(--radius-md); }
+.rp-phint { border-color: var(--border-strong); border-radius: var(--radius-md); color: var(--text-3); }
+.rp-pstat { border-color: var(--border); }
+
+/* icon tiles: cream with espresso icon (red is kept for action, so no red icons at rest) */
+.rp-mcard .ic,
+.rp-msub-h .ic,
+.rp-minis .ic,
+.rp-psum-h .ic,
+.rp-action .ico,
+.rp-resic {
+	background: var(--surface-cream);
+	color: var(--esp-700);
+	border-radius: var(--radius-md);
+}
+.rp-resic { background: var(--st-served-bg); color: var(--st-served-fg); }
+.rp-action { border-bottom-color: var(--cream-200); }
+
+/* insights and findings */
+.rp-insight { background: var(--cream-100); color: var(--text); border-radius: var(--radius-md); }
+.rp-insight .rp-ic, .rp-cellic .rp-ic { color: var(--amber-700); }
+.rp-finding { background: var(--surface); border-left-color: var(--amber-500); color: var(--text-2); border-radius: 0 var(--radius-md) var(--radius-md) 0; }
+.rp-inc-n.warn { background: var(--amber-100); color: var(--st-cook-fg); }
+.rp-inc-n { color: var(--text-3); }
+
+/* ================================================================== overlays: modal, drawer, toast */
+.rp-modal-bg { background: var(--scrim); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.rp-modal { background: var(--surface); border-radius: var(--radius-xl); box-shadow: var(--shadow-3); }
+.rp-modal-h { background: var(--cream-50); border-bottom-color: var(--border-cream); }
+.rp-modal-f { background: var(--cream-50); border-top-color: var(--border-cream); }
+.rp-x { background: var(--cream-100); color: var(--text-2); border-radius: var(--radius-md); }
+.rp-x:hover { background: var(--cream-200); color: var(--text); }
+.rpos.rp-phone .rp-modal, .rpos.rp-phone .rp-modal.wide, .rpos.rp-phone .rp-modal.xwide { border-radius: var(--radius-xl) var(--radius-xl) 0 0; }
+
+.rp-drawer-bg, .rpos.rp-phone .rp-side-bg, .rp-reports.rail-open .rp-rail-bg { background: var(--scrim); }
+.rp-drawer { background: var(--surface); box-shadow: -18px 0 40px -16px rgb(var(--esp-rgb) / 0.35); }
+.rp-drawer-h { border-bottom-color: var(--border-cream); background-color: var(--cream-50); }
+.rpos.rp-phone .rp-side, .rpos.rp-phone.rp-collapsed .rp-side { box-shadow: 18px 0 40px -16px rgb(var(--esp-rgb) / 0.4); }
+@media (max-width: 1080px) { .rp-rail { box-shadow: 18px 0 40px -18px rgb(var(--esp-rgb) / 0.4); } }
+
+.rp-toast { background: var(--surface-dark); color: var(--text-on-dark); border-radius: var(--radius-md); box-shadow: var(--shadow-3); }
+
+/* ================================================================== misc surfaces */
+.rp-log { background: var(--surface-dark); color: var(--cream-200); border-radius: var(--radius-md); }
+.rp-receipt { background: var(--cream-100); border-radius: var(--radius-lg); }
+.rp-receipt .rc { box-shadow: var(--shadow-2); }
+.rp-photo img, .rp-photo .none { background: var(--cream-100); color: var(--text-3); border-radius: var(--radius-md); }
+.rp-empty { color: var(--text-3); }
+.rp-tip { background: var(--surface-dark); color: var(--text-on-dark); box-shadow: var(--shadow-2); }
+.rp-vbar em { background: var(--surface-dark); color: var(--text-on-dark); }
+.rp-qs .qs-r:first-of-type { background: var(--cream-100); }
+.rp-res-time small { color: var(--text-3); }
+.rp-chname .rp-num { color: var(--text-3); }

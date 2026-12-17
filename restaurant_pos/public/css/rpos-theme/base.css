@@ -1,0 +1,114 @@
+/* RPOS theme "Ember & Cream" · base: fonts, canvas, type roles, numbers, selection, scrollbars, focus.
+   Font URLs are absolute because frappe.require may inline this file into a <style> tag. */
+
+@font-face { font-family: "Poppins"; font-style: normal; font-weight: 600; font-display: swap; src: url("/assets/restaurant_pos/fonts/poppins-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Poppins"; font-style: normal; font-weight: 700; font-display: swap; src: url("/assets/restaurant_pos/fonts/poppins-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Poppins"; font-style: normal; font-weight: 800; font-display: swap; src: url("/assets/restaurant_pos/fonts/poppins-latin-800-normal.woff2") format("woff2"); }
+/* Inter variable (100-900), self-hosted so terminals with weak internet still get it. */
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("/assets/restaurant_pos/fonts/inter-latin-var.woff2") format("woff2"); }
+
+/* ------------------------------------------------------------------ canvas */
+.rpos {
+	background: var(--rp-bg);
+	color: var(--text);
+	font-family: var(--font-body);
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+	text-rendering: optimizeLegibility;
+	accent-color: var(--action);
+	scrollbar-color: rgb(var(--red-rgb) / 0.22) transparent;
+}
+.rpos ::selection { background: var(--amber-100); color: var(--esp-900); }
+.rpos input::placeholder, .rpos textarea::placeholder { color: var(--text-3); opacity: 1; }
+
+/* ------------------------------------------------------------------ scrollbars: warm red thumb (set on .rpos above, inherited).
+   Width is left at the platform default on purpose: on Windows a classic scrollbar takes space, so going
+   from 15px to 8px would widen every scrolling panel by 7px and re-flow the item and table grids. */
+
+/* ------------------------------------------------------------------ focus: outline never takes space */
+.rpos :focus-visible { outline: 2px solid rgb(var(--red-rgb) / 0.55); outline-offset: 2px; }
+.rpos .rp-input:focus-visible, .rpos .rp-modal input:focus-visible, .rpos .rp-modal select:focus-visible, .rpos .rp-modal textarea:focus-visible, .rpos .rp-rsearch input:focus-visible { outline: none; }
+
+/* ------------------------------------------------------------------ display type: Poppins
+   Headings keep their exact size (so their line box, and everything under them, stays put); only family,
+   weight and tracking change. Single-line titles may read slightly wider; they all sit in boxes with room
+   or ellipsis. Text that wraps (the dashboard headline, item names) stays in Inter for the same reason. */
+.rp-head h1,
+.rp-brand b,
+.rp-card-h h3,
+.rp-cart-h h3,
+.rp-modal-h h3,
+.rp-drawer-h b,
+.rp-rhead h2,
+.rp-mpane-h b,
+.rp-msub-h b,
+.rp-psum-h b,
+.rp-imp h3,
+.rp-sub-h {
+	font-family: var(--font-display);
+	letter-spacing: -0.015em;
+	color: var(--text);
+}
+.rp-head h1, .rp-card-h h3, .rp-modal-h h3, .rp-drawer-h b, .rp-rhead h2, .rp-mpane-h b, .rp-msub-h b, .rp-psum-h b, .rp-imp h3, .rp-sub-h { font-weight: 700; }
+.rp-brand b, .rp-cart-h h3 { font-weight: 800; }
+/* .rp-headline is a wrapping sentence: it stays Inter at its size, because any other font moves its line breaks */
+.rp-headline { color: var(--text); }
+
+/* ------------------------------------------------------------------ overline labels: 11px / 600 / +0.08em / uppercase
+   Only free-standing labels; table headers keep their spacing so column widths do not move. */
+.rp-nav-g,
+.rp-sec,
+.rp-floor-h,
+.rp-msub-g,
+.rp-qs .qs-g,
+.rp-rgrp .h {
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--text-3);
+}
+/* line boxes pinned to the old size where the label got smaller */
+.rp-nav-g, .rp-rgrp .h { line-height: 16.675px; }                     /* was 11.5px x 1.45 */
+.rp-floor-h { font-size: 12px; line-height: 18.85px; }               /* was 13px x 1.45; 1px max */
+.rpos.rp-phone .rp-side .rp-nav-g { font-size: 11px; line-height: 17.4px; } /* phone: was 12px x 1.45 */
+.rp-tbl th { color: var(--text-3); font-weight: 600; }
+
+/* ------------------------------------------------------------------ numbers: Inter, tabular
+   Poppins has no tabular figures, so every amount, quantity, timer and order number renders in Inter. */
+.rp-num,
+.rp-clock,
+.rp-tbl .r,
+.rp-line .amt,
+.rp-qty span,
+.rp-item .pr,
+.rp-item .qtyb,
+.rp-total b,
+.rp-sum > div,
+.rp-kpi b,
+.rp-kstrip b,
+.rp-minis b,
+.rp-mcard .cnt,
+.rp-tcard .a,
+.rp-pt .a,
+.rp-kot-i .q,
+.rp-kot .timer,
+.rp-psum-items b,
+.rp-psum-items .q,
+.rp-psum-tot > div,
+.rp-pline .amt,
+.rp-pstat b,
+.rp-balance,
+.rp-inc-h .amt b,
+.rp-inc-i .q,
+.rp-res-time b,
+.rp-nav .rp-dotn,
+.rp-mbar b,
+.rp-mbar .n,
+.rp-heat td,
+.rp-rdates {
+	font-family: var(--font-num);
+	font-variant-numeric: tabular-nums;
+}
+/* the big money figures: heaviest weight */
+.rp-total b, .rp-sum .gt, .rp-psum-tot .gt, .rp-pstat .big b, .rp-mbar b { font-weight: 800; }

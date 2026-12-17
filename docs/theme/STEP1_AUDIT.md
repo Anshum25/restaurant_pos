@@ -1,0 +1,193 @@
+# Ember & Cream: Step 1 audit
+
+Date: 2026-12-17 · Branch `krish` @ `a2af386` · Backup tag `theme-v1-backup-2026-12-17` (pushed)
+
+Status: **code audit done; screenshots still to come** (see §9).
+
+---
+
+## 1. How RPOS is built (what the master prompt assumed vs. what is here)
+
+| Master prompt assumes | RPOS actually has |
+|---|---|
+| A food-ordering front end (wishlist, ratings, hero banner, top info strip, "Add" CTA on cards) | A **full-screen operator POS** at `/app/rpos`: 12 screens (Command center, Floors & tables, Reservations, POS, Kitchen display, Bills, Menu, Requests, Purchasing, Reports, Masters, Settings) plus a phone layout for the Flutter WebView |
+| Root class `.rpos-app` | Root is **`.rpos`** (`div.rpos` created in `rpos.js:174`). Every rule in `rpos.css` is already scoped under `.rp-*` / `.rpos` |
+| Theme loaded via `hooks.py` | `rpos.css` is loaded **only on the POS page**, by `frappe.require([...])` in `rpos.js:20`. `hooks.py` loads only `rpos_guard.css` (12 lines) on all Desk pages |
+| `rpos/public/...` | Path is `restaurant_pos/public/...` |
+| Tokens to define | `rpos.css` already has 30 `--rp-*` tokens (lines 4–33), but also **219 hard-coded hex values** (75 distinct) and 11 `!important` |
+| Poppins | Currently **Inter + IBM Plex Sans Arabic** from Google Fonts (`@import`, line 2). The UI is bilingual: Arabic names use `.ar` / `--rp-ar` |
+| Dark mode | None today (the `moon` icon is for prayer times) |
+
+Current look: "Palm green + saffron". The brand colour is `#0e5a4a`, gold `#c8962e`, canvas `#f3f4f1`, and the sidebar is off-white `#fbfbf8` (the v3 sidebar, lines 665–702).
+
+### Master-prompt items with no matching element (skipped; elements can't be added)
+Wishlist heart + particle burst · rating stars · hero/promo banner + scallop + Ken Burns · dark top info strip · breadcrumbs on dark · floating settings FAB · per-card "Add" CTA with an arrow (in RPOS, tapping the card adds the item) · custom checkbox draw-in (RPOS uses native checkboxes with `accent-color`; we can recolour them but not draw a custom check without new markup).
+
+### Mapped onto RPOS equivalents
+| Prompt element | RPOS element |
+|---|---|
+| Food card | `.rp-item` (button; `.ph` image, `.bd`, `.nm`, `.pr`, `.sig` badge, `.qtyb` qty badge) |
+| Cart count badge | `.rp-item .qtyb`, `.rp-nav .rp-dotn` |
+| Order ticket | `.rp-kot` (kitchen), `.rp-line` (cart line), online-order cards |
+| Order panel (cream) | `.rp-cart`, `.rp-cart-f` |
+| Category chip | `.rp-pill` (+ `.on`) |
+| Sidebar item | `.rp-side .rp-nav` (+ `.on`, `.rp-dotn`) |
+| Segmented | `.rp-seg`, `.rp-perseg` |
+| Payment option | `.rp-opt`, `.rp-type`, `.rp-pay2` blocks |
+| Qty stepper | `.rp-qty` |
+| Totals | `.rp-total b`, `.rp-sum .gt`, `.rp-kstrip b`, `.rp-kpi b` |
+| Status badge | `.rp-badge.*`, `.rp-hpill.*`, table states `.rp-pt.* / .rp-tcard.*`, KOT states `.rp-kot.*` |
+| Toolbar strip | `.rp-toolbar`, `.rp-floorbar`, `.rp-menu-top` |
+| Modal | RPOS's own `.rp-modal-bg / .rp-modal` (not Frappe's) |
+| Toast | RPOS's own `.rp-toast` |
+
+---
+
+## 2. Proposed architecture
+
+```
+restaurant_pos/public/css/rpos-theme/
+  tokens.css            remaps --rp-* to Ember & Cream roles + defines the new tokens; light + dark
+  base.css              fonts (self-hosted woff2), canvas, selection, scrollbars, focus ring
+  surfaces.css          sidebar, top bar, cards, cream panels, elevation
+  components.css        every .rp-* control, all states
+  motion.css            easing, keyframes, hover system, reduced-motion
+  frappe-overrides.css  msgprint/confirm dialogs, freeze overlay, scoped to the POS route
+restaurant_pos/public/fonts/                Poppins 600/700/800 + Inter 400/500/600 woff2
+restaurant_pos/public/js/rpos-fx.js         optional effects layer (≤150 lines)
+```
+
+* **Overlay, not rewrite.** `rpos.css` stays untouched and the theme files load after it. Rollback is one line: take them out of the load list.
+* **Biggest lever:** first remap the existing `--rp-*` tokens (e.g. `--rp-brand → --red-600`, `--rp-bg → #fff`, `--rp-sunk → --cream-100`). That re-skins about 70% of the UI with no selector work. Then override the 219 hard-coded hexes selector by selector.
+* **Loading:** append the 6 CSS files + `rpos-fx.js` to the `frappe.require([...])` asset list in `rpos.js:20`, and to the print-window `<link>` in `rpos_back.js:1584` so printed reports match. This edits an asset list only, with no logic change. Using `hooks.py → app_include_css` instead would load the theme on every Desk page, which the prompt forbids.
+* **Scope:** `.rpos` (the existing root). Frappe overrides use `body[data-route="rpos"]`.
+* **Dark mode:** `.rpos[data-theme="dark"]`. Nothing sets this yet: no element can be added, so there's no toggle. It can follow `prefers-color-scheme` or be set from the console/localStorage until a toggle is approved. **Decision needed (D5).**
+
+---
+
+## 3. Selectors to theme (by file)
+
+**tokens.css:** `.rpos` (all `--rp-*` remapped + new `--red-*`, `--amber-*`, `--cream-*`, `--esp-*`, role, radius, shadow, motion tokens), `.rpos[data-theme="dark"]`.
+
+**base.css:** `.rpos` (font, canvas, color), `.rpos ::selection`, `.rpos *::-webkit-scrollbar*` / `scrollbar-color`, `.rpos :focus-visible`, `.rpos input/select/textarea` (`accent-color`), `.rpos .ar` (stays IBM Plex Sans Arabic), `.rp-num`, `.rp-clock`, `.rp-tbl .r`, `.rp-line .amt`.
+
+**surfaces.css:** `.rp-side`, `.rp-brand`, `.rp-logo`, `.rp-nav-g`, `.rp-side-me`, `.rp-head`, `.rp-pageic`, `.rp-qsearch`, `.rp-today`, `.rp-prayer`, `.rp-card`, `.rp-card-h`, `.rp-kpi`, `.rp-kstrip`, `.rp-tcard`, `.rp-plan`, `.rp-item`, `.rp-cart`, `.rp-cart-h`, `.rp-cart-f`, `.rp-kot`, `.rp-ucard`, `.rp-rail`, `.rp-rsearch`, `.rp-msplit`/masters sub-sidebar, `.rp-setwrap`, `.rp-modal*`, `.rp-drawer`, `.rp-log`, `.rp-empty`, `.rp-tbl th/td`.
+
+**components.css:** `.rp-btn` (+ `.primary .gold .green .danger .solid .ghost .sm .big .icon .on [disabled]`), `.rp-seg`, `.rp-perseg`, `.rp-pills/.rp-pill`, `.rp-input` + modal inputs, `.rp-searchbox`, `.rp-check`, `.rp-badge.*`, `.rp-hpill.*`, `.rp-nav` (+ `.on`, `.rp-dotn`), `.rp-qty`, `.rp-opt`, `.rp-type`, `.rp-steps`, `.rp-total`, `.rp-sum`, `.rp-balance`, `.rp-x`, `.rp-toast`, `.rp-legend`, `.rp-pt.*` and `.rp-tcard.*` states, `.rp-kot.*` states, `.rp-item .sig/.qtyb/.pr`, `.rp-dot` (veg/non-veg/egg colours kept), `.rp-hbar`, `.rp-vbar`, `.rp-fbar`, `.rp-chart .area/.ac/.fc/.lw/.now`, report heat cells, `.rp-ritem`, `.rp-rgrp`, `.rp-railgrip`, `.rp-chlogo` (delivery-app brand colours kept), Moyasar and reservation blocks.
+
+**motion.css:** hover/press system on `.rp-item`, `.rp-pill`, `.rp-kot`, `.rp-tcard`, `.rp-line`, `.rp-list-row`, `.rp-ritem`; `.rp-btn.primary` shine; `.rp-nav.on` bar; `.rp-seg` thumb; `.rp-modal` rise; `.rp-toast`; `.rp-pt.late` / `.rp-kot.late` status pulse (no shaking). Existing keyframes `rp-pulse`, `rp-fade`, `rp-glow`, `rp-sheet`, `rp-wait`, `rp-spin` get retuned to the new easing. A global reduced-motion block.
+
+**Phone layout** (`.rpos.rp-phone …`, lines 1008–1233): every rule above also has to work there, with press states and no hover.
+
+---
+
+## 4. Classes / attributes I will add
+
+**Only `rpos-fx.js` adds anything**, and only to existing elements:
+| Added | On | Purpose |
+|---|---|---|
+| `style="--i:N"` (N ≤ 12) | `.rp-items > .rp-item`, `.rp-kds > .rp-kot`, `.rp-tgrid > .rp-tcard` | stagger entrance |
+| `style="--mx;--my"` | `.rp-item`, `.rp-pill` while hovered (desktop only) | cursor glow |
+| `.fx-bump` (removed after animation) | `.qtyb`, `.rp-dotn` when their number changes | badge bump |
+| `.fx-pop` (removed after animation) | `.rp-total b` when its value changes | total pop |
+| `.fx-added` (removed after 500 ms) | the `.rp-item` that was tapped | red ring pulse |
+| `.fx-ghost` (a detached decorative clone, `aria-hidden`, `pointer-events:none`, removed after 500 ms) | appended to `body` | fly-to-cart |
+| `data-fx="on"` | `.rpos` | lets CSS know the script loaded |
+
+The script only observes DOM mutations and clicks; it never cancels or reads events for logic. If it fails, nothing changes except that the decoration is missing.
+
+---
+
+## 5. Frappe defaults that appear on POS routes, and how they're overridden
+
+| Default | Where it appears | Override (scoped to `body[data-route="rpos"]`) |
+|---|---|---|
+| **Freeze overlay** `.freeze-message-container` / `#freeze` | **Every API call**: `this.call()` defaults to `freeze = true` (`rpos.js:236`), plus 6 explicit freezes | warm espresso backdrop + blur, cream spinner card |
+| `frappe.msgprint` modal `.modal.msgprint-dialog` | 6 calls | white, `radius-xl`, `shadow-3`, cream header, red primary |
+| `frappe.confirm` modal | 2 calls | same as above, Yes = red primary, No = secondary |
+| `.modal-backdrop` | with the two above | `rgba(36,24,21,.45)` + `blur(6px)` |
+| Frappe's own `.btn-primary`, `.btn-default` inside those modals | same | mapped to `.rp-btn` look |
+| Error/server message (`frappe.msgprint` from `frappe.throw` on the server) | any failed call | same dialog skin |
+| Native scrollbars, `::selection`, `accent-color` | everywhere | base.css |
+
+Not used on the POS (so no override needed): `frappe.show_alert`, `frappe.ui.Dialog`, `frappe.prompt`, awesomplete.
+
+---
+
+## 6. Font choice
+
+**Headings, nav, buttons, prices, totals → Poppins 600/700/800. Body, forms, tables → Inter 400/500/600. All numbers → Inter with `tabular-nums`.**
+
+Why Inter for body: RPOS is dense. It has data tables, report rails, KPI strips, settings forms and 13px meta text. Poppins is about 8–10% wider at the same size and has no tabular figures, so as body text it would truncate labels that already use `text-overflow: ellipsis` (KPI tiles, sidebar, report list) and break the "nothing reflows" rule. Inter is already what's used, so body metrics stay the same. Arabic stays on IBM Plex Sans Arabic, because Poppins has no Arabic glyphs.
+
+**Reflow risk with Poppins headings:** Poppins is wider, so nowrap headings and buttons could clip. I'll apply it to page titles, card headers, buttons and totals, then check each at 1024 / 1366 / 1920 with the 50% overlay in Step 2. Where it clips, it falls back to Inter 700.
+
+Fonts will be **self-hosted woff2** in `public/fonts/` (the Google Fonts `@import` in `rpos.css` stays for the old theme and is overridden). This also helps terminals with poor internet.
+
+---
+
+## 7. Decisions needed before Step 2
+
+* **D1. Table and ticket status colours.** Today **Occupied = red**. The prompt allows red only for "Delayed". Proposal:
+
+  | State | Today | Proposed |
+  |---|---|---|
+  | Free | green | green (Ready palette) |
+  | Occupied | **red** | **blue** (New palette) |
+  | Billed | amber | amber (Cooking palette) |
+  | Reserved | navy | violet (Served palette) |
+  | Cleaning | grey | warm espresso-grey |
+  | Late table / late KOT | red pulse | red, breathing border (Delayed) |
+  | KOT New / Preparing / Ready | navy / amber / green | blue / amber + pulsing dot / green |
+
+  Staff learned "red = occupied", so this changes what they read at a glance. Alternatively, keep Occupied red as an exception.
+* **D2. Chart and placeholder colours in JS.** `RP_COLORS` (`rpos.js:36`) starts with the old green and colours item placeholders and chart series. Changing that one constant is a visual-only edit but touches JS. Allow it, or leave it?
+* **D3. Count-up on the total.** A cashier glancing during the 300 ms animation would read a wrong number. I recommend **pop only, no count-up**.
+* **D4. Asset-list edit** in `rpos.js:20` and `rpos_back.js:1584` (needed to load the theme on the POS page only). OK?
+* **D5. Dark mode trigger:** follow the OS setting, or ship it dormant until a toggle is approved?
+
+---
+
+## 8. Confirmation of hard limits
+
+* No change to features, business logic, API calls, DocTypes, permissions, data flow or `frappe/`/`erpnext/` core.
+* No change to `display`, `position`, `width`, `height`, `grid-template-*`, `flex-direction`, `order` or element order. `rpos.css` itself is not edited.
+* JS changes are limited to the asset-list lines in D4 (+ D2 if approved) and the new isolated `rpos-fx.js`.
+* `transform` only inside transitions and animations.
+
+---
+
+## 7a. Decisions (approved 2026-12-17: "go with your recommendations")
+
+* D1: Occupied tables blue. Applied to the real v3 states: Available green · Seated light blue · Dining solid blue · Billed amber-brown · Reserved violet · Cleaning espresso stripes · late red outline. Kitchen tickets: New blue · Preparing amber · Ready green · late red.
+* D2: palette constants changed (colour literals only): `RP_COLORS` (rpos.js), plus the same kind of chart/legend colour lists in `rpos_back.js` (`RP_PALETTE`, chart default, scatter tones and shading) and `rpos_ops.js` (`pay_cols`, channel bars, sales-chart legend). Delivery-app brand marks and the colour-picker defaults (saved data) are untouched.
+* D3: total gets a pop only, no count-up (Step 4).
+* D4: theme loaded from `rpos.js` (asset list) and the report print window.
+* D5: dark mode ships dormant (`.rpos[data-theme="dark"]` tokens exist; nothing sets it yet).
+
+## 7b. Step 2 result (tokens + base + surfaces, plus the colour pass on components)
+
+Files: `public/css/rpos-theme/{tokens,base,surfaces,components}.css`, `public/fonts/` (Poppins 600/700/800, Inter variable, OFL licences). `rpos.css` is not edited.
+
+Layout check, done by measuring every element's box before and after (local pages built from the app's own markup, 5 screens × 1366 and phone): **no element moves vertically or changes height on any screen.** What does change width, by design:
+* buttons, pills and sidebar items are Poppins 600 at 1px smaller with −0.03em tracking, measured on 30 labels at 92–93% of the old width (never wider), line boxes pinned to the old height;
+* headings are Poppins at their old size, so a title can read 1–5px wider inside its own box;
+* prices use tabular figures (+2px on "SAR 42.00").
+
+Deviations from the master prompt, each for "no layout change":
+* scrollbars keep the platform width (8px would widen every panel by 7px on Windows); only colour changes;
+* wrapping text (dashboard headline, item names) stays in Inter at its size, because Poppins moves line breaks;
+* the signature heading stroke is painted inside the header's bottom padding (a pseudo-element would need `position` on the heading);
+* the inset food photo is a `clip-path`, not padding.
+
+Design calls made in Step 2 (easy to reverse):
+* amber and green buttons (Pay, Accept, Approve, Charge, Capture, Receive) are red primaries; destructive buttons (Reject, Remove) are white with red text so they never look like Accept;
+* kitchen ticket buttons are secondary (soft red); only a **late** ticket's button is solid red;
+* charts use espresso bars with amber for "today", never red;
+* status badges get a 1px inset ring so they stay visible on cream.
+
+Before/after images: `docs/theme/screens/step2-harness/`.
+
+## 9. Screenshots: blocked
+
+Playwright (Python 1.58) and its Chromium are installed and ready. No local site is running (`localhost:8000` is down). The staging site `https://test2.itfarmer.in` is up but needs a login. To capture the 12 screens (+ order screen with items in the cart, kitchen with tickets, a modal, phone layout) at **1366×768, 1920×1080 and 1024×768**, I need a login on staging that can see every screen (an Admin RPOS user). Screenshots will go in `docs/theme/screens/before/` and are only taken, never acted on.

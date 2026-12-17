@@ -1,0 +1,167 @@
+/* RPOS theme "Ember & Cream" · tokens
+   Loaded after rpos.css (rpos.js asset list). Visual layer only: no layout properties in this folder.
+   1. palette  2. roles  3. radius / shadow / glass / motion  4. remap of the legacy --rp-* tokens  5. dark */
+
+.rpos {
+	/* ---------------------------------------------------------------- 1. palette */
+	/* Ember red (primary) */
+	--red-50: #fff2ef; --red-100: #ffe1db; --red-200: #ffc3b8; --red-300: #ff9787; --red-400: #f6634f;
+	--red-500: #ec3b2b; --red-600: #dc2a1e; --red-700: #b61f16; --red-800: #931c15; --red-900: #771b16;
+	--red-rgb: 220 42 30;
+
+	/* Amber (accent) */
+	--amber-100: #fff1cc; --amber-300: #ffd266; --amber-400: #ffc23d; --amber-500: #f7ae1b; --amber-600: #de950a; --amber-700: #a86a05;
+	--amber-rgb: 247 174 27;
+
+	/* Cream / beige (surfaces) */
+	--cream-25: #fffcf7; --cream-50: #fff8ee; --cream-100: #fff2e2; --cream-200: #fbe7cf; --cream-300: #f3d7b6; --cream-400: #e6c29a;
+
+	/* Espresso neutrals (warm, never grey-blue) */
+	--esp-0: #ffffff; --esp-50: #f7f2ee; --esp-100: #efe7e1; --esp-200: #e2d6ce; --esp-300: #cbbbb1;
+	--esp-400: #a28f86; --esp-500: #7a6660; --esp-600: #5c4a44; --esp-700: #43342f; --esp-800: #33241f; --esp-900: #241815;
+	--esp-rgb: 36 24 21;
+
+	/* Semantic */
+	--success: #15803d; --warning: #d97706; --danger: var(--red-700); --info: #2563eb;
+	--veg: #16a34a; --nonveg: #b91c1c; --egg: #ca8a04; /* food marks keep their own colours */
+
+	/* Status (bg / fg / dot). Delayed is the only status allowed to use red. */
+	--st-new-bg: #eff6ff;     --st-new-fg: #1e40af;     --st-new-dot: #3b82f6;
+	--st-cook-bg: #fff4db;    --st-cook-fg: #92400e;    --st-cook-dot: #f59e0b;
+	--st-ready-bg: #ecfdf3;   --st-ready-fg: #166534;   --st-ready-dot: #22c55e;
+	--st-served-bg: #f3f0ff;  --st-served-fg: #5b21b6;  --st-served-dot: #8b5cf6;
+	--st-late-bg: var(--red-50); --st-late-fg: var(--red-800); --st-late-dot: var(--red-600);
+
+	/* ---------------------------------------------------------------- 2. roles (components use these) */
+	--canvas: #ffffff;
+	--canvas-warm: var(--cream-50);
+	--surface: #ffffff;
+	--surface-cream: var(--cream-100);
+	--surface-cream-2: var(--cream-200);
+	--surface-red-soft: var(--red-50);
+	--surface-dark: var(--esp-900);
+
+	--border: rgb(var(--esp-rgb) / 0.08);
+	--border-strong: rgb(var(--esp-rgb) / 0.14);
+	--border-cream: var(--cream-300);
+	--border-red: rgb(var(--red-rgb) / 0.4);
+
+	--text: var(--esp-900);
+	--text-2: var(--esp-600);
+	--text-3: var(--esp-500);
+	--text-red: var(--red-700);
+	--text-amber: var(--amber-700);
+	--text-on-red: #ffffff;
+	--text-on-dark: var(--cream-50);
+
+	--action: var(--red-600);
+	--action-hover: var(--red-700);
+	--action-press: var(--red-800);
+	--grad-red: linear-gradient(180deg, var(--red-500) 0%, var(--red-600) 100%);
+	--grad-ember: linear-gradient(120deg, var(--red-600) 0%, #e8471f 60%, var(--amber-500) 140%); /* hero/promo only */
+	--ring: 0 0 0 3px rgb(var(--red-rgb) / 0.25);
+
+	/* non-red series colour for charts, bars, progress (red is for action, not decoration) */
+	--data-1: var(--esp-700);
+	--data-1-soft: rgb(var(--esp-rgb) / 0.1);
+	--data-2: var(--amber-500);
+
+	/* ---------------------------------------------------------------- 3. radius, depth, glass, type, motion */
+	--radius-xs: 5px; --radius-sm: 8px; --radius-md: 12px; --radius-lg: 18px; --radius-xl: 24px; --radius-full: 999px;
+
+	--shadow-1: 0 1px 2px rgb(var(--esp-rgb) / 0.05), 0 1px 1px rgb(var(--esp-rgb) / 0.03);
+	--shadow-2: 0 14px 30px -12px rgb(var(--esp-rgb) / 0.18), 0 4px 10px rgb(var(--esp-rgb) / 0.05);
+	--shadow-3: 0 28px 56px -18px rgb(var(--esp-rgb) / 0.28), 0 6px 14px rgb(var(--esp-rgb) / 0.06);
+	--shadow-red: 0 10px 22px -8px rgb(var(--red-rgb) / 0.55);
+	--shadow-red-lg: 0 18px 34px -10px rgb(var(--red-rgb) / 0.6);
+	--shadow-edge: 0 1px 0 var(--border); /* hairline under bars */
+
+	--glass-bg: rgba(255, 250, 243, 0.72);
+	--glass-bg-strong: rgba(255, 250, 243, 0.88);
+	--glass-border: rgba(255, 255, 255, 0.7);
+	--glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+	--glass-blur: saturate(160%) blur(16px);
+	--scrim: rgb(var(--esp-rgb) / 0.45);
+
+	--font-display: "Poppins", "Inter", "IBM Plex Sans Arabic", -apple-system, "Segoe UI", sans-serif;
+	--font-body: "Inter", "IBM Plex Sans Arabic", -apple-system, "Segoe UI", Roboto, sans-serif;
+	--font-num: "Inter", -apple-system, "Segoe UI", sans-serif;
+
+	--ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+	--ease-inout: cubic-bezier(0.65, 0, 0.35, 1);
+	--spring: linear(0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 16.7%, 1.017 20.3%, 1.043 24%, 1.035 28.2%, 1.007 36.7%, 0.998 44.6%, 1);
+	--dur-1: 120ms; --dur-2: 200ms; --dur-3: 320ms; --dur-4: 520ms;
+
+	/* ---------------------------------------------------------------- 4. legacy --rp-* tokens -> roles
+	   rpos.css reads these everywhere, so remapping them re-skins most of the app in one place. */
+	--rp-bg: var(--canvas-warm);           /* "cream replaces grey": was #f3f4f1 */
+	--rp-surface: var(--surface);
+	--rp-sunk: var(--surface-cream);
+	--rp-line: var(--border-strong);       /* solid-looking hairline on white and cream */
+	--rp-line-2: rgb(var(--esp-rgb) / 0.22);
+	--rp-ink: var(--text);
+	--rp-ink-2: var(--text-2);
+	--rp-muted: var(--text-3);
+	--rp-brand: var(--action);             /* action colour; decorative uses are re-pointed in surfaces.css */
+	--rp-brand-2: var(--action-hover);
+	--rp-brand-soft: var(--surface-red-soft);
+	--rp-gold: var(--amber-500);
+	--rp-gold-soft: var(--amber-100);
+	--rp-side: var(--surface-dark);
+	--rp-free: var(--success);
+	--rp-busy: var(--red-600);             /* only "late" uses it now */
+	--rp-billed: var(--st-cook-dot);
+	--rp-reserved: var(--st-new-dot);      /* KDS "New" legend + ticket edge; Reserved tables get violet in components.css */
+	--rp-cleaning: var(--esp-400);
+	--rp-green: var(--success);
+	--rp-red: var(--danger);
+	--rp-amber: var(--warning);
+	--rp-blue: var(--st-new-dot);
+	--rp-grey: var(--esp-400);
+	--rp-radius: var(--radius-lg);
+	--rp-radius-s: var(--radius-md);
+	--rp-shadow: var(--shadow-1);
+	--rp-font: var(--font-body);
+	--rp-ar: "IBM Plex Sans Arabic", "Inter", sans-serif;
+	--rp-card: var(--surface);
+}
+
+/* ---------------------------------------------------------------- 5. dark: espresso, never black or grey
+   Dormant until a toggle is approved (decision D5): set data-theme="dark" on .rpos to preview. */
+.rpos[data-theme="dark"] {
+	--canvas: #17100e;
+	--canvas-warm: #17100e;
+	--surface: #211714;
+	--surface-cream: #2a1e1a;
+	--surface-cream-2: #34251f;
+	--surface-red-soft: rgb(var(--red-rgb) / 0.16);
+	--surface-dark: #0f0a09;
+	--border: rgba(255, 240, 225, 0.08);
+	--border-strong: rgba(255, 240, 225, 0.14);
+	--border-cream: #3d2c25;
+	--text: #fbf3ea;
+	--text-2: #cdbfb5;
+	--text-3: #a8988e;
+	--text-red: var(--red-300);
+	--text-amber: var(--amber-400);
+	--action: var(--red-500);
+	--action-hover: var(--red-600);
+	--action-press: var(--red-700);
+	--data-1: var(--cream-300);
+	--data-1-soft: rgba(255, 240, 225, 0.1);
+	--scrim: rgba(8, 5, 4, 0.6);
+	--glass-bg: rgba(33, 23, 20, 0.72);
+	--glass-bg-strong: rgba(33, 23, 20, 0.9);
+	--glass-border: rgba(255, 240, 225, 0.08);
+	--glass-edge: inset 0 1px 0 rgba(255, 240, 225, 0.06);
+	--shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3);
+	--shadow-2: 0 14px 30px -12px rgba(0, 0, 0, 0.55), 0 4px 10px rgba(0, 0, 0, 0.25);
+	--shadow-3: 0 28px 56px -18px rgba(0, 0, 0, 0.7), 0 6px 14px rgba(0, 0, 0, 0.3);
+	--st-new-bg: rgba(59, 130, 246, 0.16);   --st-new-fg: #93c5fd;
+	--st-cook-bg: rgba(245, 158, 11, 0.16);  --st-cook-fg: #fcd34d;
+	--st-ready-bg: rgba(34, 197, 94, 0.14);  --st-ready-fg: #86efac;
+	--st-served-bg: rgba(139, 92, 246, 0.18); --st-served-fg: #c4b5fd;
+	--st-late-bg: rgb(var(--red-rgb) / 0.18); --st-late-fg: var(--red-200);
+	--rp-line-2: rgba(255, 240, 225, 0.22);
+	color-scheme: dark;
+}

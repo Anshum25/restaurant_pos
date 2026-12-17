@@ -118,13 +118,13 @@
 /* status fills are pale; on cream panels they need an edge. Inset ring: paints inside, takes no space */
 .rp-badge.ok { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--st-ready-dot) 40%, transparent); }
 .rp-badge.warn { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--st-cook-dot) 45%, transparent); }
-.rp-badge.bad { box-shadow: inset 0 0 0 1px var(--red-200); }
+.rp-badge.bad { box-shadow: inset 0 0 0 1px var(--border-red-soft); }
 .rp-badge.info { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--st-new-dot) 35%, transparent); }
 .rp-badge:not(.ok):not(.warn):not(.bad):not(.info):not(.dark) { box-shadow: inset 0 0 0 1px var(--border-strong); }
 .rp-hpill { background: var(--surface); border-color: var(--border-strong); color: var(--text-2); }
 .rp-hpill.ok { border-color: color-mix(in srgb, var(--st-ready-dot) 35%, transparent); }
 .rp-hpill.warn { border-color: color-mix(in srgb, var(--st-cook-dot) 40%, transparent); }
-.rp-hpill.bad { border-color: var(--red-200); }
+.rp-hpill.bad { border-color: var(--border-red-soft); }
 .rp-hpill.info { border-color: color-mix(in srgb, var(--st-new-dot) 30%, transparent); }
 
 /* food card badges: signature = amber fill + espresso text ("Bestseller"); cart count = red with white ring */
@@ -150,7 +150,7 @@
 /* ================================================================== totals */
 .rp-total { color: var(--text-2); }
 .rp-total b { color: var(--text-red); }
-.rp-sum .gt, .rp-psum-tot .gt { border-top-color: var(--esp-900); color: var(--text); }
+.rp-sum .gt, .rp-psum-tot .gt { border-top-color: var(--text); color: var(--text); }
 .rp-psum-tot .gt > :last-child { color: var(--text-red); } /* only money to collect is red; .rp-sum also shows profit */
 .rp-sum .neg { color: var(--danger); }
 .rp-psum-tot .tax { color: var(--text-3); }
@@ -206,8 +206,8 @@
 .rp-kot.late .timer { color: var(--text-red); }
 /* Every ticket carries one big action; a wall of solid red would drown the one signal that matters on this
    screen (late). Ticket buttons are secondary; solid red stays for late tickets and the online-orders alert. */
-.rp-kot-f .rp-btn.primary, .rp-kot-f .rp-btn.green { background: var(--surface-red-soft); color: var(--text-red); border-color: var(--red-100); box-shadow: none; }
-.rp-kot-f .rp-btn.primary:hover, .rp-kot-f .rp-btn.green:hover { background: var(--red-100); border-color: var(--red-200); box-shadow: none; }
+.rp-kot-f .rp-btn.primary, .rp-kot-f .rp-btn.green { background: var(--surface-red-soft); color: var(--text-red); border-color: var(--surface-red-press); box-shadow: none; }
+.rp-kot-f .rp-btn.primary:hover, .rp-kot-f .rp-btn.green:hover { background: var(--surface-red-press); border-color: var(--border-red-soft); box-shadow: none; }
 .rp-kot.late .rp-kot-f .rp-btn.primary, .rp-kot.late .rp-kot-f .rp-btn.green { background: var(--grad-red); color: var(--text-on-red); border-color: transparent; box-shadow: var(--shadow-red); }
 .rp-kot-i .q, .rp-inc-i .q { color: var(--text); }
 .rp-kot-i .nt, .rp-inc-i small.nt, .rp-online small.nt, .rp-online-acc b { color: var(--text-red); }
@@ -228,7 +228,7 @@
 .rp-ritem.on, .rp-ritem.on:hover { background: var(--surface); box-shadow: var(--shadow-1); }
 .rp-ritem.on .t b { color: var(--text-red); }
 .rp-ritem::before { background: var(--action); }
-.rp-ritem .t i.nw { background: var(--amber-100); color: var(--text-amber); }
+.rp-ritem .t i.nw { background: var(--surface-amber); color: var(--st-cook-fg); } /* text-amber on amber-100 is 3.96:1 */
 .rp-ritem .t i.erp { background: var(--st-new-bg); color: var(--st-new-fg); }
 @media (hover: hover) { .rp-rgrp .h:not(.static):hover { background: var(--surface-cream-2); color: var(--text-2); } }
 .rp-msub-i:hover { background: var(--surface-cream-2); }
@@ -365,8 +365,8 @@
    rpos_ksa.js and rpos_cash.js inject their own <style> after the theme loads, so these carry .rpos
    to outrank them. */
 .rpos .ks-now { background: var(--state-hover); border-color: var(--border); }
-.rpos .ks-alert { background: var(--amber-100); color: var(--st-cook-fg); }
-.rpos .ks-step.cur .ks-dot { box-shadow: 0 0 0 4px var(--red-100); }
+.rpos .ks-alert { background: var(--surface-amber); color: var(--st-cook-fg); }
+.rpos .ks-step.cur .ks-dot { box-shadow: 0 0 0 4px var(--surface-red-press); }
 .rpos .rp-recon .ok { color: var(--success); }
 .rpos .rp-recon .bad { color: var(--danger); }
 .rpos .rp-cc-grid label { border-color: var(--border-strong); background: var(--surface); }

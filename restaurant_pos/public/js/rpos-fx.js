@@ -1,5 +1,5 @@
 // RPOS theme "Ember & Cream": optional effects layer (see public/css/rpos-theme/motion.css).
-// Decoration only. It sets data-fx-in / data-fx-hold, --i, and the classes fx-added / fx-bump / fx-pop, writes
+// Decoration only. It sets data-fx-in, --i, and the classes fx-added / fx-bump / fx-pop, writes
 // in-between numbers while a total counts up (the final text is always the one RPOS rendered), and makes one
 // aria-hidden, fixed, click-through ghost image for fly-to-cart that removes itself. It reads no data and calls
 // nothing in RPOS. If this file fails to load, RPOS works exactly the same, just without these effects.
@@ -64,8 +64,7 @@
 		if (!q || Number(q.textContent) <= before) return; // options dialog opened instead, or nothing added
 		flash(card, "fx-added");
 		flash(q, "fx-bump");
-		const phone = root.classList.contains("rp-phone");
-		const target = phone ? root.querySelector(".rp-mbar .n") : root.querySelector(".rp-cart .rp-total b");
+		const target = root.querySelector(root.classList.contains("rp-phone") ? ".rp-mbar .n" : ".rp-cart .rp-total b");
 		fly(card.querySelector("img.ph, .ph"), target);
 	}
 
@@ -104,8 +103,7 @@
 		if (counting || !root) return;
 		const el = root.querySelector(".rp-cart .rp-total b");
 		const h = root.querySelector(".rp-cart-h h3");
-		const text = el ? el.textContent : null;
-		const order = h ? h.textContent : null;
+		const text = el ? el.textContent : null, order = h ? h.textContent : null;
 		if (el && last_total !== null && order === last_order && text !== last_total) count(el, last_total);
 		last_total = text;
 		last_order = order;
@@ -127,21 +125,25 @@
 	}
 	setInterval(attach, 1000);
 	attach();
-	// capture phase: runs before RPOS's own click handler re-renders the grid
+	// capture phase: runs before RPOS's own click handler re-renders the grid; window (bubble): runs after it
+	let pending = null;
 	document.addEventListener("click", (e) => {
 		const t = e.target && e.target.closest ? e.target : null;
 		if (!t || !root || !root.contains(t)) return;
 		if (t.closest(ENTER)) enter_until = performance.now() + 1500;
 		const item = t.closest(".rp-item[data-a='add']:not(.na)");
-		if (!item) return;
-		const q = item.querySelector(".qtyb");
-		const id = item.dataset.i, before = q ? Number(q.textContent) : 0;
-		later(() => after_add(id, before));
+		const q = item && item.querySelector(".qtyb");
+		pending = item ? { id: item.dataset.i, before: q ? Number(q.textContent) : 0 } : null;
 	}, true);
-	document.addEventListener("pointerdown", (e) => {
-		const items = e.target && e.target.closest && e.target.closest(".rp-items");
-		if (!items) return;
-		items.setAttribute("data-fx-hold", "");
-		later(() => items.removeAttribute("data-fx-hold"), 450); // RPOS keeps the .rp-items element, only its cards change
-	}, true);
+	window.addEventListener("click", () => {
+		if (!pending || !root) return;
+		const p = pending; pending = null;
+		// the rebuilt card under the finger must not replay its hover lift: hold its transitions for two frames
+		const card = root.querySelector(`.rp-item[data-i="${CSS.escape(p.id)}"]`);
+		if (card) {
+			card.classList.add("fx-new");
+			requestAnimationFrame(() => requestAnimationFrame(() => card.classList.remove("fx-new")));
+		}
+		after_add(p.id, p.before);
+	});
 })();

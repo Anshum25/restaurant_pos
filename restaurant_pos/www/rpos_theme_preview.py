@@ -16,7 +16,7 @@ import frappe
 no_cache = 1
 sitemap = 0
 
-THEME = ("tokens", "base", "surfaces", "components")
+THEME = ("tokens", "base", "surfaces", "components", "motion", "frappe-overrides")
 STATES = (
     ("rest", "Rest"),
     ("hover", "Hover"),

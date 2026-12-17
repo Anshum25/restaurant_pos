@@ -1,0 +1,90 @@
+/* RPOS theme "Ember & Cream" · Frappe's own UI while the POS is open: the freeze overlay (every API call),
+   frappe.msgprint and frappe.confirm dialogs and their backdrop. These live outside .rpos (appended to <body>),
+   so everything here is scoped to body[data-route="rpos"]; the rest of the Desk is untouched. tokens.css
+   declares its tokens for these elements too. Colour, radius, shadow and font family only: Frappe's spacing
+   and sizes stay as they are. !important appears twice, only where Frappe itself uses !important (pressed primary, focus ring). */
+
+/* ---------------------------------------------------------------- backdrop and freeze */
+body[data-route="rpos"] .modal-backdrop.show {
+	opacity: 1; /* Frappe fades a grey backdrop to .5; the tint lives in the colour instead */
+	background-color: var(--scrim);
+	-webkit-backdrop-filter: blur(6px);
+	backdrop-filter: blur(6px);
+}
+/* every API call freezes the screen: cream wash, no blur (it flashes on each call) */
+body[data-route="rpos"] #freeze { background-color: var(--canvas-warm); }
+body[data-route="rpos"] #freeze .freeze-message-container {
+	background-color: var(--surface-cream);
+	color: var(--text);
+	font-family: var(--font-display);
+	font-weight: 600;
+	letter-spacing: -0.015em;
+}
+
+/* ---------------------------------------------------------------- dialogs */
+body[data-route="rpos"] .modal .modal-content {
+	background-color: var(--surface);
+	color: var(--text);
+	font-family: var(--font-body);
+	border-color: var(--border);
+	border-radius: var(--radius-xl);
+	box-shadow: var(--shadow-3);
+}
+body[data-route="rpos"] .modal .modal-header {
+	background: var(--canvas-warm);
+	border-bottom-color: var(--border-cream);
+	border-start-start-radius: calc(var(--radius-xl) - 1px);
+	border-start-end-radius: calc(var(--radius-xl) - 1px);
+}
+body[data-route="rpos"] .modal .modal-header .modal-title {
+	font-family: var(--font-display);
+	font-weight: 700;
+	letter-spacing: -0.015em;
+	color: var(--text);
+}
+body[data-route="rpos"] .modal .modal-footer {
+	background: var(--canvas-warm);
+	border-top-color: var(--border-cream);
+	border-end-start-radius: calc(var(--radius-xl) - 1px);
+	border-end-end-radius: calc(var(--radius-xl) - 1px);
+}
+body[data-route="rpos"] .modal .msgprint { color: var(--text-2); }
+body[data-route="rpos"] .modal .msgprint a:not(.btn) { color: var(--text-red); }
+body[data-route="rpos"] .modal .btn-modal-close { color: var(--text-2); border-radius: var(--radius-md); }
+body[data-route="rpos"] .modal .btn-modal-close:hover { background-color: var(--state-hover); color: var(--text); }
+
+/* buttons: Yes / OK = red primary, No / Cancel = white secondary */
+body[data-route="rpos"] .modal .btn {
+	font-family: var(--font-display);
+	font-weight: 600;
+	border-radius: var(--radius-md);
+	transition: background-color var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out), transform var(--dur-3) var(--spring);
+}
+body[data-route="rpos"] .modal .btn-primary {
+	background: var(--grad-red);
+	border-color: transparent;
+	color: var(--text-on-red);
+	box-shadow: var(--shadow-red), inset 0 1px 0 rgb(255 255 255 / 0.22);
+}
+body[data-route="rpos"] .modal .btn-primary:hover { background: var(--action-hover); color: var(--text-on-red); }
+/* !important: Frappe's ".btn.btn-primary:active" forces a near-black fill and grey text with !important */
+body[data-route="rpos"] .modal .btn-primary:active { background-image: none; background-color: var(--action-press) !important; color: var(--text-on-red) !important; }
+body[data-route="rpos"] .modal :is(.btn-secondary, .btn-default) {
+	background: var(--surface);
+	border: 1px solid var(--border-strong);
+	color: var(--text);
+}
+body[data-route="rpos"] .modal :is(.btn-secondary, .btn-default):hover { background: var(--state-hover); }
+body[data-route="rpos"] .modal .btn:active { transform: scale(0.97); }
+/* !important on box-shadow: Frappe's focus ring on .btn uses !important; ours is the outline */
+body[data-route="rpos"] .modal .btn:focus-visible { outline: 2px solid rgb(var(--red-rgb) / 0.6); outline-offset: 2px; box-shadow: none !important; }
+body[data-route="rpos"] .modal .btn-primary:focus-visible { outline-color: var(--amber-500); }
+
+/* the dialog rises 12px with the spring instead of Frappe's 50px slide */
+body[data-route="rpos"] .modal.fade .modal-dialog { transform: translateY(12px); transition: transform var(--dur-3) var(--spring); }
+body[data-route="rpos"] .modal.show .modal-dialog { transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+	body[data-route="rpos"] .modal.fade .modal-dialog, body[data-route="rpos"] .modal .btn { transition: none; }
+	body[data-route="rpos"] .modal.fade .modal-dialog { transform: none; }
+}

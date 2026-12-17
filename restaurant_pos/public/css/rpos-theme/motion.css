@@ -3,7 +3,7 @@
    Budget: animates transform, opacity, filter, background-position and custom properties; box-shadow changes
    only on hover. transform is used for hover / press / entrance only, never to place anything, so no box
    moves or changes size. Entrances and add-to-cart effects need rpos-fx.js, which sets data-fx-in, --i,
-   .fx-added, .fx-bump and .fx-pop; without it the UI is exactly the same, just without those effects. */
+   .fx-new, .fx-added, .fx-bump and .fx-pop; without it the UI is exactly the same, just without those effects. */
 
 /* ================================================================== transitions */
 .rp-btn, .rp-pill, .rp-opt, .rp-type, .rp-ptile, .rp-pbtn, .rp-fcard, .rp-seg button, .rp-qty button, .rp-lang button,
@@ -26,9 +26,9 @@
 .rp-item .pr { transition: color var(--dur-2) var(--ease-out); }
 .rp-item .sig { transition: transform var(--dur-3) var(--spring); }
 .rpos .rp-check input[type="checkbox"] { transition: background-color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out); }
-/* the grid is rebuilt on every tap (rpos.js re-renders it): rpos-fx.js holds transitions off for that moment,
-   so the card under the finger does not replay its lift */
-.rp-items[data-fx-hold] .rp-item, .rp-items[data-fx-hold] .rp-item * { transition: none; }
+/* the grid is rebuilt on every tap (rpos.js re-renders it): rpos-fx.js marks the new card under the finger
+   for two frames, so it does not replay its lift. (Marking the whole grid restyled all 100+ cards: measured.) */
+.rp-item.fx-new, .rp-item.fx-new * { transition: none; }
 
 /* ================================================================== press (every pointer, incl. touch) */
 .rp-btn:active:not([disabled]), .rp-pill:active, .rp-opt:active:not(:disabled), .rp-type:active:not([disabled]),
@@ -62,6 +62,9 @@
 	}
 	.rp-btn:hover .rp-i-send, .rp-btn:hover .rp-i-chevron, .rpos.rp-phone .rp-mbar:hover .rp-i-chevron { transform: translateX(4px); }
 	[dir="rtl"] .rp-btn:hover .rp-i-send, [dir="rtl"] .rp-btn:hover .rp-i-chevron { transform: translateX(-4px); }
+	/* KDS ticket buttons are secondary (components.css) except on a late ticket: no shine layer on them */
+	.rp-kot:not(.late) .rp-kot-f .rp-btn:is(.primary, .green):not([disabled]),
+	.rp-kot:not(.late) .rp-kot-f .rp-btn:is(.primary, .green):not([disabled]):is(:hover, :active) { background-image: none; transform: none; }
 
 	/* ghost / icon buttons: the icon grows a touch */
 	.rp-btn.ghost:hover .rp-ic, .rp-btn.icon:hover .rp-ic, .rp-x:hover .rp-ic { transform: scale(1.08); }
@@ -73,7 +76,6 @@
 		transform: translateY(-4px); /* spec says 6px; .rp-items has 4px top padding, so more clips the first row */
 		box-shadow: var(--shadow-2);
 		border-color: var(--border-red);
-		will-change: transform;
 	}
 	.rp-item::after {
 		content: "";
@@ -99,7 +101,7 @@
 	}
 
 	/* order tickets and table cards: small lift; table cards also ignite */
-	.rp-tcard:hover, .rp-mcard:hover { transform: translateY(-2px); box-shadow: var(--shadow-2); will-change: transform; }
+	.rp-tcard:hover, .rp-mcard:hover { transform: translateY(-2px); box-shadow: var(--shadow-2); }
 	.rp-tcard:hover:active, .rp-mcard:hover:active { transform: scale(0.98); transition-duration: var(--dur-1); }
 	.rp-tcard::after {
 		content: "";

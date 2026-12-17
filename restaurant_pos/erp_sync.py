@@ -30,7 +30,7 @@ def _guard(label, doc, fn, *args):
 	frappe.db.savepoint("rpos_erp")
 	try:
 		return _as_system(fn, *args), None
-	except Exception as e:
+	except Exception:
 		frappe.db.rollback(save_point="rpos_erp")
 		frappe.clear_messages()
 		# staff never see ERPNext's own messages: the reason goes to the Error Log, the screen gets a plain note

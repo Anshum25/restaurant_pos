@@ -27,9 +27,9 @@ frappe.pages["rpos"].on_page_load = function (wrapper) {
 	const rp_build = window._version_number;
 	window._version_number = `${rp_build}-${frappe.boot.rpos_asset_v || moment().format("YYYYMMDDHH")}`;
 	frappe.require(
-		["/assets/restaurant_pos/css/rpos.css", ...RP_THEME_CSS, "/assets/restaurant_pos/js/rpos_back.js", "/assets/restaurant_pos/js/rpos_ops.js", "/assets/restaurant_pos/js/rpos_import.js", "/assets/restaurant_pos/js/rpos_opening.js", "/assets/restaurant_pos/js/rpos_eatapp.js", "/assets/restaurant_pos/js/rpos_moyasar.js", "/assets/restaurant_pos/js/rpos_ksa.js", "/assets/restaurant_pos/js/rpos_stock.js", "/assets/restaurant_pos/js/rpos_cash.js", "/assets/restaurant_pos/js/rpos_guest.js", "/assets/restaurant_pos/js/rpos_daily.js", "/assets/restaurant_pos/js/rpos-fx.js"],
+		["/assets/restaurant_pos/css/rpos.css", ...RP_THEME_CSS, "/assets/restaurant_pos/js/rpos_back.js", "/assets/restaurant_pos/js/rpos_ops.js", "/assets/restaurant_pos/js/rpos_import.js", "/assets/restaurant_pos/js/rpos_opening.js", "/assets/restaurant_pos/js/rpos_eatapp.js", "/assets/restaurant_pos/js/rpos_moyasar.js", "/assets/restaurant_pos/js/rpos_ksa.js", "/assets/restaurant_pos/js/rpos_stock.js", "/assets/restaurant_pos/js/rpos_cash.js", "/assets/restaurant_pos/js/rpos_guest.js", "/assets/restaurant_pos/js/rpos_crm.js", "/assets/restaurant_pos/js/rpos_daily.js", "/assets/restaurant_pos/js/rpos-fx.js"],
 		() => {
-			Object.assign(RPOS.prototype, window.RPOSBack || {}, window.RPOSOps || {}, window.RPOSImport || {}, window.RPOSOpening || {}, window.RPOSEatApp || {}, window.RPOSMoyasar || {}, window.RPOSKsa || {}, window.RPOSStock || {}, window.RPOSCash || {}, window.RPOSGuest || {}, window.RPOSDaily || {});
+			Object.assign(RPOS.prototype, window.RPOSBack || {}, window.RPOSOps || {}, window.RPOSImport || {}, window.RPOSOpening || {}, window.RPOSEatApp || {}, window.RPOSMoyasar || {}, window.RPOSKsa || {}, window.RPOSStock || {}, window.RPOSCash || {}, window.RPOSGuest || {}, window.RPOSCrm || {}, window.RPOSDaily || {});
 			wrapper.rpos = new RPOS(wrapper);
 		}
 	);
@@ -1812,6 +1812,7 @@ class RPOS {
 		if (!c) return;
 		const o = await this.call("save_order", this.save_args({ customer: c }));
 		this.show_order(o);
+		if (this.guest_alert) this.guest_alert(c); // allergies on the guest profile (rpos_crm.js)
 	}
 	pick_customer(required) {
 		return new Promise((resolve) => {
@@ -2036,7 +2037,8 @@ class RPOS {
 				${this.loyalty_block ? this.loyalty_block(b) : ""}
 			</div>
 			<div class="rp-psum-act">
-				<button class="rp-btn sm ${b.discount_amount ? "on" : ""}" data-disc>${icon("percent")} ${b.discount_amount ? __("Change discount") : __("Discount")}</button>
+				${b.coupon_code ? "" : `<button class="rp-btn sm ${b.discount_amount ? "on" : ""}" data-disc>${icon("percent")} ${b.discount_amount ? __("Change discount") : __("Discount")}</button>`}
+				${this.coupon_btn ? this.coupon_btn(b) : ""}
 				${this.boot.outlet.has_tip_account ? `<button class="rp-btn sm ${b.tip_amount ? "on" : ""}" data-tip>${icon("gift")} ${__("Tip")}</button>` : ""}
 				${b.order_type === "Dine-in" && this.boot.outlet.service_charge_percent ? `<button class="rp-btn sm ${b.apply_service_charge ? "on" : ""}" data-svc>${__("Service charge")}</button>` : ""}
 				<button class="rp-btn sm" data-print>${icon("printer")} ${__("Print bill")}</button>
@@ -2181,6 +2183,7 @@ class RPOS {
 		});
 		// card gateway (rpos_moyasar.js): hands the draft bill over to the Moyasar card / QR flow
 		if (this.loyalty_bind) this.loyalty_bind(m, () => b, refresh); // loyalty points (rpos_guest.js)
+		if (this.coupon_bind) this.coupon_bind(m, () => b, refresh); // coupons and vouchers (rpos_crm.js)
 		if (this.moyasar_bind) this.moyasar_bind(m, () => b);
 	}
 	discount_modal(b, apply) {

@@ -111,6 +111,7 @@ window.RPOSOps = {
 				${b.change_amount ? `<div class="kv"><span>${bi("Change", "الباقي")}</span><span>${n2(b.change_amount)}</span></div>` : ""}
 				${this.loyalty_receipt_html ? this.loyalty_receipt_html(b) : ""}<div class="dash"></div>` : ""}
 			${paid && b.refunded_amount ? `<div class="kv"><span>${bi("Refunded", "مسترد")}</span><span>-${n2(b.refunded_amount)}</span></div><div class="dash"></div>` : ""}
+			${paid && this.feedback_receipt_html ? this.feedback_receipt_html(b) : ""}
 			${paid && k.qr ? `<div class="qr"><img src="${k.qr}" alt="ZATCA QR"><small>${k.qr_phase === 2 ? __("ZATCA e-invoice") : __("ZATCA QR")}${k.icv ? " · ICV " + esc(k.icv) : ""}</small></div>` : ""}
 			<div class="foot">${(o.bill_footer || __("Thank you for dining with us")).split("\n").map((l, i) => (i ? `<small>${esc(l)}</small>` : esc(l))).join("")}</div>
 			${reprint ? `<div class="dup">${__("COPY")} · نسخة</div>` : ""}`;
@@ -765,6 +766,9 @@ window.RPOSOps = {
 			]],
 			[__("Customers"), [
 				["customers", "star", __("Customers & loyalty"), __("Profiles, history, points")],
+				["coupons", "gift", __("Coupons & vouchers"), __("Codes guests give at payment")],
+				["campaigns", "send", __("Campaigns"), __("Birthday, anniversary, win-back offers")],
+				["feedback", "star", __("Feedback & complaints"), __("Ratings and complaints to resolve")],
 			]],
 			[__("Organisation"), [
 				admin ? ["branches", "home", __("Branches"), __("Restaurants / outlets")] : null,
@@ -840,6 +844,9 @@ window.RPOSOps = {
 			wastage: () => this.master_wastage($body),
 			qr: () => this.master_qr && this.master_qr($body),
 			customers: () => this.master_customers && this.master_customers($body),
+			coupons: () => this.master_coupons && this.master_coupons($body),
+			campaigns: () => this.master_campaigns && this.master_campaigns($body),
+			feedback: () => this.master_feedback && this.master_feedback($body),
 			platforms: () => this.master_platforms && this.master_platforms($body),
 			stockuse: () => this.master_stockuse($body),
 			import: () => this.master_import($body),

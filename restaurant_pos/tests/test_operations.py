@@ -14,6 +14,9 @@ class TestOperations(base.RPOSTestCase):
 	def setUpClass(cls):
 		super().setUpClass()
 		operations.ensure_cash_reasons()
+		# delivery tickets are held during prayer: the result must not depend on the time of day
+		frappe.db.set_single_value("RPOS Settings", "prayer_automation", 0)
+		frappe.clear_document_cache("RPOS Settings", "RPOS Settings")
 		frappe.db.delete("RPOS Day End", {"outlet": cls.outlet.name})
 
 	def _takeaway(self, order_type="Takeaway"):

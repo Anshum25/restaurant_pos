@@ -436,7 +436,8 @@ def get_boot():
 			"user": frappe.session.user,
 		},
 		"pin_length": PIN_LENGTH,
-		"discount_reasons": frappe.get_all("RPOS Discount Reason", pluck="name"),
+		# "Coupon" is set by crm.py when a code is applied, never picked by hand
+		"discount_reasons": frappe.get_all("RPOS Discount Reason", filters={"name": ["!=", "Coupon"]}, pluck="name"),
 		"stations": frappe.get_all("RPOS Kitchen Station", fields=["name", "station_type", "color"]),
 		"shift": _open_shift(o.name),
 		"pending_requests": frappe.db.count("RPOS Material Request", {"outlet": o.name, "status": "Pending"})
@@ -1851,9 +1852,10 @@ def _apply_totals(bill, si):
 
 @frappe.whitelist()
 def make_bill(token, order, rows=None, bill=None, discount_type=None, discount_value=0, discount_reason=None,
-			  manager_pin=None, tip_amount=0, customer=None, apply_service_charge=1, loyalty_points=None):
+			  manager_pin=None, tip_amount=0, customer=None, apply_service_charge=1, loyalty_points=None, coupon=None):
 	"""Create or refresh the draft bill that is being paid. Only called from the Pay screen.
-	`rows` = [{row, qty}] for split-by-item; default = everything unbilled."""
+	`rows` = [{row, qty}] for split-by-item; default = everything unbilled.
+	`coupon` = a coupon / voucher code (crm.py): it replaces any manual discount. None keeps the bill's coupon, "" removes it."""
 	staff = _staff(token, CASHIER)
 	o = _outlet()
 	doc = _get_order_locked(order)
@@ -1905,6 +1907,18 @@ def make_bill(token, order, rows=None, bill=None, discount_type=None, discount_v
 	if not b.items:
 		frappe.throw(_("Nothing left to bill on this order"))
 
+	# a coupon is its own approval: it sets the discount (crm.coupon_for_bill checks dates, uses, guest, minimum)
+	from restaurant_pos import crm
+
+	coupon_code = None
+	use_coupon = (b.get("coupon_code") if coupon is None else coupon) if crm.schema_ready() else None
+	if use_coupon:
+		gross = sum(flt(i.amount) for i in b.items)
+		discount_type, discount_value, coupon_code, discount_reason = crm.coupon_for_bill(
+			use_coupon, customer or doc.customer or o.customer, o, gross)
+	elif discount_reason == crm.COUPON_REASON and discount_type and flt(discount_value):
+		frappe.throw(_("Enter the coupon code instead"))
+
 	# discount permission
 	discount_value = flt(discount_value)
 	approver = None
@@ -1923,7 +1937,7 @@ def make_bill(token, order, rows=None, bill=None, discount_type=None, discount_v
 		if same_as_before:
 			approver = b.discount_approved_by
 		cap = flt(_settings().get("max_discount_amount_without_pin"))
-		if not approver and (pct > flt(_settings().max_discount_without_pin) or (cap and flt(disc_amount, 2) > cap)):
+		if not approver and not coupon_code and (pct > flt(_settings().max_discount_without_pin) or (cap and flt(disc_amount, 2) > cap)):
 			approver = _verify_manager(manager_pin, staff)
 	else:
 		discount_type, discount_value, discount_reason = None, 0, None
@@ -1951,6 +1965,8 @@ def make_bill(token, order, rows=None, bill=None, discount_type=None, discount_v
 	)
 	if loyalty_points is not None:  # None = keep what the bill had; 0 = use no points
 		b.loyalty_points = max(cint(loyalty_points), 0)
+	if b.meta.has_field("coupon_code"):
+		b.coupon_code = coupon_code
 	si = build_invoice(b, o)
 	_apply_totals(b, si)
 	b.save(ignore_permissions=True)
@@ -2008,6 +2024,14 @@ def get_bill(bill):
 	from restaurant_pos import loyalty
 
 	d["loyalty"] = loyalty.receipt(b)
+	if b.status in ("Paid", "Refunded"):
+		from restaurant_pos import crm
+
+		url = crm.feedback_link(b.name)
+		if url:
+			from restaurant_pos.qr_order import _qr_svg
+
+			d["feedback"] = {"url": url, "qr": _qr_svg(url)}
 	return d
 
 
@@ -2111,6 +2135,11 @@ def _settle(staff, bill, payments, idempotency_key=None, extra_modes=None, requi
 			left -= cut
 	if any(p["is_credit"] for p in pays) and b.customer == o.customer:
 		frappe.throw(_("Choose a named customer for credit / house-account bills."))
+	from restaurant_pos import crm
+
+	crm.check_credit(b.customer, o.company, sum(p["amount"] for p in pays if p["is_credit"]))
+	if crm.schema_ready():
+		crm.recheck_at_settle(b, o)
 
 	_split_tip(pays, flt(b.tip_amount))
 

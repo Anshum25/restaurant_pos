@@ -70,7 +70,7 @@ window.RPOSGuest = {
 		const m = this.modal({
 			title: p.customer_name,
 			wide: true,
-			body: `<div class="rp-grid2"><div>
+			body: `${this.crm_profile_html ? this.crm_profile_html(p) : ""}<div class="rp-grid2"><div>
 				${p.mobile_no ? kv(__("Mobile"), esc(p.mobile_no)) : ""}
 				${kv(__("Visits"), p.visits)}${kv(__("Total spent"), this.fmt(p.spent))}${kv(__("Average bill"), this.fmt(p.avg_bill))}
 				${kv(__("Last visit"), p.last_visit ? this.d(p.last_visit) : "—")}
@@ -89,6 +89,12 @@ window.RPOSGuest = {
 					<td><button class="rp-btn sm" data-bill="${esc(b.name)}">${icon("receipt")}</button></td></tr>`).join("")}</tbody></table>` : `<small class="rp-muted">${__("No bills yet")}</small>`}`,
 			footer: this.order && this.order.customer === customer ? "" : "",
 		});
+		if (this.crm_profile_bind) {
+			this.crm_profile_bind(m, p, () => {
+				m.close(true);
+				this.customer_profile(customer);
+			});
+		}
 		m.$.on("click", "[data-bill]", async (e) => {
 			const b = await this.call("get_bill", { bill: e.currentTarget.dataset.bill });
 			m.close(true);

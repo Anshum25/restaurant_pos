@@ -115,6 +115,12 @@ window.RPOSDaily = {
 				["dues", "user", __("Due payments"), __("Collect bills on account"), "pay"],
 				["dayend", "lock", __("Day end"), __("Check, close and review days"), "manage"],
 			]],
+			[__("Customers (CRM)"), [
+				["customers", "user", __("Customers & loyalty"), __("Profiles, history, points"), "manage"],
+				["coupons", "gift", __("Coupons & vouchers"), __("Codes guests give at payment"), "manage"],
+				["campaigns", "send", __("Campaigns"), __("Birthday, anniversary, win-back offers"), "manage"],
+				["feedback", "star", __("Feedback & complaints"), __("Ratings and complaints to resolve"), "manage"],
+			]],
 			[__("Run the back office"), [
 				["stockcount", "layers", __("Stock count"), __("Count, compare, approve"), "manage"],
 				["reorder", "refresh", __("What to order"), __("Suggestions from real usage"), "manage"],
@@ -122,6 +128,7 @@ window.RPOSDaily = {
 				["requests", "clipboard", __("Requests"), __("Material requests"), "manage"],
 				["menu", "book", __("Menu"), __("Dishes, recipes and prices"), "manage"],
 				["reports", "chart", __("Reports"), __("Sales, stock, tax and audit"), "manage"],
+				["masters", "layers", __("Masters"), __("Configuration & staff"), "manage"],
 			]],
 		];
 		$b.html(`<div class="rp-hub">${groups.map(([g, list]) => {

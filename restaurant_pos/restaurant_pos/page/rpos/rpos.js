@@ -175,6 +175,12 @@ const RP_NAV = [
 		["dues", __("Due payments"), "user", "pay"],
 		["dayend", __("Day end"), "lock", "manage"],
 	]],
+	[__("Customers (CRM)"), [
+		["customers", __("Customers & loyalty"), "user", "manage"],
+		["coupons", __("Coupons & vouchers"), "gift", "manage"],
+		["campaigns", __("Campaigns"), "send", "manage"],
+		["feedback", __("Feedback & complaints"), "star", "manage"],
+	]],
 	[__("Back office"), [
 		["menu", __("Menu"), "book", "manage"],
 		["requests", __("Requests"), "clipboard", "manage", "requests"],
@@ -691,7 +697,8 @@ class RPOS {
 		if (!$s.length) return;
 		// takeaway / delivery orders belong to "Point of sale"; table orders to "Floors & tables"
 		const order_tab = this.order && this.order.order_type && this.order.order_type !== "Dine-in" ? "pos" : "floor";
-		const cur = { order: order_tab, users: "masters" }[this.screen] || this.screen;
+		const crm = ["customers", "coupons", "campaigns", "feedback"].includes(this._mkey) ? this._mkey : "masters"; // CRM lists open inside Masters
+		const cur = { order: order_tab, users: "masters", masters: crm }[this.screen] || this.screen;
 		const b = this.badges || {};
 		const badge = (k) => {
 			const v = k === "requests" ? b.requests ?? this.boot.pending_requests : b[k];
@@ -768,6 +775,10 @@ class RPOS {
 			users: () => this.go_users(),
 			settings: () => this.go_settings(),
 			masters: () => this.go_masters(),
+			customers: () => this.go_masters("customers"),
+			coupons: () => this.go_masters("coupons"),
+			campaigns: () => this.go_masters("campaigns"),
+			feedback: () => this.go_masters("feedback"),
 			dashboard: () => this.go_dashboard(),
 			hub: () => this.go_hub(),
 			live: () => this.go_live(),

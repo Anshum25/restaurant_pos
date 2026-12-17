@@ -815,6 +815,7 @@ window.RPOSOps = {
 	},
 	open_master(key) {
 		this._mkey = key;
+		this.render_side();
 		const item = this.masters_nav().flatMap(([, items]) => items).find((x) => x[0] === key);
 		if (!item) return;
 		this.$root.find(".rp-msub-i").each((i, el) => { el.classList.toggle("on", el.dataset.mk === key); });

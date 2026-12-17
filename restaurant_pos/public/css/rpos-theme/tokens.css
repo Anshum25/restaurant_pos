@@ -22,6 +22,7 @@ body[data-route="rpos"] :is(.modal, .modal-backdrop, #freeze) {
 	--esp-0: #ffffff; --esp-50: #f7f2ee; --esp-100: #efe7e1; --esp-200: #e2d6ce; --esp-300: #cbbbb1;
 	--esp-400: #a28f86; --esp-500: #7a6660; --esp-600: #5c4a44; --esp-700: #43342f; --esp-800: #33241f; --esp-900: #241815;
 	--esp-rgb: 36 24 21;
+	--white-rgb: 255 255 255; /* highlights and overlays on red and dark fills */
 
 	/* Semantic */
 	--success: #15803d; --warning: #d97706; --danger: var(--red-700); --info: #2563eb;

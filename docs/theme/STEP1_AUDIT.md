@@ -273,3 +273,20 @@ Playwright (Python 1.58) and its Chromium are installed and ready. No local site
 - Hover still costs about 240ms of jank over a 2-second sweep across 108 cards on a 4× slowed CPU. If a real terminal struggles, the next things to drop are the card shadow transition and the photo zoom.
 
 **Verified:** the same 5 screens × 2 widths give the same counts, with 0 vertical moves or height changes. The fx behaviour tests pass in normal and reduced motion. ruff 0.14.10, compileall and `node --check` pass. `rpos-fx.js` is 149 lines.
+
+## 8. Self-review gate (master prompt §10)
+
+These scores come from scanning the computed styles of every element on the 5 harness screens (1366 wide), plus the measurements in §7e.
+
+| # | Check | Score | Evidence / what was fixed |
+|---|---|:-:|---|
+| 1 | Layout identical (50% overlay) | 2 | 0 vertical moves or height changes on 5 screens × 2 widths; the overlay shows every box in place. Only text widths inside their own boxes differ (Poppins / tabular digits). |
+| 2 | Red only for actions, selection, cart, totals; amber under 5%, never small text | 2 | Red text appears only on actions, selected tiles, totals and late/danger states (late, sold out, allergy notes, negative KPI deltas). Amber covers 0–0.8% of each screen, with 0 amber small text. Red icons appear only on actions and selected tiles. |
+| 3 | Warm neutrals, no cold grey | 2 | No cold grey neutral. The only blue/green/violet tints are the status palette (New, Ready, Reserved). 0 pure black. |
+| 4 | Hover (desktop) and press (touch) on every card type | 2 | Fixed in this pass: floor-plan tables (press, outside edit mode only), waiting-list rows, user cards, phone cart bar, prayer-bar button, scroll arrows. Pills and floor tabs have hover colour and press, but no lift (clipped row). |
+| 5 | transform/opacity only, 60fps, reduced motion | 1 | Only transform, opacity, filter, background-position, and box-shadow on hover are animated. Reduced motion turns everything off. Not a solid 60fps: with 108 cards on a 4× slowed CPU, a hover sweep adds about 240ms of jank over 2s (§7e). Next to drop if a terminal struggles: the card shadow transition, then the photo zoom. |
+| 6 | All numbers tabular | 1 | Added in this pass: KPI deltas, occupancy %, payment tile amount. Left proportional on purpose: the header prayer time (tabular widened it and moved the header items next to it), table-plan guest/minute labels (they would ellipsize on small round tables), and waiting-list minutes (they moved the badge). The no-movement rule wins over this one. Digits inside sentences stay proportional. |
+| 7 | AA contrast, light and dark | 2 | Every text pair passes (§7e). Red on cream is 6.2:1, cook-brown on amber 6.3:1, white on red 4.8:1 or better. |
+| 8 | No Frappe defaults on POS routes | 2 | Freeze, msgprint, confirm and backdrop are themed (§7e). `show_alert`, `ui.Dialog`, `prompt` and awesomplete are not used by the POS. Checked against the live `desk.bundle.css`, not yet in the live app. |
+| 9 | Nothing from §8 | 2 | Fixed in this pass: the last `#fff` and white overlays in theme CSS are now tokens (`--text-on-red`, new `--white-rgb`), and the last off-scale radii moved onto 5/8/12/18/24 (food marks, booth tables and circles kept on purpose). No emoji icons, no glass on cards, no shadow heavier than shadow-3. `!important` is used only against Frappe's own `!important` and in the reduced-motion block the prompt prescribes. |
+| 10 | Same bar as the reference fast-food look | 1 | Strong: red CTAs, cream panels, Poppins headings, food cards with inset photos, warm data colours. Weaker: RPOS has no hero, promo or banner areas, which carry much of that look in the reference; the status palette brings in blue and violet; photo quality depends on each outlet's menu images; nothing has been seen on a real terminal yet. Those are content and testing gaps, not CSS ones. |

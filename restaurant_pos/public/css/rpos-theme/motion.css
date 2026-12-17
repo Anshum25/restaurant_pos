@@ -16,7 +16,7 @@
 		transform var(--dur-3) var(--spring),
 		background-position 650ms var(--ease-out);
 }
-.rp-item, .rp-tcard, .rp-mcard, .rp-kot {
+.rp-item, .rp-tcard, .rp-mcard, .rp-kot, .rp-pt, .rp-wl, .rp-ucard, .rpos.rp-phone .rp-mbar, .rp-pb-act, .rp-hs-btn {
 	transition:
 		transform var(--dur-3) var(--ease-out),
 		box-shadow var(--dur-3) var(--ease-out),
@@ -40,19 +40,22 @@
 .rp-btn.icon:active:not([disabled]), .rp-x:active { transform: scale(0.92); }
 .rp-qty button:active:not([disabled]) { transform: scale(0.9); transition-duration: var(--dur-1); }
 .rp-item:active:not(.na), .rp-tcard:active, .rp-mcard:active { transform: scale(0.98); box-shadow: var(--shadow-2); transition-duration: var(--dur-1); }
-.rpos.rp-phone .rp-item:active:not(.na) { transform: scale(0.98); } /* rpos.css turns hover lift off on phone, press stays */
+.rpos.rp-phone .rp-item:active:not(.na) { transform: scale(0.98); }
+/* floor plan tables press only outside edit mode (only then they carry data-a="table"), so dragging is untouched */
+.rp-pt[data-a="table"]:active, .rp-wl:active, .rp-ucard:active, .rpos.rp-phone .rp-mbar:active { transform: scale(0.98); transition-duration: var(--dur-1); }
+.rp-pb-act:active, .rp-hs-btn:active, .rp-qsearch:active { transform: scale(0.96); transition-duration: var(--dur-1); } /* rpos.css turns hover lift off on phone, press stays */
 
 /* ================================================================== hover system (mouse only) */
 @media (hover: hover) and (pointer: fine) {
 	/* primary CTA: lift 1px, shine sweeps across once, send / chevron icon slides 4px forward */
 	.rp-btn.primary:not([disabled]), .rp-btn.gold:not([disabled]), .rp-btn.green:not([disabled]), .rp-pbtn.primary:not([disabled]) {
-		background-image: linear-gradient(105deg, transparent 42%, rgb(255 255 255 / 0.3) 50%, transparent 58%), var(--grad-red);
+		background-image: linear-gradient(105deg, transparent 42%, rgb(var(--white-rgb) / 0.3) 50%, transparent 58%), var(--grad-red);
 		background-size: 250% 100%, 100% 100%;
 		background-repeat: no-repeat;
 		background-position: 120% 0, 0 0;
 	}
 	.rp-btn.primary:not([disabled]):hover, .rp-btn.gold:not([disabled]):hover, .rp-btn.green:not([disabled]):hover, .rp-pbtn.primary:not([disabled]):hover {
-		background-image: linear-gradient(105deg, transparent 42%, rgb(255 255 255 / 0.3) 50%, transparent 58%), linear-gradient(var(--action-hover), var(--action-hover));
+		background-image: linear-gradient(105deg, transparent 42%, rgb(var(--white-rgb) / 0.3) 50%, transparent 58%), linear-gradient(var(--action-hover), var(--action-hover));
 		background-position: -30% 0, 0 0;
 		transform: translateY(-1px);
 	}
@@ -119,6 +122,8 @@
 	[dir="rtl"] .rp-tcard::after { background: linear-gradient(270deg, var(--action), var(--amber-500)); transform-origin: right; }
 	.rp-tcard:hover::after { transform: scaleX(1); }
 	.rp-kot:hover { transform: translateY(-2px); box-shadow: var(--shadow-2); }
+	.rp-ucard:hover { transform: translateY(-2px); box-shadow: var(--shadow-2); }
+	.rp-wl:hover { box-shadow: var(--shadow-2); border-block-color: var(--border-strong); border-inline-end-color: var(--border-strong); } /* tight scrolling list: no lift */
 
 	/* sidebar, menu icons: a small nudge */
 	.rp-side .rp-nav:not(.on):hover .rp-ic { transform: translateY(-1px) rotate(-6deg); }

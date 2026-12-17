@@ -64,7 +64,7 @@ body[data-route="rpos"] .modal .btn-primary {
 	background: var(--grad-red);
 	border-color: transparent;
 	color: var(--text-on-red);
-	box-shadow: var(--shadow-red), inset 0 1px 0 rgb(255 255 255 / 0.22);
+	box-shadow: var(--shadow-red), inset 0 1px 0 rgb(var(--white-rgb) / 0.22);
 }
 body[data-route="rpos"] .modal .btn-primary:hover { background: var(--action-hover); color: var(--text-on-red); }
 /* !important: Frappe's ".btn.btn-primary:active" forces a near-black fill and grey text with !important */

@@ -106,7 +106,10 @@
 .rp-mbar b,
 .rp-mbar .n,
 .rp-heat td,
-.rp-rdates {
+.rp-rdates,
+.rp-kstrip span,          /* KPI deltas */
+.rp-fcard .ring text,     /* floor occupancy % */
+.rp-ptile em {
 	font-family: var(--font-num);
 	font-variant-numeric: tabular-nums;
 }

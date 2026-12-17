@@ -22,9 +22,9 @@
 	background: var(--grad-red);
 	border-color: transparent;
 	color: var(--text-on-red);
-	box-shadow: var(--shadow-red), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+	box-shadow: var(--shadow-red), inset 0 1px 0 rgb(var(--white-rgb) / 0.22);
 }
-.rp-btn.primary:hover, .rp-btn.gold:hover, .rp-btn.green:hover, .rp-pbtn.primary:hover { background: var(--action-hover); border-color: transparent; box-shadow: var(--shadow-red-lg), inset 0 1px 0 rgba(255, 255, 255, 0.18); }
+.rp-btn.primary:hover, .rp-btn.gold:hover, .rp-btn.green:hover, .rp-pbtn.primary:hover { background: var(--action-hover); border-color: transparent; box-shadow: var(--shadow-red-lg), inset 0 1px 0 rgb(var(--white-rgb) / 0.18); }
 .rp-btn.primary:active, .rp-btn.gold:active, .rp-btn.green:active, .rp-pbtn.primary:active { background: var(--action-press); }
 .rp-btn.primary[disabled], .rp-btn.gold[disabled], .rp-btn.green[disabled] { opacity: 1; background: var(--state-disabled-strong); color: var(--text-3); box-shadow: none; }
 .rp-charge[disabled] { background: var(--state-disabled-strong); border-color: transparent; color: var(--text-3); box-shadow: none; }
@@ -46,7 +46,7 @@
 
 /* phone cart bar */
 .rpos.rp-phone .rp-mbar { border-radius: var(--radius-lg); }
-.rpos.rp-phone .rp-mbar .n { background: rgb(255 255 255 / 0.22); }
+.rpos.rp-phone .rp-mbar .n { background: rgb(var(--white-rgb) / 0.22); }
 
 /* ================================================================== segmented, pills, chips */
 .rp-seg { background: var(--surface-cream); border-radius: var(--radius-md); }
@@ -61,7 +61,7 @@
 .rpos .rp-pill small { font-family: var(--font-body); letter-spacing: 0; line-height: 1.45; color: var(--text-3); }
 .rp-pill:hover { border-color: var(--border-red); }
 .rp-pill.on { background: var(--grad-red); border-color: transparent; color: var(--text-on-red); box-shadow: var(--shadow-red); }
-.rp-pill.on small { color: rgb(255 255 255 / 0.82); }
+.rp-pill.on small { color: rgb(var(--white-rgb) / 0.82); }
 
 /* floor tabs */
 .rp-fcard small { color: var(--text-3); }
@@ -138,7 +138,7 @@
 .rp-side .rp-nav:hover { background: var(--surface-cream-2); color: var(--text); }
 .rp-side .rp-nav.on { background: var(--grad-red); color: var(--text-on-red); box-shadow: var(--shadow-red); font-weight: 600; }
 .rp-side .rp-nav .rp-dotn { background: var(--rule-soft); color: var(--text-2); }
-.rp-side .rp-nav.on .rp-dotn { background: rgb(255 255 255 / 0.24); color: var(--text-on-red); }
+.rp-side .rp-nav.on .rp-dotn { background: rgb(var(--white-rgb) / 0.24); color: var(--text-on-red); }
 .rp-side .rp-nav .rp-dotn.bad { background: var(--action); color: var(--text-on-red); box-shadow: 0 0 0 2px var(--surface-cream); }
 .rp-side .rp-nav.on .rp-dotn.bad { background: var(--surface); color: var(--text-red); box-shadow: none; }
 .rpos.rp-phone .rp-side .rp-nav { font-size: 14px; line-height: 21.75px; } /* was 15px x 1.45 */
@@ -167,9 +167,9 @@
 .rp-pt .m { color: var(--text-2); }
 .rp-pt.Available { --st: var(--st-ready-dot); }
 .rp-pt.Seated { background: var(--st-new-bg); border-color: var(--st-new-dot); }
-.rp-pt.Dining, .rp-pt.Occupied { background: var(--tbl-busy); border-color: var(--tbl-busy); color: #fff; }
-.rp-pt.Billed { background: var(--tbl-billed); border-color: var(--tbl-billed); color: #fff; }
-.rp-pt.Dining .m, .rp-pt.Billed .m, .rp-pt.Occupied .m { color: rgb(255 255 255 / 0.88); }
+.rp-pt.Dining, .rp-pt.Occupied { background: var(--tbl-busy); border-color: var(--tbl-busy); color: var(--text-on-red); }
+.rp-pt.Billed { background: var(--tbl-billed); border-color: var(--tbl-billed); color: var(--text-on-red); }
+.rp-pt.Dining .m, .rp-pt.Billed .m, .rp-pt.Occupied .m { color: rgb(var(--white-rgb) / 0.88); }
 .rp-pt.Reserved { background: var(--st-served-bg); border-color: var(--st-served-dot); }
 .rp-pt.Cleaning { background: repeating-linear-gradient(45deg, var(--state-disabled-strong) 0 8px, var(--state-disabled) 8px 16px); border-color: var(--esp-300); color: var(--text-3); }
 .rp-pt.late { outline-color: var(--st-late-dot); }
@@ -244,7 +244,7 @@
 .rp-steps span.done { color: var(--success); border-color: var(--success); }
 .rp-steps span.bad { color: var(--danger); border-color: var(--danger); }
 .imp-steps .on i { background: var(--action); color: var(--text-on-red); }
-.imp-steps .done i { background: var(--success); color: #fff; }
+.imp-steps .done i { background: var(--success); color: var(--text-on-red); }
 .imp-state > .rp-ic, .imp-req { color: var(--danger); }
 
 /* ================================================================== data viz: espresso series, amber highlight.
@@ -277,7 +277,7 @@
 /* ================================================================== people */
 .rp-ucard .av { background: var(--esp-700); color: var(--text-on-dark); }
 .rp-ucard .av.Admin { background: var(--amber-400); color: var(--esp-900); }
-.rp-ucard .av.Staff { background: var(--esp-400); color: #fff; }
+.rp-ucard .av.Staff { background: var(--esp-400); color: var(--text-on-red); }
 
 /* ================================================================== links inside our screens */
 .rp-rscan button { color: var(--text-red); }

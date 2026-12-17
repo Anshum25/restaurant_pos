@@ -4,7 +4,7 @@
 
 /* ================================================================== sidebar: cream rail */
 .rp-side { background: var(--surface-cream); color: var(--text); border-inline-end-color: transparent; }
-.rp-brand .rp-logo, .rp-logo { background: var(--grad-red); color: var(--text-on-red); box-shadow: var(--shadow-red), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+.rp-brand .rp-logo, .rp-logo { background: var(--grad-red); color: var(--text-on-red); box-shadow: var(--shadow-red), inset 0 1px 0 rgb(var(--white-rgb) / 0.25); }
 .rp-brand small { color: var(--text-3); }
 .rp-side-me { border-top-color: var(--border-cream); }
 .rp-side-me .rp-me small { color: var(--text-3); }
@@ -112,7 +112,7 @@
 /* ================================================================== kitchen, prayer, held lane, online */
 .rp-kot-h small, .rp-kot-i .s { color: var(--text-3); }
 .rp-prayerbar { background: var(--surface-amber); color: var(--st-cook-fg); border-bottom-color: var(--border-cream); }
-.rp-prayerbar .rp-pb-act { background: rgb(255 255 255 / 0.6); }
+.rp-prayerbar .rp-pb-act { background: rgb(var(--white-rgb) / 0.6); }
 .rp-prayerbar .rp-pb-act:hover { background: var(--surface); }
 .rp-prayerbar.prayer { background: var(--st-new-bg); color: var(--st-new-fg); }
 .rp-prayerbar.bounce { background: var(--st-late-bg); color: var(--st-late-fg); }
@@ -240,3 +240,11 @@
 .rp-qs .qs-r:first-of-type { background: var(--surface-cream); }
 .rp-res-time small { color: var(--text-3); }
 .rp-chname .rp-num { color: var(--text-3); }
+
+/* ------------------------------------------------------------------ radius scale: last rpos.css radii moved onto
+   the tokens (5 / 8 / 12 / 18 / 24). Kept on purpose: food marks (square by convention), booth tables (shape),
+   round tables and count bubbles (circles). Radius only, nothing moves. */
+.rp-side .rp-nav, .rp-brand .rp-logo, .rp-pt:not(.Round):not(.Booth), .rp-chlogo.lg { border-radius: var(--radius-md); }
+.rp-psum-items .q { border-radius: var(--radius-sm); }
+.rp-qsearch kbd, .rp-chlogo.sm, .rp-ritem .t i, .rp-legend .lg, .rp-decor.wall, .rp-decor.screen, .rp-decor.door { border-radius: var(--radius-xs); }
+.rp-decor.zone span { border-radius: var(--radius-xs); }

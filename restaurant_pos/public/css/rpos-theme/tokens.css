@@ -2,7 +2,9 @@
    Loaded after rpos.css (rpos.js asset list). Visual layer only: no layout properties in this folder.
    1. palette  2. roles  3. radius / shadow / glass / motion  4. remap of the legacy --rp-* tokens  5. dark */
 
-.rpos {
+.rpos,
+/* Frappe dialogs, freeze and backdrop live outside .rpos: same tokens while the POS is open (frappe-overrides.css) */
+body[data-route="rpos"] :is(.modal, .modal-backdrop, #freeze) {
 	/* ---------------------------------------------------------------- 1. palette */
 	/* Ember red (primary) */
 	--red-50: #fff2ef; --red-100: #ffe1db; --red-200: #ffc3b8; --red-300: #ff9787; --red-400: #f6634f;
@@ -41,6 +43,12 @@
 	--surface-red-press: var(--red-100);
 	--track: var(--cream-100);     /* empty part of bars and meters */
 	--rule-soft: var(--cream-200); /* chart grid lines, step underlines, spinner track */
+	--rule-faint: var(--cream-100); /* table row lines, floor-plan grid */
+	--surface-amber: var(--amber-100); /* prayer bar, "pre" chips, warnings */
+	--border-red-soft: var(--red-200);
+	--icon-strong: var(--esp-700);  /* icons in cream tiles */
+	--decor-zone: rgb(255 248 238 / 0.5); /* floor plan: zone fill */
+	--decor-wall: var(--esp-200);   /* floor plan: walls, screens */
 	--tbl-busy: #1e40af;   /* solid fill: occupied table (white text on it) */
 	--tbl-billed: #92400e; /* solid fill: billed table */
 
@@ -69,7 +77,7 @@
 	--action: var(--red-600);
 	--action-hover: var(--red-700);
 	--action-press: var(--red-800);
-	--grad-red: linear-gradient(180deg, var(--red-500) 0%, var(--red-600) 100%);
+	--grad-red: linear-gradient(180deg, var(--red-600) 0%, var(--red-700) 100%); /* red-500 at the top gave white labels 4.0:1; red-600 is 4.8:1 (AA) */
 	--grad-ember: linear-gradient(120deg, var(--red-600) 0%, #e8471f 60%, var(--amber-500) 140%); /* hero/promo only */
 	--ring: 0 0 0 3px rgb(var(--red-rgb) / 0.25);
 
@@ -149,7 +157,8 @@ html[lang="ar"] .rpos {
 
 /* ---------------------------------------------------------------- 5. dark: espresso, never black or grey
    Dormant until a toggle is approved (decision D5): set data-theme="dark" on .rpos to preview. */
-.rpos[data-theme="dark"] {
+.rpos[data-theme="dark"],
+body[data-route="rpos"]:has(.rpos[data-theme="dark"]) :is(.modal, .modal-backdrop, #freeze) {
 	--canvas: #17100e;
 	--canvas-warm: #17100e;
 	--surface: #211714;
@@ -165,9 +174,9 @@ html[lang="ar"] .rpos {
 	--text-3: #a8988e;
 	--text-red: var(--red-300);
 	--text-amber: var(--amber-400);
-	--action: var(--red-500);
-	--action-hover: var(--red-600);
-	--action-press: var(--red-700);
+	--action: var(--red-600);   /* the prompt says red-500, but white labels on it are 4.0:1; red-600 passes AA */
+	--action-hover: var(--red-700);
+	--action-press: var(--red-800);
 	--data-1: var(--cream-300);
 	--data-1-soft: rgba(255, 240, 225, 0.1);
 	--scrim: rgba(8, 5, 4, 0.6);
@@ -193,5 +202,11 @@ html[lang="ar"] .rpos {
 	--surface-red-press: rgb(var(--red-rgb) / 0.26);
 	--track: rgba(255, 240, 225, 0.08);
 	--rule-soft: rgba(255, 240, 225, 0.1);
+	--rule-faint: rgba(255, 240, 225, 0.06);
+	--surface-amber: rgba(247, 174, 27, 0.14);
+	--border-red-soft: rgb(var(--red-rgb) / 0.35);
+	--icon-strong: var(--cream-200);
+	--decor-zone: rgba(255, 240, 225, 0.04);
+	--decor-wall: #4a3830;
 	color-scheme: dark;
 }

@@ -15,7 +15,7 @@ function rp_viewport() {
 }
 
 // "Ember & Cream" theme: visual layer only, loaded after rpos.css. Remove these lines to go back to the old look.
-const RP_THEME_CSS = ["tokens", "base", "surfaces", "components", "motion"].map((f) => `/assets/restaurant_pos/css/rpos-theme/${f}.css`);
+const RP_THEME_CSS = ["tokens", "base", "surfaces", "components", "motion", "frappe-overrides"].map((f) => `/assets/restaurant_pos/css/rpos-theme/${f}.css`);
 window.RP_THEME_CSS = RP_THEME_CSS;
 
 frappe.pages["rpos"].on_page_load = function (wrapper) {

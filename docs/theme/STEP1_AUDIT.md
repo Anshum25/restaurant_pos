@@ -233,3 +233,43 @@ Playwright (Python 1.58) and its Chromium are installed and ready. No local site
 - Not built, because RPOS has nothing to attach them to: wishlist heart, segmented sliding thumb (it would need an extra element), the warm sheen over photos (the first thing the performance budget says to drop), cursor glow, and route-change View Transitions.
 
 **Verified (harness):** the same 5 screens × 2 widths as Step 3 give the same counts, with 0 vertical moves or height changes. A simulated rpos.js (one that rebuilds the grid on each tap) confirms ring, bump, one ghost that is removed, an exact final total, no entrance on add, and nothing at all under reduced motion. A 28s recording was made.
+
+## 7e. Step 5: dark mode, Frappe overrides, reduced motion, performance, contrast
+
+**Dark mode** is still dormant (D5): nothing sets `data-theme="dark"`. It is now complete, so it can be switched on whenever a toggle is approved.
+- The last 62 raw light values in `surfaces.css` / `components.css` now use role tokens. Each light value is exactly the one it replaced, so light mode is unchanged.
+- New role tokens, remapped in dark: `--rule-faint`, `--surface-amber`, `--border-red-soft`, `--icon-strong`, `--decor-zone`, `--decor-wall`.
+- Checked on all 5 screens in dark mode, including the payment dialog.
+
+**Frappe overrides** (`frappe-overrides.css`, scoped to `body[data-route="rpos"]`, so the rest of the Desk is untouched):
+- The freeze overlay (shown on every API call) gets a cream wash, with no blur because it flashes on each call.
+- `msgprint` / `confirm` dialogs get a 24px radius, the large shadow, cream header and footer, a Poppins title, a red primary button and a white secondary button.
+- Backdrop: espresso scrim with a 6px blur.
+- The dialog rises 12px instead of Frappe's 50px slide.
+- The tokens are declared for these elements too, because they live outside `.rpos`. Inside them this also overrides Frappe's own `--red-*`, `--amber-*` and `--success` names, so Frappe's reds become the brand reds there.
+- `!important` is used twice, only where Frappe itself uses `!important`: the pressed primary button and the button focus ring.
+- Tested against the live site's own `desk.bundle.css`. On another route, Frappe's dialog is unchanged.
+
+**Contrast (WCAG AA):**
+- All text pairs pass in light and dark: text, secondary and muted text on every surface, red text, the status chips, the table fills, and Signature.
+- Two fixes:
+  - `--grad-red` is now red-600 → red-700. With red-500 at the top, white labels were 4.0:1; now they are 4.8:1.
+  - Dark `--action` is red-600, not the prompt's red-500, for the same reason.
+  - The "new" tag in the reports list uses the status brown: 6.3:1 instead of 3.96:1.
+
+**Reduced motion:** `motion.css` (everything under `.rpos`), `frappe-overrides.css` (dialogs) and `rpos-fx.js` (no fly-to-cart, count-up or entrances). Loading spinners stand still under reduced motion.
+
+**Performance** (108 food cards, CPU throttled 4×, 3 runs each; "jank" is the total time frames ran over 16.7ms):
+
+| | hover sweep | 4 add-to-cart taps |
+|---|---|---|
+| no motion layer | 72ms | 1344ms (the grid rebuild alone) |
+| Step 4 as shipped | 287ms | 2409ms |
+| after this pass | 314ms | 1670ms |
+
+- The cost on taps came from the "hold" attribute on the whole grid, which restyled every card twice per tap. It is replaced by a class on the one new card under the finger.
+- `will-change` is no longer added on hover.
+- No other piece moved the numbers beyond the run-to-run noise: photo zoom, shadow transition, bottom line, ring, fly-to-cart, count-up and observer were each tested.
+- Hover still costs about 240ms of jank over a 2-second sweep across 108 cards on a 4× slowed CPU. If a real terminal struggles, the next things to drop are the card shadow transition and the photo zoom.
+
+**Verified:** the same 5 screens × 2 widths give the same counts, with 0 vertical moves or height changes. The fx behaviour tests pass in normal and reduced motion. ruff 0.14.10, compileall and `node --check` pass. `rpos-fx.js` is 149 lines.

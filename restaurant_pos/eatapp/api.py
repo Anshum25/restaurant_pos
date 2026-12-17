@@ -2,7 +2,7 @@
 
 import frappe
 from frappe import _
-from frappe.utils import add_days, cint, get_datetime, get_url, getdate, now_datetime, nowdate
+from frappe.utils import add_days, add_to_date, cint, get_datetime, get_url, getdate, now_datetime, nowdate
 
 from restaurant_pos.eatapp import core, outbound
 from restaurant_pos.eatapp.log import LOG, SETTINGS
@@ -92,16 +92,46 @@ def save_settings(values=None, outlets=None, status_map=None, tables=None):
 	return True
 
 
-@frappe.whitelist()
-def test_connection():
-	"""GET /groups then GET /restaurants (with the saved or first group)."""
-	_admin()
-	from restaurant_pos.eatapp.provider import get_provider
+def eat_call(fn, *args, **kwargs):
+	"""Call Eat App; its errors come back to the screen as a plain message, never a traceback."""
+	from restaurant_pos.eatapp.client import EatAppError
 
-	p = get_provider()
-	groups = _rows(p.groups())
-	gid = p.s.group_id or (groups[0].get("id") if groups else None)
-	restaurants = _rows(p.restaurants(gid)) if gid else []
+	try:
+		return fn(*args, **kwargs)
+	except EatAppError as e:
+		st = e.http_status
+		if st == 401 and "not set" in str(e):
+			msg = _("Paste the Eat App Concierge API token first. Eat App gives it to you when the POS is connected.")
+		elif st in (401, 403):
+			msg = _("Eat App did not accept the API token. Check that it is the Concierge API token for {0}.").format(
+				_(frappe.get_cached_doc(SETTINGS).environment or "Sandbox"))
+		elif st == 429:
+			msg = _("Eat App is busy. Wait a minute and try again.")
+		else:
+			msg = str(e)
+		frappe.throw(msg, title=_("Eat App"))
+
+
+@frappe.whitelist()
+def test_connection(api_token=None, environment=None, api_host=None, group_id=None):
+	"""GET /groups then GET /restaurants (with the group, or the first one). Uses what is typed on the
+	settings screen, so it can be tested before saving."""
+	_admin()
+	from restaurant_pos.eatapp.client import EatAppClient
+	from restaurant_pos.eatapp.provider import EatAppProvider
+
+	s = frappe.get_doc(SETTINGS)  # a fresh copy: the values below are only for this test, nothing is saved
+	if environment in ("Sandbox", "Production"):
+		s.environment = environment
+	if api_host is not None:
+		s.api_host = (api_host or "").strip() or None
+	if group_id is not None:
+		s.group_id = (group_id or "").strip() or None
+	p = EatAppProvider(s)
+	p.client = EatAppClient(s, tokens={"api_token": (api_token or "").strip()})
+	groups = _rows(eat_call(p.groups))
+	gid = s.group_id or (groups[0].get("id") if groups else None)
+	restaurants = _rows(eat_call(p.restaurants, gid)) if gid else []
 	return {
 		"host": p.client.host, "group_id": gid,
 		"groups": [{"id": g.get("id"), "name": _name(g)} for g in groups],
@@ -117,7 +147,7 @@ def load_statuses():
 
 	s = frappe.get_single(SETTINGS)
 	rid = next((m.restaurant_id for m in s.outlets), None)
-	res = get_provider().resources(rid)
+	res = eat_call(get_provider().resources, rid)
 	found = _find_statuses(res)
 	if not found:
 		return {"added": 0, "found": 0, "note": _("No status list found in /resources. Keep the mapping as it is.")}
@@ -242,7 +272,7 @@ def get_reservations(day=None):
 
 
 @frappe.whitelist()
-def reservation_action(name, action, table=None, notes=None):
+def reservation_action(name, action, table=None, notes=None, guests=None):
 	"""Host actions: arrive, seat (opens the ticket), cancel, no_show, complete. Each one is PATCHed to Eat App."""
 	staff = _host()
 	from restaurant_pos.api import ACTIVE_ORDER, _log, _outlet, _publish, open_order
@@ -259,25 +289,23 @@ def reservation_action(name, action, table=None, notes=None):
 	if action == "seat":
 		if order_status in ACTIVE_ORDER:
 			frappe.throw(_("This reservation is already seated"))
-		table = table or next(iter([t for t in (res.tables or "").split(",") if t]), None)
 		if not table:
-			frappe.throw(_("Choose a table"))
+			frappe.throw(_("Choose the table to seat the guests at"))
+		if frappe.db.get_value("RPOS Table", table, "outlet") != res.outlet:
+			frappe.throw(_("Choose a table of this outlet"))
+		if cint(guests) > 0:
+			res.party_size = cint(guests)  # how many actually came
 		cur = frappe.db.get_value("RPOS Table", table, "current_order")
 		if cur and frappe.db.get_value("RPOS Order", cur, "status") in ACTIVE_ORDER:
 			frappe.throw(_("Table {0} is occupied").format(frappe.db.get_value("RPOS Table", table, "table_name")))
-		frappe.flags.rpos_eatapp_mute = True  # the ticket is pushed below, once it carries the reservation
-		try:
-			result = open_order(None, "Dine-in", table, res.party_size, res.customer)
-		finally:
-			frappe.flags.rpos_eatapp_mute = False
-		frappe.db.set_value("RPOS Order", result["name"], {"eat_reservation_id": res.eat_reservation_id, "reservation": res.name,
-														   "channel_source": "Eat App" if res.eat_reservation_id else None,
-														   "channel_name": res.channel})
-		res.order = result["name"]
+		# a draft: the ticket (POS order) is created with the guests' first dish, linked to this reservation
+		# there (api._start_order) and pushed to Eat App as "open" by save_order
+		result = open_order(None, "Dine-in", table, res.party_size, res.customer)
+		result["reservation"] = res.name
+		if frappe.db.get_value("RPOS Table", table, "status") == "Available":
+			frappe.db.set_value("RPOS Table", table, "status", "Reserved")  # held for the party until they order
 		res.seated_on = now_datetime()
-		if table not in (res.tables or "").split(","):
-			res.tables = ",".join([table] + [t for t in (res.tables or "").split(",") if t and t != table])
-		outbound.order_event(result["name"], "open")
+		res.tables = table  # where the guests actually sit; a table booked earlier is free again
 	elif action in ("cancel", "no_show"):
 		if order_status in ACTIVE_ORDER:
 			frappe.throw(_("The guest has a running ticket. Cancel or settle the ticket first."))
@@ -296,35 +324,152 @@ def reservation_action(name, action, table=None, notes=None):
 	return {"status": res.status, "order": result}
 
 
+# a booking holds its table from start_time to end_time while it is in one of these
+HOLDING = ("Booked", "Confirmed", "Arrived", "Waitlist", "Seated")
+PAST_GRACE_MIN = 30  # a booking may be entered up to this long after its time (the guest is at the door)
+
+
+def _duration():
+	return cint(frappe.get_cached_doc(SETTINGS).default_duration) or 90
+
+
+def _clash(outlet, table, start, end, exclude=None):
+	"""The booking that already holds `table` at some time between start and end, if any."""
+	from restaurant_pos.api import ACTIVE_ORDER
+
+	rows = frappe.get_all("RPOS Reservation", filters={"outlet": outlet, "status": ["in", HOLDING], "name": ["!=", exclude or ""],
+													   "tables": ["like", f"%{table}%"], "start_time": ["<", end], "end_time": [">", start]},
+						  fields=["name", "guest_name", "party_size", "start_time", "end_time", "tables", "status", "order"])
+	for r in rows:
+		if table not in (r.tables or "").split(","):
+			continue
+		if r.status == "Seated" and r.order and frappe.db.get_value("RPOS Order", r.order, "status") not in ACTIVE_ORDER:
+			continue  # seated earlier and already paid: the table is free again
+		return r
+	return None
+
+
+def _check_booking(o, start, party, table, exclude=None):
+	"""Validate a booking made or changed at the POS; returns (start, end)."""
+	if cint(party) < 1:
+		frappe.throw(_("Enter how many guests (at least 1)"))
+	if not start:
+		frappe.throw(_("Choose the date and time"))
+	if start < add_to_date(now_datetime(), minutes=-PAST_GRACE_MIN):
+		frappe.throw(_("That time has already passed. Choose a later time."))
+	end = add_to_date(start, minutes=_duration())
+	if table:
+		t = frappe.db.get_value("RPOS Table", table, ["outlet", "disabled", "table_name", "capacity"], as_dict=True)
+		if not t or t.outlet != o.name or t.disabled:
+			frappe.throw(_("Choose a table of this outlet"))
+		if cint(t.capacity) and cint(party) > cint(t.capacity):
+			frappe.throw(_("{0} seats only {1}. Choose a bigger table for {2} guests.").format(t.table_name, cint(t.capacity), cint(party)))
+		c = _clash(o.name, table, start, end, exclude)
+		if c:
+			frappe.throw(_("Table {0} is already booked {1}-{2} for {3} ({4} guests). Choose another table or time.").format(
+				t.table_name, get_datetime(c.start_time).strftime("%H:%M"), get_datetime(c.end_time).strftime("%H:%M"),
+				c.guest_name or _("Guest"), c.party_size or 1))
+	return start, end
+
+
 @frappe.whitelist()
-def create_reservation(guest_name, party_size, start_time, phone=None, email=None, notes=None, table=None):
-	"""Book from the POS (phone bookings). Created in Eat App first, so Eat App stays the owner of reservation data."""
-	staff = _host()
-	from restaurant_pos.api import _outlet, _publish
-	from restaurant_pos.eatapp.inbound import upsert_reservation
-	from restaurant_pos.eatapp.log import as_admin, enabled, restaurant_for_outlet
-	from restaurant_pos.eatapp.provider import get_provider
+def booking_tables(start_time, party_size=1, exclude=None):
+	"""Tables for the booking form: capacity, floor, and whether another booking already holds them then."""
+	_host()
+	from restaurant_pos.api import _outlet
 
 	o = _outlet()
 	start = get_datetime(start_time)
-	first, _sp, last = (guest_name or "").strip().partition(" ")
+	end = add_to_date(start, minutes=_duration())
+	floors = dict(frappe.get_all("RPOS Floor", fields=["name", "floor_name"], as_list=True))
+	out = []
+	from restaurant_pos.api import ACTIVE_ORDER
+
+	running = set(frappe.get_all("RPOS Order", filters={"outlet": o.name, "status": ["in", ACTIVE_ORDER], "table": ["is", "set"]}, pluck="table"))
+	for t in frappe.get_all("RPOS Table", filters={"outlet": o.name, "disabled": 0}, fields=["name", "table_name", "capacity", "floor", "status"],
+							order_by="floor, sort_order, table_name"):
+		t.occupied = t.name in running or t.status == "Cleaning"
+		c = _clash(o.name, t.name, start, end, exclude)
+		t.floor_name = floors.get(t.floor) or ""
+		t.busy = f"{get_datetime(c.start_time).strftime('%H:%M')} {c.guest_name or ''}".strip() if c else None
+		t.fits = cint(t.capacity) >= cint(party_size)
+		out.append(t)
+	return out
+
+
+@frappe.whitelist()
+def create_reservation(guest_name, party_size, start_time, phone=None, email=None, notes=None, table=None):
+	"""Book from the POS (phone bookings). With Eat App on, it is created in Eat App first, so Eat App stays
+	the owner of reservation data; the table is kept in the POS."""
+	staff = _host()
+	from restaurant_pos.api import _as_system, _outlet, _publish
+	from restaurant_pos.eatapp.inbound import upsert_customer, upsert_reservation
+	from restaurant_pos.eatapp.log import enabled, restaurant_for_outlet
+	from restaurant_pos.eatapp.provider import get_provider
+
+	o = _outlet()
+	guest_name = (guest_name or "").strip()
+	phone = (phone or "").strip() or None
+	email = (email or "").strip() or None
+	first, _sp, last = guest_name.partition(" ")
 	if not first:
 		frappe.throw(_("Enter the guest name"))
+	start, end = _check_booking(o, get_datetime(start_time) if start_time else None, party_size, table)
 	rid = restaurant_for_outlet(o.name)
 	if enabled() and rid:
-		res = get_provider().create_reservation(rid, {
+		# the call to Eat App goes out before anything is written here: no lock is held while it waits
+		res = eat_call(get_provider().create_reservation, rid, {
 			"first_name": first, "last_name": last or "-", "phone": phone, "email": email, "covers": cint(party_size) or 1,
 			"start_time": start.strftime("%Y-%m-%dT%H:%M:%S"), "notes": notes, "idempotency_token": frappe.generate_hash(length=32)})
 		data, _meta = core.unwrap(res)
 		(data.get("attributes") if isinstance(data.get("attributes"), dict) else data).setdefault("restaurant_id", rid)
-		as_admin(upsert_reservation, data, {}, None, "pos")
+		_as_system(upsert_reservation, data, {}, None, "pos")
 		name = frappe.db.get_value("RPOS Reservation", {"eat_reservation_id": str(data.get("id"))})
+		if name and not frappe.db.get_value("RPOS Reservation", name, "channel"):
+			frappe.db.set_value("RPOS Reservation", name, "channel", "POS")
 	else:  # integration off: local reservation only
+		customer = _as_system(upsert_customer, guest_name, phone, email) if (phone or email) else None
 		doc = frappe.get_doc({"doctype": "RPOS Reservation", "outlet": o.name, "guest_name": guest_name[:140], "phone": phone,
-							  "email": email, "party_size": cint(party_size) or 1, "start_time": start, "notes": notes,
-							  "status": "Confirmed", "channel": "POS", "sync_state": "Synced"}).insert(ignore_permissions=True)
+							  "email": email, "customer": customer, "party_size": cint(party_size), "start_time": start,
+							  "end_time": end, "notes": notes, "status": "Confirmed", "channel": "POS",
+							  "sync_state": "Synced"}).insert(ignore_permissions=True)
 		name = doc.name
 	if table and name:
 		frappe.db.set_value("RPOS Reservation", name, "tables", table)
 	_publish(o.name, "reservations", by=staff.name)
+	_publish(o.name, "tables", by=staff.name)
 	return name
+
+
+@frappe.whitelist()
+def update_reservation(name, guest_name=None, party_size=None, start_time=None, phone=None, email=None, notes=None, table=None):
+	"""Change a booking from the POS: guests, time, table, contact, notes. Eat App bookings are PATCHed there first."""
+	staff = _host()
+	from restaurant_pos.api import _outlet, _publish
+	from restaurant_pos.eatapp.log import enabled
+	from restaurant_pos.eatapp.provider import get_provider
+
+	o = _outlet()
+	cur = frappe.db.get_value("RPOS Reservation", name, ["outlet", "status", "eat_reservation_id", "eat_restaurant_id"], as_dict=True)
+	if not cur or cur.outlet != o.name:
+		frappe.throw(_("This reservation belongs to another outlet"))
+	if cur.status not in ("Booked", "Confirmed", "Arrived", "Waitlist"):
+		frappe.throw(_("This reservation is already {0}").format(_(cur.status)))
+	guest_name = (guest_name or "").strip()
+	if not guest_name:
+		frappe.throw(_("Enter the guest name"))
+	start, end = _check_booking(o, get_datetime(start_time) if start_time else None, party_size, table, exclude=name)
+	if cur.eat_reservation_id and enabled():
+		first, _sp, last = guest_name.partition(" ")
+		eat_call(get_provider().update_reservation, cur.eat_restaurant_id, cur.eat_reservation_id, {
+			"first_name": first, "last_name": last or "-", "covers": cint(party_size), "notes": notes or "",
+			"start_time": start.strftime("%Y-%m-%dT%H:%M:%S")})
+	res = frappe.get_doc("RPOS Reservation", name, for_update=True)
+	res.update({"guest_name": guest_name[:140], "party_size": cint(party_size), "start_time": start, "end_time": end,
+				"phone": (phone or "").strip() or None, "email": (email or "").strip() or None, "notes": notes or None,
+				"tables": table or None})
+	res.flags.ignore_permissions = True
+	res.save()
+	_publish(o.name, "reservations", by=staff.name)
+	_publish(o.name, "tables", by=staff.name)
+	return res.name

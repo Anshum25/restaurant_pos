@@ -61,11 +61,34 @@ class TestRestaurantPOS(TestCase):
 	def _order(self):
 		table = frappe.get_all("RPOS Table", filters={"outlet": self.outlet.name, "status": "Available"}, pluck="name")[0]
 		o = api.open_order(self.token, "Dine-in", table, 2)
+		self.assertIsNone(o["name"])  # a draft: the order is only created with its first dish
 		o = api.save_order(
-			self.token, o["name"], o["version"],
+			self.token, None, None,
 			[{"menu_item": "RPOS-TEST-PANEER", "qty": 2}, {"menu_item": "RPOS-TEST-LASSI", "qty": 1}], send_kot=1,
+			draft=o,
 		)
 		return o
+
+	def test_order_is_created_with_its_first_dish_only(self):
+		table = frappe.get_all("RPOS Table", filters={"outlet": self.outlet.name, "status": "Available"}, pluck="name")[0]
+		before = frappe.db.count("RPOS Order")
+		d = api.open_order(self.token, "Dine-in", table, 2)
+		d = api.save_order(self.token, None, None, [], guests=3, draft=d)  # guests on a draft: still nothing saved
+		self.assertIsNone(d["name"])
+		self.assertEqual(d["guests"], 3)
+		self.assertEqual(frappe.db.count("RPOS Order"), before)
+		self.assertEqual(frappe.db.get_value("RPOS Table", table, "status"), "Available")
+		o = api.save_order(self.token, None, None, [{"menu_item": "RPOS-TEST-LASSI", "qty": 1}], draft=d)
+		self.assertTrue(o["name"])
+		self.assertEqual(frappe.db.count("RPOS Order"), before + 1)
+		self.assertEqual(frappe.db.get_value("RPOS Table", table, ["status", "current_order"]), ("Occupied", o["name"]))
+		back = api.save_order(self.token, o["name"], o["version"], [])  # the only dish removed before sending
+		self.assertIsNone(back["name"])
+		self.assertFalse(frappe.db.exists("RPOS Order", o["name"]))
+		self.assertEqual(frappe.db.get_value("RPOS Table", table, ["status", "current_order"]), ("Available", None))
+		t = api.open_order(self.token, "Takeaway")
+		self.assertIsNone(t["name"])
+		self.assertEqual(frappe.db.count("RPOS Order"), before)
 
 	def test_server_side_pricing_and_kot(self):
 		o = self._order()
@@ -133,7 +156,7 @@ class TestRestaurantPOS(TestCase):
 			self.assertEqual(api.get_boot()["me"]["role_type"], "Kitchen")
 			self._login_as("Waiter")
 			o = api.open_order(None, "Takeaway")
-			o = api.save_order(None, o["name"], o["version"], [{"menu_item": "RPOS-TEST-LASSI", "qty": 1}], send_kot=1)
+			o = api.save_order(None, None, None, [{"menu_item": "RPOS-TEST-LASSI", "qty": 1}], send_kot=1, draft=o)
 			kot = o["new_kots"][0]["name"]
 			with self.assertRaises(frappe.PermissionError):
 				api.make_bill(None, o["name"])  # waiters cannot take payment

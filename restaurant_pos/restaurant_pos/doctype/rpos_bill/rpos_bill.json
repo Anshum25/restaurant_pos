@@ -22,6 +22,7 @@
   "shift",
   "settled_by",
   "sales_invoice",
+  "tip_journal_entry",
   "idempotency_key",
   "legacy_no",
   "sb_items",
@@ -49,7 +50,16 @@
   "sb_pay",
   "payments",
   "print_count",
-  "is_demo"
+  "sb_refund",
+  "refunded_amount",
+  "refunds",
+  "is_demo",
+  "sb_stock",
+  "stock_status",
+  "consumption_entry",
+  "cb_stock",
+  "loyalty_points",
+  "loyalty_amount"
  ],
  "fields": [
   {
@@ -111,7 +121,7 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Status",
-   "options": "Draft\nPaid\nCancelled",
+   "options": "Draft\nPaid\nCancelled\nRefunded",
    "search_index": 1
   },
   {
@@ -148,6 +158,14 @@
    "label": "Sales Invoice",
    "options": "Sales Invoice",
    "read_only": 1
+  },
+  {
+   "fieldname": "tip_journal_entry",
+   "fieldtype": "Link",
+   "label": "Tip Journal Entry",
+   "options": "Journal Entry",
+   "read_only": 1,
+   "no_copy": 1
   },
   {
    "fieldname": "idempotency_key",
@@ -305,18 +323,74 @@
    "read_only": 1
   },
   {
+   "fieldname": "sb_refund",
+   "fieldtype": "Section Break",
+   "label": "Refunds (credit notes)",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "refunded_amount",
+   "fieldtype": "Currency",
+   "label": "Refunded Amount",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "refunds",
+   "fieldtype": "Table",
+   "label": "Refunds",
+   "options": "RPOS Bill Refund",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
    "fieldname": "is_demo",
    "fieldtype": "Check",
    "label": "Demo data",
    "read_only": 1,
    "search_index": 1
+  },
+  {
+   "fieldname": "sb_stock",
+   "fieldtype": "Section Break",
+   "label": "Stock and loyalty"
+  },
+  {
+   "fieldname": "stock_status",
+   "fieldtype": "Select",
+   "label": "Ingredient stock",
+   "options": "\nPosted\nNo recipe\nFailed\nCancelled",
+   "read_only": 1
+  },
+  {
+   "fieldname": "consumption_entry",
+   "fieldtype": "Link",
+   "label": "Ingredients Stock Entry",
+   "options": "Stock Entry",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_stock",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "loyalty_points",
+   "fieldtype": "Int",
+   "label": "Loyalty points redeemed",
+   "read_only": 1
+  },
+  {
+   "fieldname": "loyalty_amount",
+   "fieldtype": "Currency",
+   "label": "Loyalty amount",
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 0,
  "istable": 0,
  "links": [],
- "modified": "2026-12-07 12:00:00.000000",
+ "modified": "2026-12-08 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Bill",

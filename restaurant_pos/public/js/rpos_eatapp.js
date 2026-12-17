@@ -12,7 +12,7 @@ window.RPOSEatApp = {
 		const $c = this.shell("reservations", __("Reservations"), this.outlet_sub(),
 			`<button class="rp-btn" data-rs="new">${icon("plus")} ${__("New booking")}</button>`);
 		this._res_day = day || this._res_day || null;
-		const $b = $c.find(".rp-content");
+		const $b = $c; // shell() returns the content area itself
 		$b.html(`<p class="rp-muted">${__("Loading...")}</p>`);
 		let d;
 		try {
@@ -30,6 +30,7 @@ window.RPOSEatApp = {
 		const act = (r) => {
 			const b = [];
 			if (["Booked", "Confirmed", "Arrived", "Waitlist"].includes(r.status)) {
+				b.push(`<button class="rp-btn sm" data-ra="edit">${icon("edit")} ${__("Edit")}</button>`);
 				if (r.status !== "Arrived") b.push(`<button class="rp-btn sm" data-ra="arrive">${__("Arrived")}</button>`);
 				b.push(`<button class="rp-btn sm primary" data-ra="seat">${icon("check")} ${__("Seat")}</button>`);
 				b.push(`<button class="rp-btn sm" data-ra="no_show">${__("No-show")}</button>`);
@@ -76,6 +77,7 @@ window.RPOSEatApp = {
 			const a = e.currentTarget.dataset.ra;
 			const r = d.rows.find((x) => x.name === name);
 			if (a === "seat") return this.res_seat(r);
+			if (a === "edit") return this.res_new(r);
 			if ((a === "cancel" || a === "no_show") && !(await this.confirm(a === "cancel" ? __("Cancel the booking of {0}?", [r.guest_name]) : __("Mark {0} as no-show?", [r.guest_name])))) return;
 			try {
 				await this.call("eatapp.api.reservation_action", { name, action: a });
@@ -83,56 +85,162 @@ window.RPOSEatApp = {
 			} catch (err) { /* message shown by frappe */ }
 			this.go_reservations(this._res_day);
 		});
-		$c.find("[data-rs=new]").on("click", () => this.res_new());
+		this.$root.find(".rp-head [data-rs=new]").off("click").on("click", () => this.res_new());
 	},
 
-	res_seat(r) {
-		const free = (this._res && this._res.free_tables) || [];
-		const pre = (r.tables || "").split(",").filter(Boolean);
+	// The host chooses the table (and how many came): nothing is picked for them. The table on the
+	// booking is only marked "booked for this guest".
+	async res_seat(r) {
+		const booked = (r.tables || "").split(",").filter(Boolean);
+		let list = [];
+		try {
+			list = await this.call("eatapp.api.booking_tables", { start_time: moment().format("YYYY-MM-DD HH:mm:ss"), party_size: r.party_size || 1, exclude: r.name });
+		} catch (e) {
+			return;
+		}
+		const free = list.filter((t) => !t.occupied && !t.busy);
+		free.sort((a, b) => (booked.includes(b.name) - booked.includes(a.name)) || (b.fits - a.fits) || (a.capacity - b.capacity));
 		const m = this.modal({
 			title: __("Seat {0}", [r.guest_name || __("Guest")]),
-			body: `<p class="rp-muted">${__("Party of {0}. Choose the table; a ticket opens on it and Eat App is updated.", [r.party_size])}</p>
-				<div class="rp-opts rp-res-tables">${free.map((t) => `<button class="rp-opt ${pre.includes(t.name) ? "on" : ""} ${t.capacity < r.party_size ? "dim" : ""}" data-t="${esc(t.name)}">${esc(t.table_name)} <small>· ${t.capacity}</small></button>`).join("") || `<p class="rp-muted">${__("No free tables")}</p>`}</div>`,
-			footer: `<button class="rp-btn primary" data-ok>${icon("check")} ${__("Seat and open ticket")}</button>`,
+			wide: true,
+			body: `<div class="rp-field"><label>${__("Number of guests")}</label>
+					<div class="rp-qty rp-res-size"><button type="button" data-sz="-1">${icon("minus")}</button><input class="rp-input s-size" type="number" min="1" value="${r.party_size || 1}"><button type="button" data-sz="1">${icon("plus")}</button></div></div>
+				<div class="rp-field"><label>${__("Choose the table")}</label>
+				<div class="rp-opts rp-res-tables">${free.map((t) => `<button class="rp-opt ${t.fits ? "" : "dim"}" data-t="${esc(t.name)}">${esc(t.table_name)} <small>· ${t.capacity} ${__("seats")}${t.floor_name ? " · " + esc(t.floor_name) : ""}</small>${booked.includes(t.name) ? ` <span class="rp-badge info">${__("Booked for this guest")}</span>` : ""}</button>`).join("") || `<p class="rp-muted">${__("No free tables")}</p>`}</div></div>`,
+			footer: `<button class="rp-btn primary" data-ok disabled>${icon("check")} ${__("Seat and open ticket")}</button>`,
 		});
-		let pick = pre.find((t) => free.some((f) => f.name === t)) || null;
+		let pick = null;
+		const size = () => Math.max(1, parseInt(m.$.find(".s-size").val(), 10) || 1);
+		m.$.on("click", "[data-sz]", (e) => m.$.find(".s-size").val(Math.max(1, size() + Number(e.currentTarget.dataset.sz))));
 		m.$.on("click", "[data-t]", (e) => {
 			pick = e.currentTarget.dataset.t;
-			m.$.find("[data-t]").each((i, el) => el.classList.toggle("on", el.dataset.t === pick));
+			m.$.find("[data-t]").each((i, el) => { el.classList.toggle("on", el.dataset.t === pick); });
+			m.$.find("[data-ok]").prop("disabled", false);
 		});
 		m.$.on("click", "[data-ok]", async () => {
 			if (!pick) return this.toast(__("Choose a table"));
+			const t = free.find((x) => x.name === pick);
+			if (t && t.capacity < size() && !(await this.confirm(__("{0} has {1} seats for {2} guests. Seat them there anyway?", [t.table_name, t.capacity, size()])))) return;
 			try {
-				const res = await this.call("eatapp.api.reservation_action", { name: r.name, action: "seat", table: pick });
+				const res = await this.call("eatapp.api.reservation_action", { name: r.name, action: "seat", table: pick, guests: size() });
 				m.close(true);
-				if (res.order && this.load_order) return this.load_order(res.order.name);
+				if (res.order) return res.order.name ? this.load_order(res.order.name) : this.show_order(res.order);
 				this.go_reservations(this._res_day);
 			} catch (err) { /* shown */ }
 		});
 	},
 
-	res_new() {
-		const day = (this._res && this._res.day) || this.today();
+	// new booking, or (with r) change one: guests, date and time, table, contact, notes
+	res_new(r = null) {
+		const day = r ? moment(r.start_time).format("YYYY-MM-DD") : (this._res && this._res.day) || this.today();
+		const time = r ? moment(r.start_time).format("HH:mm") : "20:00";
 		const m = this.modal({
-			title: __("New booking"),
-			body: `<div class="rp-grid2"><div class="rp-field"><label>${__("Guest name")}</label><input class="n-name"></div>
-					<div class="rp-field"><label>${__("Phone")}</label><input class="n-phone" dir="ltr" placeholder="+9665..."></div></div>
-				<div class="rp-grid3"><div class="rp-field"><label>${__("Guests")}</label><input class="n-size" type="number" min="1" value="2"></div>
-					<div class="rp-field"><label>${__("Date")}</label><input class="n-day" type="date" value="${esc(day)}"></div>
-					<div class="rp-field"><label>${__("Time")}</label><input class="n-time" type="time" value="20:00"></div></div>
-				<div class="rp-field"><label>${__("E-mail (optional)")}</label><input class="n-mail" type="email" dir="ltr"></div>
-				<div class="rp-field"><label>${__("Notes")}</label><input class="n-notes"></div>`,
-			footer: `<button class="rp-btn primary" data-ok>${icon("check")} ${__("Book")}</button>`,
+			title: r ? __("Change booking") : __("New booking"),
+			wide: true,
+			body: `<div class="rp-grid2"><div class="rp-field"><label>${__("Guest name")}</label><input class="rp-input n-name" value="${esc((r && r.guest_name) || "")}"></div>
+					<div class="rp-field"><label>${__("Phone")}</label><input class="rp-input n-phone" dir="ltr" placeholder="+9665..." value="${esc((r && r.phone) || "")}"></div></div>
+				<div class="rp-grid3"><div class="rp-field"><label>${__("Number of guests")}</label>
+						<div class="rp-qty rp-res-size"><button type="button" data-sz="-1">${icon("minus")}</button><input class="rp-input n-size" type="number" min="1" value="${(r && r.party_size) || 2}"><button type="button" data-sz="1">${icon("plus")}</button></div></div>
+					<div class="rp-field"><label>${__("Date")}</label><input class="rp-input n-day" type="date" value="${esc(day)}"></div>
+					<div class="rp-field"><label>${__("Time")}</label><input class="rp-input n-time" type="time" value="${esc(time)}"></div></div>
+				<div class="rp-field"><label>${__("Table")} <small class="rp-muted">${__("optional: tap a table to choose it. Tables too small for the party (faded) or already booked (dashed) cannot be chosen")}</small></label>
+					<div class="rp-res-picked n-picked"></div>
+					<div class="rp-opts rp-res-tables n-tables"><p class="rp-muted">${__("Loading...")}</p></div></div>
+				<div class="rp-grid2"><div class="rp-field"><label>${__("E-mail (optional)")}</label><input class="rp-input n-mail" type="email" dir="ltr" value="${esc((r && r.email) || "")}"></div>
+					<div class="rp-field"><label>${__("Notes")}</label><input class="rp-input n-notes" placeholder="${__("Birthday, high chair, window seat...")}" value="${esc((r && r.notes) || "")}"></div></div>`,
+			footer: `<button class="rp-btn primary" data-ok>${icon("check")} ${r ? __("Save changes") : __("Book")}</button>`,
+		});
+		const v = (c) => (m.$.find(c).val() || "").trim();
+		let table = r ? (r.tables || "").split(",").filter(Boolean)[0] || null : null;
+		let seq = 0;
+		let shown = []; // the tables last listed
+		const seats = (n) => `${n} ${Number(n) === 1 ? __("seat") : __("seats")}`;
+		let listed = ""; // date, time and size of the list on screen: an unchanged list is not drawn again
+		// the chosen table, shown in words under the label as well as on its button
+		const mark = () => {
+			m.$.find(".n-tables [data-t]").each((i, el) => { el.classList.toggle("on", (el.dataset.t || null) === table); });
+			const t = table && shown.find((x) => x.name === table);
+			m.$.find(".n-picked").html(t ? `${__("Selected")}: <b>${esc(t.table_name)}</b> · ${seats(t.capacity)}` : __("No table chosen yet"));
+		};
+		const load_tables = async () => {
+			const size = Math.max(1, parseInt(v(".n-size"), 10) || 1);
+			const key = `${v(".n-day")} ${v(".n-time")} ${size}`;
+			const my = ++seq; // also drops a list still loading for a date / time / size typed in between
+			if (key === listed) return;
+			let list = [];
+			try {
+				list = await this.call("eatapp.api.booking_tables", { start_time: `${v(".n-day")} ${v(".n-time") || "20:00"}:00`, party_size: size, exclude: r ? r.name : "" }, false);
+			} catch (e) {
+				return;
+			}
+			if (my !== seq) return; // a newer date / time / size was typed meanwhile
+			// a table too small for the party, or booked meanwhile, cannot stay chosen
+			const was = table && list.find((t) => t.name === table);
+			if (was && (was.busy || !was.fits)) {
+				table = null;
+				this.toast(was.busy ? __("{0} is booked at that time. Choose another table.", [was.table_name])
+					: __("{0} seats only {1}. Choose a bigger table.", [was.table_name, was.capacity]));
+			}
+			list.sort((a, b) => (b.fits - a.fits) || (a.capacity - b.capacity));
+			shown = list;
+			listed = key;
+			m.$.find(".n-tables").html(`<button class="rp-opt ${table ? "" : "on"}" data-t="">${__("No table yet")}</button>`
+				+ list.map((t) => `<button class="rp-opt ${t.name === table ? "on" : ""} ${t.fits ? "" : "dim"} ${t.busy ? "busy" : ""}" data-t="${esc(t.name)}" ${t.busy ? `disabled title="${esc(__("Booked {0}", [t.busy]))}"`
+					: t.fits ? "" : `disabled title="${esc(__("Too small for {0} guests", [size]))}"`}>
+					${esc(t.table_name)} <small>· ${t.capacity}${t.floor_name ? " · " + esc(t.floor_name) : ""}${t.busy ? " · " + esc(__("booked {0}", [t.busy])) : t.fits ? "" : " · " + esc(__("too small"))}</small></button>`).join(""));
+			mark();
+		};
+		load_tables();
+		let tmr;
+		const reload = () => { clearTimeout(tmr); tmr = setTimeout(load_tables, 250); };
+		m.$.on("input change", ".n-size, .n-day, .n-time", reload);
+		m.$.on("click", "[data-sz]", (e) => {
+			const n = Math.max(1, (parseInt(v(".n-size"), 10) || 1) + Number(e.currentTarget.dataset.sz));
+			m.$.find(".n-size").val(n);
+			reload();
+		});
+		// taken when the finger or mouse is lifted, not only on "click": leaving the time box redraws the list, and a
+		// click whose press began on the old button and ended on the new one never fires, so the tap looked ignored.
+		// A scroll that starts on a table sends pointercancel, not pointerup, so scrolling does not pick.
+		m.$.on("pointerup click", ".n-tables [data-t]", (e) => {
+			if (e.currentTarget.disabled) return;
+			const pick = e.currentTarget.dataset.t || null;
+			table = pick;
+			mark();
 		});
 		m.$.on("click", "[data-ok]", async () => {
-			const v = (c) => m.$.find(c).val().trim();
 			if (!v(".n-name")) return this.toast(__("Enter the guest name"));
+			const size = parseInt(v(".n-size"), 10);
+			if (!(size >= 1)) return this.toast(__("Enter how many guests"));
+			if (!v(".n-day") || !v(".n-time")) return this.toast(__("Choose the date and time"));
+			const args = { guest_name: v(".n-name"), phone: v(".n-phone"), email: v(".n-mail"), party_size: size,
+				start_time: `${v(".n-day")} ${v(".n-time")}:00`, notes: v(".n-notes"), table: table || "" };
 			try {
-				await this.call("eatapp.api.create_reservation", { guest_name: v(".n-name"), phone: v(".n-phone"), email: v(".n-mail"),
-					party_size: v(".n-size"), start_time: `${v(".n-day")} ${v(".n-time")}:00`, notes: v(".n-notes") });
+				if (r) await this.call("eatapp.api.update_reservation", Object.assign({ name: r.name }, args));
+				else await this.call("eatapp.api.create_reservation", args);
 				m.close(true);
-				this.toast(__("Booked"));
+				this.toast(r ? __("Booking changed") : __("Booked"));
 				this.go_reservations(v(".n-day"));
+			} catch (err) { /* shown */ }
+		});
+	},
+
+	// a free table on the floor with a booking soon: seat that party, or take a walk-in anyway
+	table_booking(t) {
+		const b = t.booking;
+		const m = this.modal({
+			title: t.table_name,
+			body: `<p>${__("Booked at {0} for {1}, party of {2}.", [`<b>${hm(b.start_time)}</b>`, `<b>${esc(b.guest_name || __("Guest"))}</b>`, b.party_size || 1])}</p>`,
+			footer: `<button class="rp-btn" data-walk>${__("Walk-in instead")}</button>
+				<button class="rp-btn primary" data-seat>${icon("check")} ${__("Seat {0}", [esc(b.guest_name || __("Guest"))])}</button>`,
+		});
+		m.$.on("click", "[data-walk]", () => { m.close(true); this.start_dine_in(t); });
+		m.$.on("click", "[data-seat]", async () => {
+			try {
+				const res = await this.call("eatapp.api.reservation_action", { name: b.name, action: "seat", table: t.name });
+				m.close(true);
+				if (res.order) return res.order.name ? this.load_order(res.order.name) : this.show_order(res.order);
+				this.load_tables();
 			} catch (err) { /* shown */ }
 		});
 	},
@@ -233,7 +341,16 @@ window.RPOSEatApp = {
 				if (a === "add-status") return $b.find(".e-status tbody").append(this.ea_status_row(d, { pos_status: "Booked" }));
 				if (a === "logs") return this.ea_logs();
 				if (a === "test") {
-					const r = await this.call("eatapp.api.test_connection", {});
+					// what is typed now, so the token can be tried before saving
+					$b.find(".e-test").text(__("Connecting...")).css("color", "");
+					let r;
+					try {
+						r = await this.call("eatapp.api.test_connection", { api_token: $b.find(".e-tok").val(), environment: $b.find(".e-env").val(),
+							api_host: $b.find(".e-host").val(), group_id: $b.find(".e-grp").val() });
+					} catch (err) {
+						$b.find(".e-test").text(this.server_error ? this.server_error(err) : __("Did not work")).css("color", "var(--rp-red)");
+						return;
+					}
 					this._ea_restaurants = r.restaurants;
 					$b.find(".e-test").text(__("Connected to {0}: {1} group(s), {2} restaurant(s)", [r.host, r.groups.length, r.restaurants.length])).css("color", "var(--rp-green)");
 					if (!$b.find(".e-grp").val() && r.group_id) $b.find(".e-grp").val(r.group_id);
@@ -298,7 +415,7 @@ window.RPOSEatApp = {
 			title: __("Eat App sync log"), xwide: true,
 			body: `<div class="rp-opts">${["", "Pending", "Failed", "Dead", "Done"].map((s) => `<button class="rp-opt ${s === (status || "") ? "on" : ""}" data-ls="${s}">${s ? __(s) : __("All")}</button>`).join("")}</div>
 				<div class="rp-scroll-x"><table class="rp-tbl"><thead><tr><th>${__("Time")}</th><th>${__("Direction")}</th><th>${__("Event")}</th><th>${__("For")}</th><th>${__("Status")}</th><th class="r">${__("Tries")}</th><th>${__("Error")}</th><th></th></tr></thead><tbody>
-				${rows.map((r) => `<tr><td>${esc(moment(r.creation).format("D MMM HH:mm:ss"))}</td><td>${esc(__(r.direction))}</td><td dir="ltr">${esc(r.event_type || "")}</td>
+				${rows.map((r) => `<tr><td>${esc(this.d_dt(r.creation))}</td><td>${esc(__(r.direction))}</td><td dir="ltr">${esc(r.event_type || "")}</td>
 					<td dir="ltr">${esc(r.reservation || r.order || r.entity_id || "")}</td><td><span class="rp-badge ${badge[r.status] || ""}">${esc(__(r.status))}</span></td>
 					<td class="r">${r.attempts || 0}</td><td class="rp-muted" style="max-width:320px">${esc((r.error || "").slice(0, 160))}</td>
 					<td>${["Failed", "Dead"].includes(r.status) ? `<button class="rp-btn sm" data-lr="${esc(r.name)}">${icon("refresh")} ${__("Retry")}</button>` : ""}

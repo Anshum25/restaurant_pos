@@ -168,12 +168,14 @@ window.RPOSMoyasar = {
 				<p class="rp-mysr-msg">${__("Waiting for the guest to pay. This link expires in {0} minutes.", [cfg.expires_in_minutes])}</p></div>`,
 			footer: `<span class="rp-muted grow">${esc(cfg.name)}</span>
 				<button class="rp-btn" data-copy>${icon("link")} ${__("Copy link")}</button>
+				${this.paylink_send ? `<button class="rp-btn" data-send-link>${icon("send")} ${__("Send to guest")}</button>` : ""}
 				<button class="rp-btn" data-cancel-link>${__("Cancel link")}</button>`,
 			on_close: () => {
 				stop = true;
 			},
 		});
 		m.$.on("click", "[data-copy]", () => frappe.utils.copy_to_clipboard(cfg.url));
+		m.$.on("click", "[data-send-link]", () => this.paylink_send(cfg)); // SMS / WhatsApp / e-mail (rpos_cash.js)
 		m.$.on("click", "[data-cancel-link]", async () => {
 			const st = await this.call("moyasar.api.cancel_payment_link", { moyasar_payment_name: cfg.name });
 			stop = true;

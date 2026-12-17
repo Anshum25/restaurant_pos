@@ -12,6 +12,8 @@ from frappe import _
 from frappe.utils import add_days, cint, flt, getdate, nowdate
 
 from restaurant_pos import erpnext_reports as erp, insights, pnl, recipes, reports_ops as ops
+from restaurant_pos.ksa import vat_return, zakat
+from restaurant_pos.channels import settlement
 from restaurant_pos.api import ADMIN, MANAGER, _outlet, _staff
 
 # Departments, shown as tabs on the report screen in this order
@@ -46,9 +48,10 @@ REPORTS = {
 	"after_print": ("Changes after pre-bill & reprints", MANAGER, "billing", None),
 	"online": ("Online orders", MANAGER, "online", None),
 	"delivery": ("Delivery & takeaway profit", ADMIN, "online", None),
+	"platform_reconciliation": ("Platform commission check", ADMIN, "online", "Import statements in Masters > Month-end"),
 	"tickets": ("Kitchen ticket times", MANAGER, "kitchen", None),
 	"staff": ("Staff performance", MANAGER, "kitchen", None),
-	"shifts": ("Shifts", MANAGER, "kitchen", None),
+	"shifts": ("Shifts and cash variance", MANAGER, "kitchen", None),
 	"labor": ("Sales per labor hour", MANAGER, "kitchen", "Best with 30 days or more"),
 	"prayer": ("Prayer-time rhythm", MANAGER, "kitchen", "Best with 30 days or more"),
 	"nitaqat": ("Workforce cost & Saudization", ADMIN, "kitchen", None),
@@ -57,9 +60,12 @@ REPORTS = {
 	"variance": ("Recipe vs actual usage", ADMIN, "inventory", None),
 	"purchases": ("Purchases & requests", ADMIN, "inventory", None),
 	"suppliers": ("Supplier balances", ADMIN, "inventory", None),
+	"supplier_statement": ("Supplier statement of account", MANAGER, "inventory", None),
 	"prices": ("Supplier price index", ADMIN, "inventory", "Best with 90 days or more"),
 	"pnl": ("Profit & loss", ADMIN, "accounting", None),
 	"vat": ("VAT & ZATCA", ADMIN, "accounting", None),
+	"vat_return": ("VAT return (ZATCA form)", ADMIN, "accounting", "One VAT period: a month or a quarter"),
+	"zakat": ("Zakat", ADMIN, "accounting", "The company's financial year"),
 	"prime": ("Prime cost trend", ADMIN, "accounting", None),
 	"menu_eng": ("Menu engineering", ADMIN, "accounting", "Best with 30 days or more"),
 	"recipe_cost": ("Recipe cost & profit per dish", ADMIN, "accounting", None),
@@ -79,7 +85,8 @@ META = {
 	"tickets": ("Average minutes from order to pass, by station and hour.", ["RPOS KOT"], 0),
 	"labor": ("Where the roster is heavy or thin against demand.", ["Employee Checkin", "RPOS Bill"], 0),
 	"staff": ("Sales per waiter and cashier, with their voids and discounts.", ["RPOS Bill", "RPOS Audit Log"], 0),
-	"shifts": ("Every shift with its sales and cash difference.", ["RPOS Shift"], 0),
+	"shifts": ("Every shift with expected vs counted per payment method, the variance per cashier and who approved it.",
+			   ["RPOS Shift", "RPOS Shift Payment"], 1),
 	"pnl": ("Revenue, cost of sales, gross profit, operating expenses and net profit, for one outlet or the whole restaurant.",
 			["RPOS Bill", "BOM / Stock Ledger / RPOS Purchase", "RPOS Staff", "RPOS Delivery Platform", "GL Entry"], 1),
 	"menu_eng": ("Popularity vs contribution margin for every dish, with what to do about each.", ["RPOS Bill Item", "BOM", "Item"], 0),
@@ -87,10 +94,16 @@ META = {
 					["BOM (recipe)", "RPOS Raw Material", "Bin / RPOS Purchase", "RPOS Bill Item"], 1),
 	"variance": ("Where stock disappears beyond what recipes explain.", ["Stock Ledger Entry", "Stock Reconciliation", "BOM"], 0),
 	"delivery": ("Where every delivery riyal goes, platform by platform.", ["RPOS Bill (Delivery)", "RPOS Delivery Platform", "BOM"], 0),
+	"platform_reconciliation": ("Commission each platform charged against your agreed terms, statement by statement, and delivered orders not paid out yet.",
+								["RPOS Platform Settlement", "RPOS Order", "RPOS Delivery Platform"], 1),
 	"prime": ("Food plus labor as a share of sales, day by day.", ["RPOS Bill Item", "BOM", "Salary Slip", "RPOS Staff"], 0),
 	"prayer": ("How orders dip and surge around each adhan, so breaks and prep land at the right time.", ["RPOS Order (creation)", "Umm al-Qura prayer times"], 1),
 	"calendar": ("The next 120 days scored for demand: Ramadan, Eid, paydays, holidays.", ["Hijri calendar", "Sales history model"], 1),
 	"vat": ("Output and input VAT for the period and the state of every e-invoice.", ["RPOS Bill Tax", "RPOS Purchase", "Sales Invoice Additional Fields"], 0),
+	"vat_return": ("Boxes 1-16 of ZATCA's VAT return from the posted invoices, credit notes and journal entries, tied to the VAT ledger accounts.",
+				   ["Sales Invoice", "Purchase Invoice", "Journal Entry", "GL Entry"], 1),
+	"zakat": ("Zakat base and Zakat due for the annual Zakat return: sources of funds, adjusted net profit and deductible assets.",
+			  ["GL Entry", "Account"], 1),
 	"nitaqat": ("Payroll, GOSI and expat levy, with the Saudization ratio Qiwa will count.", ["RPOS Staff", "Salary Slip", "RPOS Settings (GOSI rates)"], 1),
 	"control": ("Voids, discounts, cancels and reprints, event by event.", ["RPOS Audit Log"], 0),
 	"loss": ("Voids, discounts, reprints and cancels by staff member, with a risk score.", ["RPOS Audit Log", "RPOS Bill"], 1),
@@ -120,6 +133,8 @@ META = {
 			  ["Stock Ledger Entry", "Stock Entry"], 1),
 	"suppliers": ("Per supplier: received in the POS, invoiced, paid, owed and overdue.",
 				  ["RPOS Purchase", "Purchase Invoice", "Payment Entry"], 1),
+	"supplier_statement": ("One supplier's statement: opening balance, every invoice, debit note and payment with a running balance, "
+						   "closing balance and open invoices.", ["GL Entry", "Purchase Invoice", "Payment Entry"], 1),
 	"cohorts": ("How many named guests come back, by the month they first came.", ["RPOS Bill", "Customer"], 0),
 	"branches": ("Every outlet on sales, growth, prime cost, waste and ticket time.", ["RPOS Bill", "RPOS KOT", "RPOS Staff", "BOM"], 0),
 }
@@ -148,6 +163,8 @@ FILTERS = {
 									 options=[[v, _(lab)] for v, lab in ops.MEASURE_FILTER["options"]])],
 	"stock": ops.with_filters(),
 	"suppliers": ops.with_filters(),
+	"supplier_statement": ops.supplier_filter,
+	"zakat": zakat.filters,
 }
 
 
@@ -204,7 +221,9 @@ def report_list(all_erp=0):
 
 def _report_fn(report):
 	return (globals().get(f"_r_{report}") or getattr(ops, f"_r_{report}", None) or getattr(pnl, f"_r_{report}", None)
-			or getattr(recipes, f"_r_{report}", None) or getattr(insights, f"_r_{report}"))
+			or getattr(vat_return, f"_r_{report}", None) or getattr(zakat, f"_r_{report}", None)
+			or getattr(recipes, f"_r_{report}", None) or getattr(settlement, f"_r_{report}", None)
+			or getattr(insights, f"_r_{report}"))
 
 
 def _clean_filters(spec, raw):
@@ -423,16 +442,18 @@ def _r_control(o, f, t):
 # --------------------------------------------------------------------------- purchases
 def _r_purchases(o, f, t):
 	p = _paid(o.name, f, t)
-	pur = "from `tabRPOS Purchase` pu where pu.outlet=%(outlet)s and pu.status in ('Ordered','Received') and pu.order_date between %(from)s and %(to)s"
+	pur = "from `tabRPOS Purchase` pu where pu.outlet=%(outlet)s and pu.status in ('Ordered','Partly Received','Received') and pu.order_date between %(from)s and %(to)s"
 	tot = _sql(f"""select count(*) n, coalesce(sum(pu.grand_total),0) total,
-		coalesce(sum(case when pu.status='Received' then pu.grand_total else 0 end),0) received {pur}""", p)[0]
+		0 received {pur}""", p)[0]
+	tot.received = flt(_sql(f"select coalesce(sum(rcv.grand), 0) v from {insights.RECEIVED} where rcv.outlet=%(outlet)s "
+							"and rcv.d between %(from)s and %(to)s", p)[0].v)
 	by_sup = _sql("""select coalesce(s.supplier_name, pu.supplier) label, count(*) n, sum(pu.grand_total) total
 		from `tabRPOS Purchase` pu left join `tabSupplier` s on s.name=pu.supplier
-		where pu.outlet=%(outlet)s and pu.status in ('Ordered','Received') and pu.order_date between %(from)s and %(to)s
+		where pu.outlet=%(outlet)s and pu.status in ('Ordered','Partly Received','Received') and pu.order_date between %(from)s and %(to)s
 		group by pu.supplier order by total desc""", p)
 	by_item = _sql("""select max(i.item_name) label, max(i.uom) uom, sum(i.qty) qty, sum(i.amount) amount, avg(i.rate) rate
 		from `tabRPOS Purchase` pu join `tabRPOS Purchase Item` i on i.parent=pu.name and i.parenttype='RPOS Purchase'
-		where pu.outlet=%(outlet)s and pu.status in ('Ordered','Received') and pu.order_date between %(from)s and %(to)s
+		where pu.outlet=%(outlet)s and pu.status in ('Ordered','Partly Received','Received') and pu.order_date between %(from)s and %(to)s
 		group by i.item order by amount desc limit 200""", p)
 	mr = _sql("""select status label, count(*) n, sum(total_estimate) total from `tabRPOS Material Request`
 		where outlet=%(outlet)s and date(creation) between %(from)s and %(to)s group by status""", p)
@@ -463,8 +484,8 @@ def _r_vat(o, f, t):
 		where b.outlet=%(outlet)s and b.status='Paid' and b.posting_date between %(from)s and %(to)s
 		group by tx.description, tx.rate order by amount desc""", p)
 	sales = _sql(f"select coalesce(sum(b.payable_amount),0) gross, coalesce(sum(b.tax_amount),0) tax {BILLS}", p)[0]
-	inp = _sql("""select coalesce(sum(net_total),0) net, coalesce(sum(tax_amount),0) tax from `tabRPOS Purchase`
-		where outlet=%(outlet)s and status='Received' and date(received_on) between %(from)s and %(to)s""", p)[0]
+	inp = _sql(f"""select coalesce(sum(rcv.net),0) net, coalesce(sum(rcv.grand - rcv.net),0) tax from {insights.RECEIVED}
+		where rcv.outlet=%(outlet)s and rcv.d between %(from)s and %(to)s""", p)[0]
 	vat_out = sum(flt(r.amount) for r in out if "vat" in (r.label or "").lower()) or flt(sales.tax)
 	zatca = insights.zatca_section(o, p)
 	return {
@@ -490,20 +511,62 @@ def _r_vat(o, f, t):
 
 # --------------------------------------------------------------------------- shifts
 def _r_shifts(o, f, t):
+	"""Shifts and cash control: each shift, expected vs counted per payment method, who closed and who approved the
+	variance, and a summary per cashier (the person who closed the shift is accountable for the count)."""
 	p = _paid(o.name, f, t)
-	rows = _sql("""select s.name, s.opening_time, s.closing_time, s.status, s.bill_count, s.total_sales, s.total_difference,
-		coalesce(a.staff_name,'') opened_by, coalesce(c.staff_name,'') closed_by
+	from restaurant_pos.api import _has_field
+
+	# drawer-count columns are newer: before the site is migrated the report shows blanks for them
+	new = _has_field("RPOS Shift", "variance_approved_by")
+	extra = "s.cash_refunds, coalesce(v.staff_name,'') approved_by" if new else "0 cash_refunds, '' approved_by"
+	join = "left join `tabRPOS Staff` v on v.name=s.variance_approved_by" if new else ""
+	rows = _sql(f"""select s.name, s.opening_time, s.closing_time, s.status, s.bill_count, s.total_sales, s.total_difference,
+		s.opening_cash, {extra}, coalesce(a.staff_name,'') opened_by, coalesce(c.staff_name,'') closed_by
 		from `tabRPOS Shift` s left join `tabRPOS Staff` a on a.name=s.opened_by left join `tabRPOS Staff` c on c.name=s.closed_by
+		{join}
 		where s.outlet=%(outlet)s and date(s.opening_time) between %(from)s and %(to)s order by s.opening_time desc limit 500""", p)
+	modes = _sql("""select sp.parent shift, sp.mode_of_payment, sp.expected_amount, sp.counted_amount, sp.difference
+		from `tabRPOS Shift Payment` sp join `tabRPOS Shift` s on s.name=sp.parent and sp.parenttype='RPOS Shift'
+		where s.outlet=%(outlet)s and s.status='Closed' and date(s.opening_time) between %(from)s and %(to)s
+		order by s.opening_time desc, sp.idx limit 3000""", p)
+	cash = {m.mode_of_payment for m in o.payment_modes if m.is_cash}
+	closed = [r for r in rows if r.status == "Closed"]
+	by_cashier = {}
+	for r in closed:
+		c = by_cashier.setdefault(r.closed_by or _("Unknown"), {"shifts": 0, "short": 0.0, "over": 0.0, "net": 0.0, "approved": 0})
+		c["shifts"] += 1
+		d = sum(flt(m.difference) for m in modes if m.shift == r.name and m.mode_of_payment in cash)
+		c["short" if d < 0 else "over"] += d
+		c["net"] += flt(r.total_difference)
+		c["approved"] += 1 if r.approved_by else 0
+	cash_diff = sum(flt(m.difference) for m in modes if m.mode_of_payment in cash)
 	return {
 		"kpis": [
 			{"label": _("Shifts"), "value": len(rows), "type": "int"},
-			{"label": _("Cash differences"), "value": sum(flt(r.total_difference) for r in rows), "type": "currency"},
+			{"label": _("Cash variance"), "value": cash_diff, "type": "currency"},
+			{"label": _("All differences"), "value": sum(flt(r.total_difference) for r in closed), "type": "currency"},
+			{"label": _("Shifts with a difference"), "value": sum(1 for r in closed if abs(flt(r.total_difference)) >= 0.01), "type": "int"},
+			{"label": _("Approved by a manager"), "value": sum(1 for r in closed if r.approved_by), "type": "int"},
 		],
-		"charts": [],
+		"charts": [{"title": _("Cash variance by cashier"),
+					"rows": [{"label": k, "value": flt(v["short"] + v["over"], 2)} for k, v in by_cashier.items()]}] if by_cashier else [],
 		"tables": [
-			{"title": _("Shifts"), "columns": [_("Shift"), _("Opened"), _("Closed"), _("Status"), _("By"), _("Bills"), _("Sales"), _("Difference")],
-			 "types": ["text", "datetime", "datetime", "text", "text", "int", "currency", "currency"],
-			 "rows": [[r.name, r.opening_time, r.closing_time, r.status, r.opened_by, r.bill_count, r.total_sales, r.total_difference] for r in rows]},
+			{"title": _("Shifts"), "columns": [_("Shift"), _("Opened"), _("Closed"), _("Status"), _("Opened by"), _("Closed by"),
+											   _("Bills"), _("Sales"), _("Opening cash"), _("Cash refunds"), _("Difference"), _("Approved by")],
+			 "types": ["text", "datetime", "datetime", "text", "text", "text", "int", "currency", "currency", "currency", "currency", "text"],
+			 "neg_red": 1,
+			 "rows": [[r.name, r.opening_time, r.closing_time, r.status, r.opened_by, r.closed_by, r.bill_count, r.total_sales,
+					   r.opening_cash, r.cash_refunds, r.total_difference, r.approved_by] for r in rows]},
+			{"title": _("Expected vs counted, per payment method"),
+			 "columns": [_("Shift"), _("Method"), _("Expected"), _("Counted"), _("Difference")],
+			 "types": ["text", "text", "currency", "currency", "currency"], "neg_red": 1,
+			 "rows": [[m.shift, m.mode_of_payment, m.expected_amount, m.counted_amount, m.difference] for m in modes]},
+			{"title": _("By cashier (who closed the shift)"),
+			 "columns": [_("Cashier"), _("Shifts"), _("Cash short"), _("Cash over"), _("Net difference"), _("Approved")],
+			 "types": ["text", "int", "currency", "currency", "currency", "int"], "neg_red": 1,
+			 "rows": [[k, v["shifts"], flt(v["short"], 2), flt(v["over"], 2), flt(v["net"], 2), v["approved"]]
+					  for k, v in sorted(by_cashier.items(), key=lambda kv: kv[1]["short"])]},
 		],
+		"note": _("Expected = payments taken on the shift's bills - refunds paid back while it was open + opening cash. "
+				  "A difference below zero is money missing."),
 	}

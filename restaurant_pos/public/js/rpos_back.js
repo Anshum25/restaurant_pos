@@ -10,7 +10,7 @@ window.RPOSBack = {
 		return `<input type="date" class="rp-input ${cls}" value="${esc(val || "")}" style="width:auto">`;
 	},
 	badge_for(status) {
-		const map = { Pending: "warn", Approved: "info", Ordered: "info", Received: "ok", Rejected: "bad", Cancelled: "", Draft: "", Paid: "ok", Open: "warn", Closed: "" };
+		const map = { Pending: "warn", Approved: "info", Ordered: "info", "Partly Received": "warn", Received: "ok", Rejected: "bad", Cancelled: "", Draft: "", Paid: "ok", Open: "warn", Closed: "" };
 		return `<span class="rp-badge ${map[status] || ""}">${esc(__(status))}</span>`;
 	},
 	seg_html(options, cur, attr) {
@@ -148,7 +148,7 @@ window.RPOSBack = {
 		});
 		m.$.on("click", "[data-sh]", (e) => {
 			shape = e.currentTarget.dataset.sh;
-			m.$.find("[data-sh]").each((i, el) => el.classList.toggle("on", el.dataset.sh === shape));
+			m.$.find("[data-sh]").each((i, el) => { el.classList.toggle("on", el.dataset.sh === shape); });
 			if (!t && ["Rectangle", "Booth", "Majlis"].includes(shape) && Number(m.$.find(".f-w").val()) <= 100) m.$.find(".f-w").val(shape === "Majlis" ? 200 : 160);
 		});
 		m.$.on("click", "[data-del]", async () => {
@@ -273,8 +273,8 @@ window.RPOSBack = {
 			footer: `<button class="rp-btn primary big" data-ok>${__("Save user")}</button>`,
 		});
 		const mark = () => {
-			m.$.find("[data-t]").each((i, el) => el.classList.toggle("on", el.dataset.t === type));
-			m.$.find("[data-d]").each((i, el) => el.classList.toggle("on", el.dataset.d === duty));
+			m.$.find("[data-t]").each((i, el) => { el.classList.toggle("on", el.dataset.t === type); });
+			m.$.find("[data-d]").each((i, el) => { el.classList.toggle("on", el.dataset.d === duty); });
 			m.$.find(".f-duty").toggle(type === "Staff");
 		};
 		mark();
@@ -328,7 +328,7 @@ window.RPOSBack = {
 				? `<table class="rp-tbl"><thead><tr><th></th><th>${__("Dish")}</th><th>${__("Category")}</th><th>${__("Station")}</th><th class="r">${__("kcal")}</th><th class="r">${__("Price")}</th>${costs ? `<th class="r">${__("Recipe cost")}</th>` : ""}<th>${__("Status")}</th></tr></thead><tbody>
 					${list.map((i) => `<tr class="${admin ? "click" : ""}" data-mi="${esc(i.name)}">
 						<td>${i.image ? `<img class="thumb" src="${esc(i.image)}" loading="lazy" alt="">` : `<span class="thumb"></span>`}</td>
-						<td><b>${esc(i.item_name)}</b>${i.is_signature ? ` <span class="rp-badge warn">${__("Signature")}</span>` : ""}${i.item_name_ar ? `<div class="ar rp-muted" style="text-align:left">${esc(i.item_name_ar)}</div>` : ""}</td>
+						<td><b>${esc(i.item_name)}</b>${i.is_signature ? ` <span class="rp-badge warn">${__("Signature")}</span>` : ""}${i.item_name_ar ? `<div class="ar rp-muted rp-al">${esc(i.item_name_ar)}</div>` : ""}</td>
 						<td>${esc(catname(i.category))}</td><td class="rp-muted">${esc(i.station || "")}</td><td class="r">${i.calories || ""}</td>
 						<td class="r"><b>${this.fmt(i.rate)}</b></td>${costs ? `<td class="r">${this.recipe_cost_cell(i, data.vat_included)}</td>` : ""}
 						<td>${i.disabled ? `<span class="rp-badge">${__("Hidden")}</span>` : `<button class="rp-btn sm" data-av="${esc(i.name)}">${i.available ? `<span class="rp-badge ok">${__("Available")}</span>` : `<span class="rp-badge bad">${__("Sold out")}</span>`}</button>`}</td></tr>`).join("")}</tbody></table>`
@@ -563,9 +563,12 @@ window.RPOSBack = {
 	},
 	async load_requests(more) {
 		if (this.screen !== "requests") return;
-		this._mr_rows = more ? this._mr_rows || [] : [];
-		const res = await this.call("purchasing.list_material_requests", { status: this._mr_status, start: this._mr_rows.length }, false);
-		this._mr_rows = this._mr_rows.concat(res.rows);
+		const seq = (this._mr_seq = (this._mr_seq || 0) + 1); // only the newest of overlapping loads draws (see load_purchasing)
+		const base = more ? this._mr_rows || [] : [];
+		const res = await this.call("purchasing.list_material_requests", { status: this._mr_status, start: base.length }, false);
+		if (seq !== this._mr_seq || this.screen !== "requests") return;
+		const seen = new Set(base.map((r) => r.name));
+		this._mr_rows = base.concat(res.rows.filter((r) => !seen.has(r.name)));
 		this.boot.pending_requests = res.summary.Pending || 0;
 		this.render_side();
 		const sts = ["Pending", "Approved", "Ordered", "Received", "Rejected", ""];
@@ -604,11 +607,29 @@ window.RPOSBack = {
 				const q = e.target.value.trim();
 				if (!q) return m.$.find(".mp-res").html("");
 				const list = await this.call("purchasing.list_materials", { txt: q }, false);
-				m.$.find(".mp-res").html(list.slice(0, 30).map((x) => `<button class="rp-list-row" data-madd="${esc(x.item)}"><span class="grow"><b>${esc(x.item_name)}</b> ${x.item_name_ar ? `<span class="ar rp-muted">${esc(x.item_name_ar)}</span>` : ""}<br>
-					<small>${esc(x.category || "")} · ${__("On hand")} ${this.num(x.on_hand, 2)} ${esc(x.uom || "")}${x.par_level ? ` · ${__("Par")} ${this.num(x.par_level, 2)}` : ""}</small></span>
-					${x.low ? `<span class="rp-badge bad">${__("Low")}</span>` : ""}<span class="rp-muted">${this.fmt(x.last_rate)}</span></button>`).join("") || `<small class="rp-muted">${__("No match")}</small>`);
+				const admin = this.is_admin();
+				m.$.find(".mp-res").html(list.slice(0, 30).map((x) => {
+					const info = `<span class="grow"><b>${esc(x.item_name)}</b> ${x.item_name_ar ? `<span class="ar rp-muted">${esc(x.item_name_ar)}</span>` : ""}<br>
+						<small>${esc(x.category || "")} · ${x.blocked ? __("Sold as a dish, not kept in stock") : `${__("On hand")} ${this.num(x.on_hand, 2)} ${esc(x.uom || "")}${x.par_level ? ` · ${__("Par")} ${this.num(x.par_level, 2)}` : ""}`}</small></span>`;
+					if (!x.blocked) {
+						return `<button class="rp-list-row" data-madd="${esc(x.item)}">${info}${x.low ? `<span class="rp-badge bad">${__("Low")}</span>` : ""}<span class="rp-muted">${this.fmt(x.last_rate)}</span></button>`;
+					}
+					// a menu item that is not kept in stock: an Admin can mark it as bought ready-made (water, laban...)
+					return `<div class="rp-list-row" style="cursor:default">${info}
+						${admin ? `<button class="rp-btn sm" data-mstock="${esc(x.item)}" title="${esc(__("You buy it from a supplier and sell it as it is: keep it in stock"))}">${icon("package")} ${__("Bought ready-made")}</button>`
+							: `<span class="rp-badge warn">${__("Ask the Admin to set it up for buying")}</span>`}</div>`;
+				}).join("") || `<small class="rp-muted">${__("No match")}</small>`);
 				m._mp_list = list;
 			}, 250);
+		});
+		m.$.on("click", "[data-mstock]", async (e) => {
+			const x = (m._mp_list || []).find((r) => r.item === e.currentTarget.dataset.mstock);
+			if (!x || !(await this.confirm(__("{0} is sold as a menu item. Do you buy it ready-made from a supplier (like bottled water or laban)? It becomes a stock item: bought into the store and taken out of stock when it is sold.", [x.item_name])))) return;
+			await this.call("purchasing.make_stock_item", { item: x.item });
+			x.blocked = null;
+			this.toast(__("{0} can now be bought and is kept in stock", [x.item_name]));
+			m._mp_list = [x];
+			m.$.find(".mp-res").html(`<button class="rp-list-row" data-madd="${esc(x.item)}"></button>`).find("[data-madd]").trigger("click");
 		});
 		m.$.on("click", "[data-madd]", (e) => {
 			const x = (m._mp_list || []).find((r) => r.item === e.currentTarget.dataset.madd);
@@ -650,7 +671,7 @@ window.RPOSBack = {
 			title: __("New material request"),
 			xwide: true,
 			body: `<div class="rp-grid3"><div class="rp-field"><label>${__("Priority")}</label>${this.seg_html([["Normal", __("Normal")], ["Urgent", __("Urgent")]], priority, "data-pr")}</div>
-				<div class="rp-field"><label>${__("Needed by")}</label>${this.date_in("f-req", frappe.datetime.add_days(frappe.datetime.get_today(), 1))}</div><div></div></div>
+				<div class="rp-field"><label>${__("Needed by")}</label>${this.date_in("f-req", frappe.datetime.add_days(this.today(), 1))}</div><div></div></div>
 				${this.material_picker_html(rows, false)}
 				<div class="rp-field" style="margin-top:12px"><label>${__("Note for the Admin")}</label><textarea class="f-notes" rows="2" placeholder="${__("Why it is needed, preferred supplier...")}"></textarea></div>`,
 			footer: `<span class="rp-muted grow">${__("The Admin is notified and approves or rejects the request.")}</span><button class="rp-btn primary big" data-ok>${icon("send")} ${__("Send request")}</button>`,
@@ -658,7 +679,7 @@ window.RPOSBack = {
 		this.bind_material_picker(m, rows, false);
 		m.$.on("click", "[data-pr]", (e) => {
 			priority = e.currentTarget.dataset.pr;
-			m.$.find("[data-pr]").each((i, el) => el.classList.toggle("on", el.dataset.pr === priority));
+			m.$.find("[data-pr]").each((i, el) => { el.classList.toggle("on", el.dataset.pr === priority); });
 		});
 		m.$.on("click", "[data-ok]", async () => {
 			const items = rows.filter((r) => Number(r.qty) > 0).map((r) => ({ item: r.item, qty: r.qty, rate: r.rate }));
@@ -666,9 +687,14 @@ window.RPOSBack = {
 			const doc = await this.call("purchasing.create_material_request", { items, priority, required_by: m.$.find(".f-req").val(), notes: m.$.find(".f-notes").val() });
 			m.close(true);
 			this.toast(__("Request {0} sent to the Admin", [doc.name]));
+			this.erp_warn(doc.erp_note);
 			if (this.screen === "requests") this.load_requests();
 			else this.go_requests();
 		});
+	},
+	// a POS purchasing document was saved, but its ERPNext copy could not be made: say so, the POS record stands
+	erp_warn(note) {
+		if (note) frappe.msgprint({ title: __("Saved in the POS"), message: esc(note), indicator: "orange" });
 	},
 	async request_detail(name) {
 		const d = await this.call("purchasing.get_material_request", { name });
@@ -689,9 +715,9 @@ window.RPOSBack = {
 				${d.items.map((i) => `<tr><td><b>${esc(i.item_name)}</b> <small class="rp-muted">${esc(i.uom || "")}</small></td><td class="r">${this.num(i.on_hand, 2)}</td><td class="r">${this.num(i.qty, 2)}</td>
 					<td class="r">${editable ? `<input type="number" min="0" step="any" data-aq="${esc(i.name)}" value="${esc(i.approved_qty != null ? i.approved_qty : i.qty)}">` : this.num(i.approved_qty, 2)}</td>
 					<td class="r">${this.fmt(i.rate)}</td><td class="r">${this.fmt(i.amount)}</td></tr>`).join("")}</tbody></table>
-				<p style="text-align:right;margin-top:10px"><b>${__("Estimated total")}: ${this.fmt(d.total_estimate)}</b></p>
+				<p style="text-align:end;margin-top:10px"><b>${__("Estimated total")}: ${this.fmt(d.total_estimate)}</b></p>
 				${editable ? `<div class="rp-field"><label>${__("Admin note (required to reject)")}</label><input class="f-note"></div>` : ""}
-				${d.purchase ? `<p>${__("Purchase order")}: <b>${esc(d.purchase)}</b></p>` : ""}`,
+				${d.purchase ? `<p>${__("Purchase order")}: <b>${esc(d.purchase)}</b></p>` : ""}${d.erp_material_request ? `<p class="rp-muted">${__("ERPNext Material Request")}: ${esc(d.erp_material_request)}</p>` : ""}`,
 			footer: `${pending && (admin || d.requested_by === this.session.staff) ? `<button class="rp-btn" data-cancel>${__("Cancel request")}</button>` : ""}<span class="grow"></span>
 				${editable ? `<button class="rp-btn danger" data-reject>${icon("x")} ${__("Reject")}</button><button class="rp-btn green big" data-approve>${icon("check")} ${__("Approve")}</button>` : ""}
 				${admin && d.status === "Approved" ? `<button class="rp-btn primary big" data-po>${icon("truck")} ${__("Create purchase order")}</button>` : ""}`,
@@ -702,6 +728,7 @@ window.RPOSBack = {
 			const res = await this.call("purchasing.decide_material_request", { name, action, items, note: m.$.find(".f-note").val() });
 			m.close(true);
 			this.toast(action === "approve" ? __("Approved") : __("Rejected"));
+			this.erp_warn(res.erp_note);
 			this.load_requests && this.load_requests();
 			if (action === "approve" && (await this.confirm(__("Create the purchase order for {0} now?", [res.name])))) this.purchase_from_request(res);
 		};
@@ -748,11 +775,16 @@ window.RPOSBack = {
 		const $b = this.$root.find(".rp-pubody");
 		const $t = this.$root.find(".rp-putools");
 		const admin = this.is_admin();
+		// a save and the realtime update can both reload the list at once: only the newest load draws, and each
+		// load builds its own rows (sharing them made every order show twice until a refresh)
+		const seq = (this._pu_seq = (this._pu_seq || 0) + 1);
 		if (tab === "orders") {
-			this._pu_rows = more ? this._pu_rows || [] : [];
-			const res = await this.call("purchasing.list_purchases", { status: this._pur_status, start: this._pu_rows.length }, false);
-			this._pu_rows = this._pu_rows.concat(res.rows);
-			$t.html(this.seg_html(["", "Ordered", "Received", "Cancelled"].map((s) => [s, `${s ? __(s) : __("All")}${s && res.summary[s] ? ` (${res.summary[s]})` : ""}`]), this._pur_status, "data-pus"));
+			const base = more ? this._pu_rows || [] : [];
+			const res = await this.call("purchasing.list_purchases", { status: this._pur_status, start: base.length }, false);
+			if (seq !== this._pu_seq || this.screen !== "purchasing") return;
+			const seen = new Set(base.map((r) => r.name));
+			this._pu_rows = base.concat(res.rows.filter((r) => !seen.has(r.name)));
+			$t.html(this.seg_html(["", "Ordered", "Partly Received", "Received", "Cancelled"].map((s) => [s, `${s ? __(s) : __("All")}${s && res.summary[s] ? ` (${res.summary[s]})` : ""}`]), this._pur_status, "data-pus"));
 			$b.html(`<div class="rp-card">${this._pu_rows.length
 				? `<table class="rp-tbl"><thead><tr><th>${__("Order")}</th><th>${__("Supplier")}</th><th>${__("Ordered")}</th><th>${__("Expected")}</th><th>${__("From request")}</th><th class="r">${__("Total")}</th><th>${__("Status")}</th></tr></thead><tbody>
 					${this._pu_rows.map((r) => `<tr class="click" data-po="${esc(r.name)}"><td><b>${esc(r.name)}</b></td><td>${esc(r.supplier_name || r.supplier)}</td><td>${esc(this.d(r.order_date))}</td>
@@ -763,13 +795,14 @@ window.RPOSBack = {
 			$b.off("click").on("click", "tr[data-po]", (e) => this.purchase_detail(e.currentTarget.dataset.po)).on("click", "[data-pmore]", () => this.load_purchasing(true));
 		} else if (tab === "stock") {
 			const rows = await this.call("purchasing.list_materials", {}, false);
+			if (seq !== this._pu_seq || this.screen !== "purchasing") return;
 			$t.html(`<div class="rp-searchbox" style="width:240px">${icon("search")}<input class="rp-input st-q" placeholder="${__("Filter materials")}"></div>
 				<button class="rp-btn" data-st="req">${icon("clipboard")} ${__("Request low stock")}</button>${admin ? `<button class="rp-btn" data-st="new">${icon("plus")} ${__("Add material")}</button>` : ""}`);
 			const draw = (q = "") => {
 				const f = rows.filter((r) => !q || `${r.item_name} ${r.item_name_ar || ""} ${r.category || ""}`.toLowerCase().includes(q.toLowerCase()));
 				$b.html(`<div class="rp-card">${f.length
 					? `<table class="rp-tbl"><thead><tr><th>${__("Material")}</th><th>${__("Category")}</th><th>${__("Unit")}</th><th class="r">${__("On hand")}</th><th class="r">${__("Par level")}</th><th class="r">${__("To order")}</th><th class="r">${__("Last rate")}</th><th>${__("Supplier")}</th></tr></thead><tbody>
-						${f.map((r) => `<tr class="${admin ? "click" : ""}" data-mat="${esc(r.name)}"><td><b>${esc(r.item_name)}</b>${r.item_name_ar ? ` <span class="ar rp-muted">${esc(r.item_name_ar)}</span>` : ""}</td><td>${esc(r.category || "")}</td><td>${esc(r.uom || "")}</td>
+						${f.map((r) => `<tr class="${admin ? "click" : ""}" data-mat="${esc(r.name)}"><td><b>${esc(r.item_name)}</b>${r.item_name_ar ? ` <span class="ar rp-muted">${esc(r.item_name_ar)}</span>` : ""}${r.blocked ? ` <span class="rp-badge bad" title="${esc(__("ERPNext cannot receive this into the store: it cannot be ordered"))}">${esc(r.blocked)}</span>` : ""}</td><td>${esc(r.category || "")}</td><td>${esc(r.uom || "")}</td>
 							<td class="r">${r.low ? `<span class="rp-badge bad">${this.num(r.on_hand, 2)}</span>` : this.num(r.on_hand, 2)}</td><td class="r">${this.num(r.par_level, 2)}</td>
 							<td class="r">${r.suggest ? `<b>${this.num(r.suggest, 2)}</b>` : "-"}</td><td class="r">${this.fmt(r.last_rate)}</td><td class="rp-muted">${esc(r.supplier_name || "")}</td></tr>`).join("")}</tbody></table>`
 					: `<div class="rp-empty">${icon("package")}${__("No materials yet")}</div>`}</div>`);
@@ -779,13 +812,18 @@ window.RPOSBack = {
 			$b.off("click").on("click", "tr[data-mat]", (e) => admin && this.material_form(rows.find((r) => r.name === e.currentTarget.dataset.mat)));
 		} else {
 			const rows = await this.call("purchasing.list_suppliers", {}, false);
+			if (seq !== this._pu_seq || this.screen !== "purchasing") return;
 			$t.html(admin ? `<button class="rp-btn" data-sup="new">${icon("plus")} ${__("Add supplier")}</button>` : "");
 			$b.html(`<div class="rp-card">${rows.length
-				? `<table class="rp-tbl"><thead><tr><th>${__("Supplier")}</th><th>${__("Group")}</th><th>${__("Mobile")}</th><th>${__("Email")}</th><th>${__("VAT number")}</th></tr></thead><tbody>
-					${rows.map((r) => `<tr class="${admin ? "click" : ""}" data-sup="${esc(r.name)}"><td><b>${esc(r.supplier_name)}</b></td><td>${esc(r.supplier_group || "")}</td><td>${esc(r.mobile_no || "")}</td><td>${esc(r.email_id || "")}</td><td>${esc(r.tax_id || "")}</td></tr>`).join("")}</tbody></table>`
+				? `<table class="rp-tbl"><thead><tr><th>${__("Supplier")}</th><th>${__("Group")}</th><th>${__("Mobile")}</th><th>${__("Email")}</th><th>${__("VAT number")}</th><th></th></tr></thead><tbody>
+					${rows.map((r) => `<tr class="${admin ? "click" : ""}" data-sup="${esc(r.name)}"><td><b>${esc(r.supplier_name)}</b></td><td>${esc(r.supplier_group || "")}</td><td>${esc(r.mobile_no || "")}</td><td>${esc(r.email_id || "")}</td><td>${esc(r.tax_id || "")}</td>
+						<td class="r" style="white-space:nowrap"><button class="rp-btn sm ghost" data-sstmt="${esc(r.name)}">${icon("receipt")} ${__("Statement")}</button>${admin ? ` <button class="rp-btn sm" data-spay="${esc(r.name)}">${icon("card")} ${__("Pay")}</button>` : ""}</td></tr>`).join("")}</tbody></table>`
 				: `<div class="rp-empty">${icon("users")}${__("No suppliers yet")}</div>`}</div>`);
 			$t.off("click").on("click", "[data-sup=new]", () => this.supplier_form({}));
-			$b.off("click").on("click", "tr[data-sup]", (e) => admin && this.supplier_form(rows.find((r) => r.name === e.currentTarget.dataset.sup)));
+			$b.off("click")
+				.on("click", "[data-sstmt]", (e) => (e.stopPropagation(), this.supplier_statement(e.currentTarget.dataset.sstmt)))
+				.on("click", "[data-spay]", (e) => (e.stopPropagation(), this.supplier_pay_dialog(rows.find((r) => r.name === e.currentTarget.dataset.spay))))
+				.on("click", "tr[data-sup]", (e) => admin && this.supplier_form(rows.find((r) => r.name === e.currentTarget.dataset.sup)));
 		}
 	},
 	material_form(d) {
@@ -834,7 +872,7 @@ window.RPOSBack = {
 			title: material_request ? __("Purchase order for {0}", [material_request]) : __("New purchase order"),
 			xwide: true,
 			body: `<div class="rp-grid3"><div class="rp-field"><label>${__("Supplier")}</label><select class="f-sup"><option value="">${__("Choose supplier")}</option>${suppliers.map((s) => `<option value="${esc(s.name)}" ${guess && guess[0] === s.name ? "selected" : ""}>${esc(s.supplier_name)}</option>`).join("")}</select></div>
-				<div class="rp-field"><label>${__("Expected delivery")}</label>${this.date_in("f-exp", frappe.datetime.add_days(frappe.datetime.get_today(), 1))}</div>
+				<div class="rp-field"><label>${__("Expected delivery")}</label>${this.date_in("f-exp", frappe.datetime.add_days(this.today(), 1))}</div>
 				<div class="rp-field"><label>${__("VAT %")}</label><input class="f-vat" type="number" min="0" step="any" value="15"></div></div>
 				${this.material_picker_html(rows, true)}
 				<div class="rp-grid2" style="margin-top:12px"><div class="rp-field"><label>${__("Notes for the supplier")}</label><textarea class="f-notes" rows="2"></textarea></div>
@@ -857,33 +895,40 @@ window.RPOSBack = {
 			const doc = await this.call("purchasing.create_purchase", { supplier, items, expected_date: m.$.find(".f-exp").val(), notes: m.$.find(".f-notes").val(), material_request: material_request || null, tax_rate: m.$.find(".f-vat").val() });
 			m.close(true);
 			this.toast(__("Purchase order {0} placed", [doc.name]));
+			this.erp_warn(doc.erp_note);
 			this._pur_tab = "orders";
 			this.go_purchasing("orders");
 		});
 	},
 	async purchase_detail(name) {
 		const d = await this.call("purchasing.get_purchase", { name });
-		const can_receive = d.status === "Ordered" && this.is_manager();
+		const open = d.status === "Ordered" || d.status === "Partly Received";
+		const can_receive = open && this.is_manager();
+		const left = (i) => Math.max(0, (Number(i.qty) || 0) - (Number(i.received_qty) || 0));
 		const m = this.modal({
 			title: `${d.name} · ${d.supplier_name || d.supplier}`,
 			xwide: true,
 			body: `<div class="rp-grid3" style="margin-bottom:12px"><div><div class="rp-label">${__("Status")}</div>${this.badge_for(d.status)}</div>
 				<div><div class="rp-label">${__("Ordered / expected")}</div>${esc(this.d(d.order_date))} · ${d.expected_date ? esc(this.d(d.expected_date)) : "-"}</div>
-				<div><div class="rp-label">${__("From request")}</div>${esc(d.material_request || "-")}</div></div>
+				<div><div class="rp-label">${__("From request")}</div>${esc(d.material_request || "-")}${d.purchase_order ? `<br><small class="rp-muted">${__("ERPNext Purchase Order")}: ${esc(d.purchase_order)}</small>` : ""}</div></div>
 				${d.notes ? `<p><b>${__("Notes")}:</b> ${esc(d.notes)}</p>` : ""}
-				<table class="rp-tbl"><thead><tr><th>${__("Material")}</th><th class="r">${__("Ordered")}</th><th class="r">${__("Received")}</th><th class="r">${__("Rate")}</th><th class="r">${__("Amount")}</th></tr></thead><tbody>
+				<table class="rp-tbl"><thead><tr><th>${__("Material")}</th><th class="r">${__("Ordered")}</th><th class="r">${__("Received")}</th>${can_receive ? `<th class="r">${__("Receiving now")}</th>` : ""}<th class="r">${__("Rate")}</th><th class="r">${__("Amount")}</th></tr></thead><tbody>
 				${d.items.map((i) => `<tr><td><b>${esc(i.item_name)}</b> <small class="rp-muted">${esc(i.uom || "")}</small></td><td class="r">${this.num(i.qty, 2)}</td>
-					<td class="r">${can_receive ? `<input type="number" min="0" step="any" data-rq="${esc(i.name)}" value="${esc(i.qty)}">` : this.num(i.received_qty, 2)}</td>
+					<td class="r">${this.num(i.received_qty || 0, 2)}</td>
+					${can_receive ? `<td class="r"><input type="number" min="0" step="any" data-rq="${esc(i.name)}" value="${esc(left(i))}"></td>` : ""}
 					<td class="r">${can_receive ? `<input type="number" min="0" step="any" data-rr="${esc(i.name)}" value="${esc(i.rate)}">` : this.fmt(i.rate)}</td><td class="r">${this.fmt(i.amount)}</td></tr>`).join("")}</tbody></table>
-				<div class="rp-sum" style="max-width:320px;margin:12px 0 0 auto"><div><span>${__("Net")}</span><span>${this.fmt(d.net_total)}</span></div><div><span>${__("VAT")} ${d.tax_rate || 0}%</span><span>${this.fmt(d.tax_amount)}</span></div><div class="gt"><span>${__("Total")}</span><span>${this.fmt(d.grand_total)}</span></div></div>
-				${d.stock_note ? `<p style="margin-top:12px" class="${d.purchase_receipt ? "" : "rp-muted"}">${icon(d.purchase_receipt ? "check" : "alert")} ${esc(d.stock_note)}</p>` : ""}`,
-			footer: `${d.status === "Ordered" && this.is_admin() ? `<button class="rp-btn danger" data-cancel>${__("Cancel order")}</button>` : ""}<span class="grow"></span>
+				<div class="rp-sum" style="max-width:320px;margin-block-start:12px;margin-inline-start:auto"><div><span>${__("Net")}</span><span>${this.fmt(d.net_total)}</span></div><div><span>${__("VAT")} ${d.tax_rate || 0}%</span><span>${this.fmt(d.tax_amount)}</span></div><div class="gt"><span>${__("Total")}</span><span>${this.fmt(d.grand_total)}</span></div></div>
+				${(d.deliveries || []).length ? this.purchase_deliveries_html(d) : d.stock_note ? `<p style="margin-top:12px" class="${d.purchase_receipt ? "" : "rp-muted"}">${icon(d.purchase_receipt ? "check" : "alert")} ${esc(d.stock_note)}</p>` : ""}
+				${can_receive ? `<label class="rp-check" style="margin-top:12px"><input type="checkbox" class="rp-rclose"> ${__("Close the order with this delivery (nothing more is coming)")}</label>` : ""}
+				${can_receive ? `<div class="rp-field" style="max-width:320px;margin-top:12px"><label>${__("Supplier invoice no. (for the purchase invoice and input VAT)")}</label><input class="rp-sinv" value="${esc(d.supplier_invoice_no || "")}"></div>` : d.purchase_invoice ? `<p class="rp-muted">${__("Purchase invoice")}: ${esc(d.purchase_invoice)}${d.supplier_invoice_no ? ` (${esc(d.supplier_invoice_no)})` : ""}</p>` : ""}`,
+			footer: `${open && this.is_admin() ? `<button class="rp-btn danger" data-cancel>${__("Cancel order")}</button>` : ""}<span class="grow"></span>
 				<button class="rp-btn" data-print>${icon("printer")} ${__("Print")}</button>
 				${can_receive ? `<button class="rp-btn green big" data-recv>${icon("package")} ${__("Receive goods")}</button>` : ""}`,
 		});
 		m.$.on("click", "[data-recv]", async () => {
-			const items = d.items.map((i) => ({ name: i.name, received_qty: m.$.find(`[data-rq="${i.name}"]`).val(), rate: m.$.find(`[data-rr="${i.name}"]`).val() }));
-			const res = await this.call("purchasing.receive_purchase", { name, items });
+			const items = d.items.map((i) => ({ name: i.name, received_qty: Number(m.$.find(`[data-rq="${i.name}"]`).val()) || 0, rate: m.$.find(`[data-rr="${i.name}"]`).val() }));
+			if (!items.some((i) => i.received_qty > 0)) return this.toast(__("Enter the received quantities"));
+			const res = await this.call("purchasing.receive_purchase", { name, items, supplier_invoice_no: m.$.find(".rp-sinv").val() || null, close: m.$.find(".rp-rclose").is(":checked") ? 1 : 0 });
 			m.close(true);
 			frappe.msgprint({ title: __("Goods received"), message: esc(res.stock_note || ""), indicator: res.purchase_receipt ? "green" : "orange" });
 			this.load_purchasing();
@@ -891,7 +936,9 @@ window.RPOSBack = {
 		m.$.on("click", "[data-cancel]", async () => {
 			const reason = await this.ask_reason(__("Why cancel {0}?", [name]), [__("Supplier cannot deliver"), __("Ordered by mistake"), __("Price changed")]);
 			if (!reason) return;
-			await this.call("purchasing.cancel_purchase", { name, reason });
+			const posted = (d.deliveries || []).some((x) => x.purchase_receipt || x.purchase_invoice) || d.purchase_receipt;
+			if (posted && !(await this.stock_confirm(__("This order was partly received. Cancelling it also cancels its Purchase Receipts and Purchase Invoices (the stock goes back out). Continue?")))) return;
+			await this.call("purchasing.cancel_purchase", { name, reason, cancel_postings: posted ? 1 : 0 });
 			m.close(true);
 			this.load_purchasing();
 		});
@@ -930,7 +977,7 @@ window.RPOSBack = {
 			<section class="rp-rmain">
 				<div class="rp-rbar"><button class="rp-btn sm ghost icon rp-railopen" data-rp="rail" aria-label="${__("All reports")}">${icon("list")}</button>
 					<div class="rp-hs"><button class="rp-hs-btn prev" data-hs="-1" aria-label="${__("Scroll left")}">${icon("chevron")}</button><span class="rp-perseg">${this.report_periods()}</span><button class="rp-hs-btn next" data-hs="1" aria-label="${__("Scroll right")}">${icon("chevron")}</button></div>
-					<span class="rp-custom" style="display:${this._rp.period === "custom" ? "inline-flex" : "none"};gap:6px;align-items:center">${this.date_in("rp-from", this._rp.from || frappe.datetime.add_days(frappe.datetime.get_today(), -7))}<span>-</span>${this.date_in("rp-to", this._rp.to || frappe.datetime.get_today())}<button class="rp-btn sm" data-rp="go">${__("Show")}</button></span>
+					<span class="rp-custom" style="display:${this._rp.period === "custom" ? "inline-flex" : "none"};gap:6px;align-items:center">${this.date_in("rp-from", this._rp.from || frappe.datetime.add_days(this.today(), -7))}<span>-</span>${this.date_in("rp-to", this._rp.to || this.today())}<button class="rp-btn sm" data-rp="go">${__("Show")}</button></span>
 					<span class="rp-rfilters"></span></div>
 				<div class="rp-scroll rp-pad rp-rscroll" style="flex:1"><div class="rp-rbody"></div></div></section></div>`);
 		this.report_nav();
@@ -993,7 +1040,9 @@ window.RPOSBack = {
 		});
 		$c.on("click", "[data-hs]", (e) => {
 			const el = $(e.currentTarget).siblings().not(".rp-hs-btn")[0];
-			if (el) el.scrollBy({ left: Number(e.currentTarget.dataset.hs) * Math.max(120, el.clientWidth * 0.7), behavior: "smooth" });
+			// data-hs is -1 (back, towards the start) or 1 (onwards); in Arabic the start is on the right
+			const dir = el && getComputedStyle(el).direction === "rtl" ? -1 : 1;
+			if (el) el.scrollBy({ left: dir * Number(e.currentTarget.dataset.hs) * Math.max(120, el.clientWidth * 0.7), behavior: "smooth" });
 		});
 		$c.on("change", "[data-rf]", (e) => {
 			this._rp.fv[this._rp.key] = this._rp.fv[this._rp.key] || {};
@@ -1106,10 +1155,12 @@ window.RPOSBack = {
 		};
 		let w = this.rail_width();
 		const start = (ev) => {
-			const left = $wrap[0].getBoundingClientRect().left;
+			// the list sits at the start edge: the left in English, the right in Arabic
+			const box = $wrap[0].getBoundingClientRect();
+			const rtl = getComputedStyle($wrap[0]).direction === "rtl";
 			const move = (e2) => {
 				const q = e2.touches ? e2.touches[0] : e2;
-				w = set(q.clientX - left);
+				w = set(rtl ? box.right - q.clientX : q.clientX - box.left);
 				e2.preventDefault();
 			};
 			const stop = () => {
@@ -1193,12 +1244,19 @@ window.RPOSBack = {
 			if (!el) return;
 			const on = el.querySelector(".on");
 			if (on && el.scrollWidth > el.clientWidth) {
-				const l = on.offsetLeft - el.offsetLeft;
-				if (l < el.scrollLeft || l + on.offsetWidth > el.scrollLeft + el.clientWidth) el.scrollLeft = l - 40;
+				// measured on screen, so it works in both directions (scrollLeft grows to the right either way)
+				const a = on.getBoundingClientRect();
+				const b = el.getBoundingClientRect();
+				if (a.left < b.left) el.scrollLeft -= b.left - a.left + 40;
+				else if (a.right > b.right) el.scrollLeft += a.right - b.right + 40;
 			}
+			// can-l: more towards the start, can-r: more towards the end. In right-to-left rows scrollLeft
+			// starts at 0 and goes negative.
+			const rtl = getComputedStyle(el).direction === "rtl";
 			const upd = () => {
-				wrap.classList.toggle("can-l", el.scrollLeft > 2);
-				wrap.classList.toggle("can-r", el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+				const pos = rtl ? -el.scrollLeft : el.scrollLeft;
+				wrap.classList.toggle("can-l", pos > 2);
+				wrap.classList.toggle("can-r", pos + el.clientWidth < el.scrollWidth - 2);
 			};
 			$(el).off("scroll.hs").on("scroll.hs", upd);
 			upd();
@@ -1219,7 +1277,7 @@ window.RPOSBack = {
 		}).join("")).css("display", spec.length ? "" : "none");
 	},
 	report_range() {
-		const today = frappe.datetime.get_today();
+		const today = this.today();
 		const p = this._rp.period;
 		if (p === "custom") return [this.$root.find(".rp-from").val() || today, this.$root.find(".rp-to").val() || today];
 		if (p === "month") return [moment(today).startOf("month").format("YYYY-MM-DD"), today];
@@ -1270,10 +1328,10 @@ window.RPOSBack = {
 		if (a >= 100 || t === "int") return String(Math.round(v));
 		return v.toFixed(a >= 10 ? 0 : t === "float" ? 2 : 1);
 	},
-	// axis label: 2026-11-29 -> 29 Nov, 2026-09 -> Sep 26
+	// axis label: 2026-11-29 -> 29 Nov, 2026-09 -> Sep 26 (same order as the app's "08 Dec 2026")
 	report_label(l) {
 		const s = String(l);
-		if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return moment(s).format("D MMM");
+		if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return this.fmt_moment(moment(s), "DD MMM"); // the app's date, without the year
 		if (/^\d{4}-\d{2}$/.test(s)) return moment(`${s}-01`).format("MMM YY");
 		return s;
 	},
@@ -1619,10 +1677,15 @@ window.RPOSBack = {
 				${chk("s-void", st.void_needs_manager_pin, __("Voiding a sent item needs manager approval"))}
 				${chk("s-reprint", st.reprint_needs_manager_pin, __("Reprinting a paid bill needs manager approval"))}
 				<div class="rp-grid2">${inp("s-maxd", st.max_discount_without_pin, __("Max discount % without approval"), "number", 'min="0" max="100"')}${inp("s-late", st.kot_delay_minutes, __("Kitchen ticket late after (min)"), "number", 'min="1"')}</div>
+				${chk("s-qr", st.qr_ordering, __("QR menu: guests can order from the table (print the codes in Masters > Table QR codes)"))}
+				${chk("s-qracc", st.qr_orders_need_accept, __("Guest QR orders wait for staff to accept them"))}
+				${chk("s-loy", st.auto_enroll_loyalty, __("Named customers join the outlet's loyalty program automatically"))}
 			</div></div>
 			<div class="rp-card"><div class="rp-card-h"><h3>${icon("truck")} ${__("Purchasing")}</h3></div><div class="rp-card-b">
 				${inp("s-pvat", o.purchase_tax_rate, __("Default purchase VAT %"), "number", 'min="0" step="any"')}
 				${chk("s-pr", o.post_purchase_receipt, __("Update ERPNext stock when goods are received"))}
+				${chk("s-pi", o.post_purchase_invoice, __("Post the supplier's Purchase Invoice (payable and input VAT) with each receipt"))}
+				${chk("s-consume", st.consume_stock_on_sale, __("Take recipe ingredients out of stock on every sale"))}
 			</div></div>
 			<div class="rp-card"><div class="rp-card-h"><h3>${icon("bag")} ${__("Delivery platforms")}</h3></div><div class="rp-card-b">
 				<p class="rp-muted" style="margin-top:0">${__("Commission and fees per delivery platform.")}</p>
@@ -1656,13 +1719,13 @@ window.RPOSBack = {
 				<div class="rp-grid2">${inp("s-pbat", st.fire_batch_size || 3, __("Tickets per batch"), "number", 'min="1"')}${inp("s-pstg", st.fire_stagger_minutes || 2, __("Minutes between batches"), "number", 'min="1"')}</div>
 				<button class="rp-btn" data-st="prayer-refresh">${icon("refresh")} ${__("Refresh prayer times now")}</button><pre class="rp-log s-plog" style="display:none;margin-top:12px"></pre>
 			</div></div>
-		</div><div style="position:sticky;bottom:0;padding:14px 0;text-align:right"><button class="rp-btn primary big" data-st="save">${icon("check")} ${__("Save settings")}</button></div></div>`);
+		</div><div style="position:sticky;bottom:0;padding:14px 0;text-align:end"><button class="rp-btn primary big" data-st="save">${icon("check")} ${__("Save settings")}</button></div></div>`);
 		this.enhance_settings && this.enhance_settings($c);
 		this.render_online_settings && this.render_online_settings($c.find(".rp-online-set"));
 		this.render_eatapp_settings && this.render_eatapp_settings($c.find(".rp-eatapp-set"));
 		const v = (cls) => $c.find(cls).val();
 		const c = (cls) => ($c.find(cls).is(":checked") ? 1 : 0);
-		const plat_row = (p = {}) => `<tr><td><input class="p-c" list="rp-plat-list" value="${esc(p.customer || "")}" style="width:100%;text-align:left" placeholder="${__("Customer")}"></td>
+		const plat_row = (p = {}) => `<tr><td><input class="p-c" list="rp-plat-list" value="${esc(p.customer || "")}" style="width:100%;text-align:start" placeholder="${__("Customer")}"></td>
 			<td class="r"><input class="p-com" type="number" min="0" max="100" step="any" value="${esc(p.commission_percent || 0)}"></td>
 			<td class="r"><input class="p-pro" type="number" min="0" max="100" step="any" value="${esc(p.promo_percent || 0)}"></td>
 			<td class="r"><input class="p-fee" type="number" min="0" step="any" value="${esc(p.cost_per_order || 0)}"></td>
@@ -1682,14 +1745,14 @@ window.RPOSBack = {
 				outlet: {
 					outlet_name_ar: v(".s-ar"), address: v(".s-addr"), phone: v(".s-phone"), vat_number: v(".s-vat"), cr_number: v(".s-cr"), bill_footer: v(".s-foot"),
 					print_width: v(".s-pw"), auto_print_kot: c(".s-apk"),
-					table_cleaning_after_payment: c(".s-clean"), disable_rounding: c(".s-round"), purchase_tax_rate: v(".s-pvat"), post_purchase_receipt: c(".s-pr"),
+					table_cleaning_after_payment: c(".s-clean"), disable_rounding: c(".s-round"), purchase_tax_rate: v(".s-pvat"), post_purchase_receipt: c(".s-pr"), post_purchase_invoice: c(".s-pi"),
 					latitude: v(".s-lat"), longitude: v(".s-lng"),
 					delivery_platforms: $c.find(".s-plats tbody tr").toArray().map((tr) => ({
 						customer: $(tr).find(".p-c").val(), commission_percent: $(tr).find(".p-com").val(),
 						promo_percent: $(tr).find(".p-pro").val(), cost_per_order: $(tr).find(".p-fee").val(),
 					})).filter((p) => (p.customer || "").trim()),
 				},
-				settings: { require_shift: c(".s-shift"), void_needs_manager_pin: c(".s-void"), reprint_needs_manager_pin: c(".s-reprint"), max_discount_without_pin: v(".s-maxd"), kot_delay_minutes: v(".s-late"),
+				settings: { qr_ordering: c(".s-qr"), qr_orders_need_accept: c(".s-qracc"), auto_enroll_loyalty: c(".s-loy"), consume_stock_on_sale: c(".s-consume"), require_shift: c(".s-shift"), void_needs_manager_pin: c(".s-void"), reprint_needs_manager_pin: c(".s-reprint"), max_discount_without_pin: v(".s-maxd"), kot_delay_minutes: v(".s-late"),
 					gosi_saudi_percent: v(".s-gsa"), gosi_expat_percent: v(".s-gex"), expat_levy: v(".s-levy"),
 					prayer_automation: c(".s-pa"), pre_prayer_minutes: v(".s-ppre"), prayer_window_minutes: v(".s-pwin"), bounce_minutes: v(".s-pbn"),
 					hold_delivery_in_prayer: c(".s-phold"), fire_batch_size: v(".s-pbat"), fire_stagger_minutes: v(".s-pstg") },

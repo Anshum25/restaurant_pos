@@ -25,6 +25,7 @@
   "warehouse",
   "purchase_tax_rate",
   "post_purchase_receipt",
+  "post_purchase_invoice",
   "disable_rounding",
   "price_list",
   "customer",
@@ -70,7 +71,9 @@
   "cb_grubtech",
   "grubtech_api_key",
   "grubtech_menu_api_key",
-  "grubtech_webhook_key"
+  "grubtech_webhook_key",
+  "sb_loyalty",
+  "loyalty_program"
  ],
  "fields": [
   {
@@ -170,6 +173,14 @@
    "fieldtype": "Check",
    "label": "Update ERPNext stock on receiving",
    "default": "1"
+  },
+  {
+   "fieldname": "post_purchase_invoice",
+   "fieldtype": "Check",
+   "label": "Post Purchase Invoice on receiving",
+   "default": "1",
+   "depends_on": "post_purchase_receipt",
+   "description": "Books the supplier payable and input VAT when goods are received"
   },
   {
    "fieldname": "disable_rounding",
@@ -432,13 +443,25 @@
    "fieldtype": "Password",
    "label": "Webhook key (Grubtech to POS)",
    "description": "Grubtech must send this in the X-API-KEY header when it posts orders. Generated automatically if empty."
+  },
+  {
+   "fieldname": "sb_loyalty",
+   "fieldtype": "Section Break",
+   "label": "Loyalty"
+  },
+  {
+   "fieldname": "loyalty_program",
+   "fieldtype": "Link",
+   "label": "Loyalty Program",
+   "options": "Loyalty Program",
+   "description": "ERPNext Loyalty Program used for this outlet's customers (earn on every paid bill, redeem at payment)."
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 0,
  "istable": 0,
  "links": [],
- "modified": "2026-12-03 15:10:00.000000",
+ "modified": "2026-12-08 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Outlet",

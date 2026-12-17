@@ -19,7 +19,7 @@ const RP_SCREENS = () => (window.RP_SCREENS ? window.RP_SCREENS() : []);
 
 // Receipt styles: used on screen (inside .rp-receipt) and in the print window, so both look the same.
 window.RP_RECEIPT_CSS = `
-.rc { font: 13px/1.4 Inter, "Helvetica Neue", Arial, "IBM Plex Sans Arabic", Tahoma, sans-serif; color: #111; }
+.rc { direction: ltr; font: 13px/1.4 Inter, "Helvetica Neue", Arial, "IBM Plex Sans Arabic", Tahoma, sans-serif; color: #111; }
 .rc .h { text-align: center; font-size: 19px; font-weight: 800; letter-spacing: .2px; text-transform: uppercase; line-height: 1.2; margin: 0; }
 .rc .har { text-align: center; direction: rtl; font-size: 14px; font-weight: 600; margin-top: 2px; }
 .rc .meta { text-align: center; font-size: 11.5px; color: #333; margin-top: 3px; }
@@ -39,38 +39,59 @@ window.RP_RECEIPT_CSS = `
 .rc .foot { text-align: center; font-weight: 700; font-size: 14px; margin-top: 4px; }
 .rc .foot small { display: block; font-weight: 600; font-size: 12.5px; }
 .rc .dup { text-align: center; font-weight: 800; letter-spacing: 2px; border: 1.5px solid #111; padding: 2px; margin-top: 6px; }
+.rc .kv .ar, .rc .bl .ar { direction: rtl; font-size: 11px; color: #333; margin: 0 3px; }
+.rc .bl { font-size: 11.5px; margin: 2px 0; }
+.rc .bl b { display: block; font-size: 12px; }
+.rc .qr { text-align: center; margin: 8px 0 2px; }
+.rc .qr img { width: 42mm; height: 42mm; image-rendering: pixelated; }
+.rc .qr small { display: block; font-size: 10px; color: #444; }
 `;
 
 window.RPOSOps = {
 	// ================================================================== receipt
 	receipt_html(b, reprint) {
 		const o = this.boot.outlet;
-		const paid = b.status === "Paid";
+		const paid = b.status === "Paid" || b.status === "Refunded";
+		const k = b.ksa || {};
+		const seller = k.seller || {};
 		const n2 = (v) => format_number(v || 0, null, 2);
+		// Saudi tax invoice: every label in English and Arabic
+		const bi = (en, ar) => `${en}<span class="ar">${ar}</span>`;
 		const ar_of = (name) => {
 			const it = (this.boot.items || []).find((i) => i.item_name && name && name.startsWith(i.item_name));
 			return it && it.item_name_ar ? it.item_name_ar : "";
 		};
 		const qty = (b.items || []).reduce((s, i) => s + (Number(i.qty) || 0), 0);
 		const when = `${this.d(b.posting_date)} ${(b.posting_time || "").slice(0, 5)}`;
+		const vat_no = seller.vat || o.vat_number;
+		const cr_no = seller.cr || o.cr_number;
 		const rows = [
-			[paid ? __("Bill No") : __("Order"), paid ? b.sales_invoice || b.name : b.order || b.name],
-			[__("Date"), when],
-			[b.order_type === "Dine-in" ? __("Table") : __("Type"), b.table_name || __(b.order_type || "")],
+			[paid ? bi("Invoice No", "رقم الفاتورة") : __("Order"), paid ? b.sales_invoice || b.name : b.order || b.name],
+			[bi("Date", "التاريخ"), when],
+			[b.order_type === "Dine-in" ? bi("Table", "الطاولة") : __("Type"), b.table_name || __(b.order_type || "")],
 			b.waiter_name ? [__("Waiter"), b.waiter_name] : null,
 			paid && b.cashier_name ? [__("Cashier"), b.cashier_name] : null,
-			b.customer_name && b.customer !== o.customer ? [__("Customer"), b.customer_name] : null,
+			b.customer_name && b.customer !== o.customer && !k.buyer ? [bi("Customer", "العميل"), b.customer_name] : null,
 		].filter(Boolean);
+		const buyer = k.buyer
+			? `<div class="dash"></div><div class="bl"><b>${bi("Buyer", "المشتري")}</b>${esc(k.buyer.name || "")}<br>
+				${bi("VAT No", "الرقم الضريبي")} ${esc(k.buyer.vat)}${k.buyer.cr ? `<br>${bi("CR", "السجل التجاري")} ${esc(k.buyer.cr)}` : ""}
+				${k.buyer.address ? `<br>${esc(k.buyer.address)}` : ""}</div>`
+			: "";
 		return `
 			<p class="h">${esc(o.outlet_name)}</p>${o.outlet_name_ar ? `<div class="har">${esc(o.outlet_name_ar)}</div>` : ""}
+			${seller.name && seller.name !== o.outlet_name ? `<div class="meta">${esc(seller.name)}</div>` : ""}
 			${o.address ? `<div class="meta">${esc(o.address).replace(/\n/g, "<br>")}</div>` : ""}
-			${o.phone || o.vat_number || o.cr_number || o.gstin ? `<div class="meta">${[o.phone ? __("Tel") + " " + esc(o.phone) : "", o.vat_number ? __("VAT No") + " " + esc(o.vat_number) : o.gstin ? "GSTIN " + esc(o.gstin) : "", o.cr_number ? __("CR") + " " + esc(o.cr_number) : ""].filter(Boolean).join(" · ")}</div>` : ""}
-			<div class="ttl">${paid ? __("TAX INVOICE") : __("PRE-BILL")}</div>
-			${paid ? `<div class="tar">فاتورة ضريبية مبسطة</div>` : `<div class="tar">${__("Not paid")}</div>`}
+			${o.phone ? `<div class="meta">${__("Tel")} ${esc(o.phone)}</div>` : ""}
+			${vat_no ? `<div class="meta">${bi("VAT No", "الرقم الضريبي")} ${esc(vat_no)}</div>` : o.gstin ? `<div class="meta">GSTIN ${esc(o.gstin)}</div>` : ""}
+			${cr_no ? `<div class="meta">${bi("CR", "السجل التجاري")} ${esc(cr_no)}</div>` : ""}
+			<div class="ttl">${paid ? esc(k.title || "SIMPLIFIED TAX INVOICE") : "PRE-BILL"}</div>
+			${paid ? `<div class="tar">${esc(k.title_ar || "فاتورة ضريبية مبسطة")}</div>` : `<div class="tar">${"Not paid"} · غير مدفوعة</div>`}
+			${buyer}
 			<div class="dash"></div>
-			${rows.map(([k, v]) => `<div class="kv"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}
+			${rows.map(([key, v]) => `<div class="kv"><span>${key}</span><b>${esc(v)}</b></div>`).join("")}
 			<div class="dash"></div>
-			<table><thead><tr><th>${__("Item")}</th><th>${__("Qty")}</th><th>${__("Rate")}</th><th>${__("Amount")}</th></tr></thead><tbody>
+			<table><thead><tr><th>${bi("Item", "الصنف")}</th><th>${__("Qty")}</th><th>${__("Rate")}</th><th>${__("Amount")}</th></tr></thead><tbody>
 			${(b.items || []).map((i) => {
 				const ar = ar_of(i.item_name);
 				return `<tr><td class="n" colspan="4">${esc(i.item_name)}</td></tr>${ar ? `<tr><td class="ar" colspan="4">${esc(ar)}</td></tr>` : ""}
@@ -78,17 +99,47 @@ window.RPOSOps = {
 			}).join("")}</tbody></table>
 			<div class="dash"></div>
 			<div class="kv"><span>${__("Items {0} · Qty {1}", [(b.items || []).length, format_number(qty, null, 0)])}</span></div>
-			<div class="kv"><span>${__("Subtotal")}</span><span>${n2(b.net_total)}</span></div>
-			${b.discount_amount ? `<div class="kv"><span>${__("Discount")}${b.discount_reason ? " (" + esc(b.discount_reason) + ")" : ""}</span><span>-${n2(b.discount_amount)}</span></div>` : ""}
-			${(b.taxes || []).map((t) => `<div class="kv"><span>${esc(t.description)}</span><span>${n2(t.tax_amount)}</span></div>`).join("")}
+			<div class="kv"><span>${bi("Subtotal", "المجموع")}</span><span>${n2(b.net_total)}</span></div>
+			${b.discount_amount ? `<div class="kv"><span>${bi("Discount", "الخصم")}${b.discount_reason ? " (" + esc(b.discount_reason) + ")" : ""}</span><span>-${n2(b.discount_amount)}</span></div>` : ""}
+			${(b.taxes || []).map((t) => `<div class="kv"><span>${/vat/i.test(t.description) ? bi(esc(t.description), "ضريبة القيمة المضافة") : esc(t.description)}</span><span>${n2(t.tax_amount)}</span></div>`).join("")}
 			${b.rounding_adjustment ? `<div class="kv"><span>${__("Round off")}</span><span>${n2(b.rounding_adjustment)}</span></div>` : ""}
 			<div class="solid"></div>
-			<div class="tot"><span>${__("TOTAL")}</span><span>${esc(this.fmt(b.payable_amount))}</span></div>
+			<div class="tot"><span>${bi("TOTAL", "الإجمالي")}</span><span>${esc(this.fmt((Number(b.payable_amount) || 0) + (Number(b.loyalty_amount) || 0)))}</span></div>
+			<div class="kv"><span>${__("Total incl. VAT")} · ${__("SAR")}</span><span></span></div>
 			<div class="solid"></div>
 			${paid ? `${(b.payments || []).map((p) => `<div class="kv"><span>${esc(p.mode_of_payment)}</span><span>${n2(p.amount)}</span></div>`).join("")}
-				${b.change_amount ? `<div class="kv"><span>${__("Change")}</span><span>${n2(b.change_amount)}</span></div>` : ""}<div class="dash"></div>` : ""}
+				${b.change_amount ? `<div class="kv"><span>${bi("Change", "الباقي")}</span><span>${n2(b.change_amount)}</span></div>` : ""}
+				${this.loyalty_receipt_html ? this.loyalty_receipt_html(b) : ""}<div class="dash"></div>` : ""}
+			${paid && b.refunded_amount ? `<div class="kv"><span>${bi("Refunded", "مسترد")}</span><span>-${n2(b.refunded_amount)}</span></div><div class="dash"></div>` : ""}
+			${paid && k.qr ? `<div class="qr"><img src="${k.qr}" alt="ZATCA QR"><small>${k.qr_phase === 2 ? __("ZATCA e-invoice") : __("ZATCA QR")}${k.icv ? " · ICV " + esc(k.icv) : ""}</small></div>` : ""}
 			<div class="foot">${(o.bill_footer || __("Thank you for dining with us")).split("\n").map((l, i) => (i ? `<small>${esc(l)}</small>` : esc(l))).join("")}</div>
-			${reprint ? `<div class="dup">${__("COPY")}</div>` : ""}`;
+			${reprint ? `<div class="dup">${__("COPY")} · نسخة</div>` : ""}`;
+	},
+	credit_note_html(b, cn) {
+		// a refund's credit note (ZATCA: إشعار دائن), printed for the guest
+		const o = this.boot.outlet;
+		const seller = cn.seller || {};
+		const n2 = (v) => format_number(v || 0, null, 2);
+		const bi = (en, ar) => `${en}<span class="ar">${ar}</span>`;
+		const r = (b.refunds || []).find((x) => x.credit_note === cn.invoice) || {};
+		return `
+			<p class="h">${esc(o.outlet_name)}</p>${o.outlet_name_ar ? `<div class="har">${esc(o.outlet_name_ar)}</div>` : ""}
+			${seller.vat ? `<div class="meta">${bi("VAT No", "الرقم الضريبي")} ${esc(seller.vat)}</div>` : ""}
+			${seller.cr ? `<div class="meta">${bi("CR", "السجل التجاري")} ${esc(seller.cr)}</div>` : ""}
+			<div class="ttl">${esc(cn.title)}</div><div class="tar">${esc(cn.title_ar)}</div>
+			<div class="dash"></div>
+			<div class="kv"><span>${bi("Credit note No", "رقم الإشعار")}</span><b>${esc(cn.invoice)}</b></div>
+			<div class="kv"><span>${bi("Against invoice", "مقابل الفاتورة")}</span><b>${esc(cn.return_against || b.sales_invoice || "")}</b></div>
+			<div class="kv"><span>${bi("Date", "التاريخ")}</span><b>${esc(cn.when || "")}</b></div>
+			${r.reason ? `<div class="kv"><span>${bi("Reason", "السبب")}</span><b>${esc(r.reason)}</b></div>` : ""}
+			<div class="dash"></div>
+			${r.lines ? `<div class="bl">${esc(r.lines)}</div><div class="dash"></div>` : ""}
+			<div class="kv"><span>${bi("VAT", "ضريبة القيمة المضافة")}</span><span>-${n2(cn.vat)}</span></div>
+			<div class="solid"></div>
+			<div class="tot"><span>${bi("REFUND", "المبلغ المسترد")}</span><span>-${n2(cn.total)}</span></div>
+			<div class="solid"></div>
+			${r.mode_of_payment ? `<div class="kv"><span>${esc(r.mode_of_payment)}</span><span>-${n2(cn.total)}</span></div>` : ""}
+			${cn.qr ? `<div class="qr"><img src="${cn.qr}" alt="ZATCA QR"><small>${cn.qr_phase === 2 ? __("ZATCA e-invoice") : __("ZATCA QR")}</small></div>` : ""}`;
 	},
 	receipt_preview(b, change) {
 		const m = this.modal({
@@ -130,7 +181,7 @@ window.RPOSOps = {
 		this.$root.find(".rp-fpanel").html(`
 			<div class="rp-pgrid">${acts.map(([a, ic, l, arg, , cls]) => `<button class="rp-pbtn ${cls || ""}" data-a="${a}" ${a === "nav" ? `data-s="${arg}"` : arg ? `data-t="${arg}"` : ""}>${icon(ic)}<span>${l}</span></button>`).join("")}</div>
 			<div class="rp-psec"><div class="rp-psec-h">${icon("users")} ${__("Waiting list")} <span class="rp-badge rp-wl-n">0</span>
-				<button class="rp-btn sm primary" data-wl="add" style="margin-left:auto">${icon("plus")} ${__("Add")}</button></div>
+				<button class="rp-btn sm primary" data-wl="add" style="margin-inline-start:auto">${icon("plus")} ${__("Add")}</button></div>
 				<div class="rp-wl-form" style="display:none">
 					<input class="rp-input wl-name" placeholder="${__("Guest name")}">
 					<div class="rp-wl-row"><input class="rp-input wl-phone" placeholder="${__("Mobile")}" inputmode="tel">
@@ -193,7 +244,7 @@ window.RPOSOps = {
 		const tq = orders.filter((r) => r.order_type !== "Dine-in");
 		$p.find(".rp-tq-n").text(tq.length);
 		$p.find(".rp-tq-list").html(tq.length
-			? tq.map((r) => `<button class="rp-wl" data-tq="${esc(r.name)}">${r.channel_name ? window.rp_channel_logo(r.channel_name, "sm") : ""}<div class="grow" style="text-align:left"><b>${esc(r.channel_name ? `${r.channel_name} #${r.channel_display_id || ""}` : __(r.order_type))}</b> <small style="display:inline">${esc(r.channel_name ? (r.external_paid ? __("paid online") : __("collect payment")) : r.name)}</small>
+			? tq.map((r) => `<button class="rp-wl" data-tq="${esc(r.name)}">${r.channel_name ? window.rp_channel_logo(r.channel_name, "sm") : ""}<div class="grow" style="text-align:start"><b>${esc(r.channel_name ? `${r.channel_name} #${r.channel_display_id || ""}` : __(r.order_type))}</b> <small style="display:inline">${esc(r.channel_name ? (r.external_paid ? __("paid online") : __("collect payment")) : r.name)}</small>
 				<small>${frappe.datetime.prettyDate(r.creation)}${r.customer && r.customer !== this.boot.outlet.customer ? " · " + esc(r.customer) : ""}</small></div>
 				<span class="rp-badge ${r.status === "On Hold" ? "warn" : ""}">${__(r.status)}</span><b class="rp-num">${this.fmt(r.net_total)}</b></button>`).join("")
 			: `<p class="rp-muted rp-pempty">${__("No open takeaway or delivery orders")}</p>`);
@@ -366,13 +417,16 @@ window.RPOSOps = {
 	},
 	prayer_rhythm(info) {
 		const p = info || this.boot.prayer || {};
-		const wins = (p.windows || []).filter((w) => w.today);
+		// today on the restaurant's calendar, not the server's flag: data fetched before midnight would
+		// otherwise show yesterday's prayers (all "Done") until the next refetch
+		const day = this.today();
+		const wins = (p.windows || []).filter((w) => this.at(w.at).format("YYYY-MM-DD") === day);
 		if (!wins.length) return `<div class="rp-empty">${__("Prayer times are not available yet")}</div>`;
 		const now = this.now();
 		const t = (ms) => this.ptime(ms);
 		return `<div class="rp-prhythm">${wins.map((w) => {
 			const state = now >= w.bounce_end ? ["done", __("Done")] : now >= w.end ? ["bounce", __("Rush now")] : now >= w.at ? ["prayer", __("Prayer now")]
-				: now >= w.pre ? ["pre", __("Prep now")] : ["next", __("in {0}", [moment(w.at).fromNow(true)])];
+				: now >= w.pre ? ["pre", __("Prep now")] : ["next", __("in {0}", [moment.duration(w.at - now).humanize()])]; // corrected clock, not the till's
 			return `<div class="r ${state[0]}"><span class="n"><b>${esc(w.label)}</b><small>${esc(w.adhan)}</small></span>
 				<span class="ph"><i class="a" title="${__("Prep")}">${t(w.pre)}</i><i class="b" title="${__("Prayer")}">${t(w.at)}-${t(w.end)}</i><i class="c" title="${__("Rush")}">${__("to")} ${t(w.bounce_end)}</i></span>
 				<span class="rp-badge ${{ prayer: "info", pre: "warn", bounce: "bad", done: "" }[state[0]] || "ok"}">${state[1]}</span></div>`;
@@ -599,6 +653,8 @@ window.RPOSOps = {
 			<div class="rp-toolbar"><button class="rp-btn primary" data-gt="save">${icon("check")} ${__("Save Grubtech")}</button>
 				<button class="rp-btn" data-gt="menu">${icon("upload")} ${__("Send menu to Grubtech")}</button>
 				<button class="rp-btn gold" data-gt="order">${icon("bag")} ${__("Send test order")}</button>
+				<button class="rp-btn" data-gt="test">${icon("check")} ${__("Test connection")}</button>
+				<button class="rp-btn" data-gt="replay">${icon("refresh")} ${__("Replay an order")}</button>
 				<button class="rp-btn" data-gt="newkey">${icon("refresh")} ${__("New webhook key")}</button>
 				${(v.grubtech_base_url || "staging").includes("staging") ? `<button class="rp-btn" data-gt="sandbox">${icon("plus")} ${__("Add or update sandbox test dishes")}</button>` : ""}
 				${d.failed ? `<button class="rp-btn" data-gt="retry">${icon("refresh")} ${__("Retry {0} failed calls", [d.failed])}</button>` : ""}</div>
@@ -625,6 +681,8 @@ window.RPOSOps = {
 				if (a === "menu") msg(await this.call("channels.grubtech.push_menu_now", {}));
 				if (a === "retry") msg(await this.call("channels.grubtech.retry_failed", {}));
 				if (a === "sandbox") msg(await this.call("channels.grubtech.add_sandbox_dishes", {}));
+				if (a === "test" && this.grubtech_test) return this.grubtech_test();
+				if (a === "replay" && this.replay_modal) return this.replay_modal();
 				if (a === "order") {
 					const r = await this.call("channels.grubtech.send_test_order", {});
 					msg(__("Test {0} order #{1}: {2}. It is on the kitchen display now.", [r.platform, r.number, r.result]));
@@ -674,7 +732,7 @@ window.RPOSOps = {
 		$scroll.replaceWith($wrap);
 		const show = (i) => {
 			this._set_sec = i;
-			$wrap.find(".rp-msub-i").each((n, el) => el.classList.toggle("on", Number(el.dataset.sec) === i));
+			$wrap.find(".rp-msub-i").each((n, el) => { el.classList.toggle("on", Number(el.dataset.sec) === i); });
 			$wrap.find(".rp-setbody > .rp-card").each((n, el) => $(el).toggle(Number(el.dataset.sec) === i));
 			$wrap.find(".rp-setbody").scrollTop(0);
 		};
@@ -696,6 +754,11 @@ window.RPOSOps = {
 				["floors", "layout", __("Floors & tables"), __("Floor plans and seats")],
 				["reasons", "percent", __("Discount reasons"), __("Picked on discounts")],
 				["payments", "card", __("Payment methods"), __("Cash, Mada, cards")],
+				["cardpay", "check", __("Card payments"), __("Terminal batch, payment links")],
+				["qr", "grid", __("Table QR codes"), __("QR menu and ordering from the table")],
+			]],
+			[__("Customers"), [
+				["customers", "star", __("Customers & loyalty"), __("Profiles, history, points")],
 			]],
 			[__("Organisation"), [
 				admin ? ["branches", "home", __("Branches"), __("Restaurants / outlets")] : null,
@@ -704,8 +767,15 @@ window.RPOSOps = {
 			[__("Purchasing"), [
 				["suppliers", "truck", __("Suppliers"), __("Who you buy from")],
 				["materials", "package", __("Raw materials"), __("Stock items and par levels")],
+				["wastage", "trash", __("Wastage"), __("Spoiled or expired stock")],
+				["stockuse", "package", __("Ingredient stock"), __("Recipe stock used by sales")],
 			]],
-			...(admin ? [[__("Accounts"), [["opening", "clipboard", __("Opening balance"), __("Starting cash and bank")]]]] : []),
+			...(admin ? [[__("Accounts & Saudi compliance"), [
+				["saudi", "check", __("Saudi setup"), __("ZATCA, chart of accounts, checklist")],
+				["opening", "clipboard", __("Opening balance"), __("Every balance on day one")],
+				["monthend", "clock", __("Month-end"), __("GOSI, end of service, VAT, Zakat, payouts")],
+				["platforms", "truck", __("Platform statements"), __("Commission check, order replay, Grubtech test")],
+			]]] : []),
 			...(admin ? [[__("Setup"), [["import", "upload", __("Import data"), __("Excel / CSV templates")]]]] : []),
 		];
 	},
@@ -738,7 +808,7 @@ window.RPOSOps = {
 		this._mkey = key;
 		const item = this.masters_nav().flatMap(([, items]) => items).find((x) => x[0] === key);
 		if (!item) return;
-		this.$root.find(".rp-msub-i").each((i, el) => el.classList.toggle("on", el.dataset.mk === key));
+		this.$root.find(".rp-msub-i").each((i, el) => { el.classList.toggle("on", el.dataset.mk === key); });
 		// a fresh element every time, so handlers from the previous list never stack up
 		const $pane = this.$root.find(".rp-mpane");
 		$pane.html(`<div class="rp-mpane-h"><b>${item[2]}</b><small>${esc(item[3])}</small><span class="grow"></span>${this.import_button(key)}</div>`);
@@ -756,10 +826,18 @@ window.RPOSOps = {
 			floors: () => this.master_floors($body),
 			reasons: () => this.master_reasons($body),
 			payments: () => this.master_payments($body),
+			cardpay: () => this.master_cardpay($body),
 			branches: () => this.master_branches($body),
 			suppliers: () => this.master_suppliers($body),
 			materials: () => this.master_materials($body),
 			opening: () => this.master_opening($body),
+			saudi: () => this.master_saudi($body),
+			monthend: () => this.master_monthend($body),
+			wastage: () => this.master_wastage($body),
+			qr: () => this.master_qr && this.master_qr($body),
+			customers: () => this.master_customers && this.master_customers($body),
+			platforms: () => this.master_platforms && this.master_platforms($body),
+			stockuse: () => this.master_stockuse($body),
 			import: () => this.master_import($body),
 		}[key];
 		fn && fn();
@@ -861,17 +939,12 @@ window.RPOSOps = {
 			this.open_master("reasons");
 		});
 	},
-	master_payments($b) {
-		const modes = this.boot.outlet.payment_modes || [];
-		this.m_wrap($b, `<span class="rp-muted">${__("Payment methods are linked to accounts. Ask your accountant to add a new method; it then appears here.")}</span>`,
-			modes.map((p) => `<div class="rp-list-row">${icon(p.is_cash ? "package" : "card")}<span class="grow"><b>${esc(p.mode)}</b></span>
-				${p.is_cash ? `<span class="rp-badge ok">${__("Cash")}</span>` : p.is_credit ? `<span class="rp-badge warn">${__("Credit")}</span>` : `<span class="rp-badge info">${__("Card / bank")}</span>`}</div>`).join(""));
-	},
+	// master_payments (with the card terminal of each method) and master_cardpay live in rpos_cash.js
 	async master_branches($b) {
 		const res = await this.call("backoffice.list_branches", {}, false);
 		this.m_wrap($b, `<span class="grow"></span><button class="rp-btn primary" data-new>${icon("plus")} ${__("New branch")}</button>`,
 			`<table class="rp-tbl"><thead><tr><th>${__("Branch")}</th><th>${__("Company")}</th><th>${__("Address")}</th><th>${__("VAT No")}</th><th class="r">${__("Tables")}</th><th>${__("Status")}</th></tr></thead><tbody>
-			${res.rows.map((r) => `<tr class="click" data-b="${esc(r.name)}"><td><b>${esc(r.outlet_name)}</b>${r.outlet_name_ar ? `<div class="ar rp-muted" style="text-align:left">${esc(r.outlet_name_ar)}</div>` : ""}</td>
+			${res.rows.map((r) => `<tr class="click" data-b="${esc(r.name)}"><td><b>${esc(r.outlet_name)}</b>${r.outlet_name_ar ? `<div class="ar rp-muted rp-al">${esc(r.outlet_name_ar)}</div>` : ""}</td>
 				<td>${esc(r.company)}</td><td class="rp-muted">${esc(r.address || "")}</td><td>${esc(r.vat_number || "")}</td><td class="r">${r.tables}</td>
 				<td>${r.disabled ? `<span class="rp-badge">${__("Closed")}</span>` : `<span class="rp-badge ok">${__("Open")}</span>`}${r.name === res.default ? ` <span class="rp-badge info">${__("Default")}</span>` : ""}</td></tr>`).join("")}</tbody></table>`);
 		$b.on("click", "[data-new]", () => this.branch_form({}, res.companies));
@@ -902,7 +975,7 @@ window.RPOSOps = {
 	},
 	modifier_form(g) {
 		const opts = g.options.map((o) => ({ ...o }));
-		const rows = () => opts.map((o, i) => `<tr><td><input class="rp-input" data-on="${i}" value="${esc(o.name)}" style="width:100%;text-align:left"></td>
+		const rows = () => opts.map((o, i) => `<tr><td><input class="rp-input" data-on="${i}" value="${esc(o.name)}" style="width:100%;text-align:start"></td>
 			<td class="r"><input type="number" step="any" data-op="${i}" value="${esc(o.price || 0)}"></td><td><button class="rp-btn sm ghost" data-od="${i}">${icon("x")}</button></td></tr>`).join("");
 		const m = this.modal({
 			title: g.name ? __("Edit {0}", [g.name]) : __("New modifier group"),

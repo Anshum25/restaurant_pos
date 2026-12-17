@@ -1,0 +1,291 @@
+{% extends "restaurant_pos/templates/qr_menu_base.html" %}
+{#- Guest QR menu and table ordering (restaurant_pos/qr_order.py). Phone first, English / Arabic (RTL). -#}
+
+{% block title %}{% if unavailable %}{{ "القائمة" if lang == 'ar' else "Menu" }}{% else %}{{ outlet_name_ar if lang == 'ar' else outlet_name }}{% endif %}{% endblock %}
+
+{% block style %}
+<style>
+	:root { --brand: #7d4f27; --ink: #23180f; --mut: #7a6a5c; --bg: #faf6f1; --card: #fff; --line: #eadfd3; --ok: #1f7a4d; --bad: #a3241c; }
+	* { box-sizing: border-box; }
+	html, body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif; }
+	button { font: inherit; cursor: pointer; }
+	.top { position: sticky; inset-block-start: 0; z-index: 5; background: var(--brand); color: #fff; padding: 12px 16px 0; }
+	.top h1 { margin: 0; font-size: 19px; }
+	.top .sub { opacity: .85; font-size: 13px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+	.lang { background: rgba(255,255,255,.18); color: #fff; border: 0; border-radius: 14px; padding: 3px 12px; }
+	.cats { display: flex; gap: 6px; overflow-x: auto; padding: 10px 0; scrollbar-width: none; }
+	.cats button { flex: 0 0 auto; border: 0; border-radius: 16px; padding: 6px 14px; background: rgba(255,255,255,.16); color: #fff; }
+	.cats button.on { background: #fff; color: var(--brand); font-weight: 600; }
+	main { padding: 12px 12px 120px; max-width: 720px; margin: 0 auto; }
+	h2 { font-size: 16px; margin: 18px 4px 8px; color: var(--brand); }
+	.dish { display: flex; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px; margin-block-end: 10px; text-align: start; width: 100%; color: inherit; }
+	.dish img, .dish .ph { width: 92px; height: 92px; border-radius: 10px; object-fit: cover; flex: 0 0 auto; background: #efe5da; }
+	.dish .t { flex: 1; min-width: 0; }
+	.dish .n { font-weight: 600; }
+	.dish .d { color: var(--mut); font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+	.dish .m { display: flex; justify-content: space-between; margin-block-start: 6px; align-items: center; }
+	.price { font-weight: 700; }
+	.tag { font-size: 11px; color: var(--mut); border: 1px solid var(--line); border-radius: 8px; padding: 0 6px; margin-inline-end: 4px; }
+	.bar { position: fixed; inset-inline: 0; inset-block-end: 0; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: #fff; border-block-start: 1px solid var(--line); display: flex; gap: 8px; z-index: 6; }
+	.btn { border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 12px; padding: 12px 14px; }
+	.btn.pri { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; flex: 1; }
+	.btn[disabled] { opacity: .5; }
+	.sheet-bg { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 10; display: flex; align-items: flex-end; }
+	.sheet { background: #fff; width: 100%; max-width: 720px; margin: 0 auto; border-radius: 18px 18px 0 0; max-height: 88vh; overflow: auto; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
+	.sheet img { width: 100%; max-height: 220px; object-fit: cover; border-radius: 12px; }
+	.sheet h3 { margin: 10px 0 4px; }
+	.grp { margin-block: 12px; }
+	.grp .gh { font-weight: 600; display: flex; justify-content: space-between; }
+	.opt { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-block-end: 1px solid var(--line); }
+	.opt span.g { flex: 1; }
+	.qty { display: inline-flex; align-items: center; gap: 14px; }
+	.qty button { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: #fff; font-size: 18px; }
+	textarea { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 8px; font: inherit; }
+	.row { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-block-end: 1px dashed var(--line); }
+	.row small { color: var(--mut); display: block; }
+	.note { color: var(--mut); font-size: 12px; margin: 8px 4px; }
+	.msg { padding: 10px 12px; border-radius: 10px; margin: 10px 0; }
+	.msg.ok { background: #e4f3ea; color: var(--ok); }
+	.msg.bad { background: #f8e3e1; color: var(--bad); }
+	.empty { text-align: center; color: var(--mut); padding: 40px 0; }
+</style>
+{% endblock %}
+
+{% block page_content %}
+{% if unavailable %}
+<main><div class="empty">{{ "القائمة غير متاحة الآن. يرجى سؤال الموظفين." if lang == 'ar' else "The menu is not available right now. Please ask our staff." }}</div></main>
+{% else %}
+<header class="top">
+	<h1 id="title">{{ outlet_name_ar if lang == 'ar' else outlet_name }}</h1>
+	<div class="sub"><span id="tbl"></span><button class="lang" id="lang"></button></div>
+	<nav class="cats" id="cats"></nav>
+</header>
+<main id="main"><div class="empty">…</div></main>
+<div class="bar" id="bar"></div>
+{% endif %}
+{% endblock %}
+
+{% block script %}
+{% if not unavailable %}
+<script>
+(function () {
+	const TOKEN = {{ token | tojson }};
+	const CSRF = {{ csrf_token | tojson }};
+	const NAMES = { en: {{ outlet_name | tojson }}, ar: {{ outlet_name_ar | tojson }} };
+	const TABLE = {{ table_name | tojson }};
+	let lang = {{ lang | tojson }};
+	const T = {
+		en: { table: "Table", order: "Your order", view: "View order", place: "Send order", add: "Add", added: "Added",
+			kcal: "kcal", note: "Note for the kitchen", choose: "Choose", upto: "up to", required: "required",
+			on_table: "On your table", total: "Total", nothing: "Nothing ordered yet", sent_kitchen: "Your order is with the kitchen.",
+			sent_staff: "Your order was sent. A staff member will confirm it shortly.", readonly: "Please order with our staff. This menu is for viewing.",
+			empty: "Your basket is empty", menu: "Menu", remove: "Remove", vat: "Prices include VAT", waiting: "Waiting for staff",
+			error: "Something went wrong. Please ask the staff.", sig: "Chef's pick", veg: "Vegetarian", portion: "Portion", back: "Back to menu" },
+		ar: { table: "طاولة", order: "طلبك", view: "عرض الطلب", place: "إرسال الطلب", add: "إضافة", added: "تمت الإضافة",
+			kcal: "سعرة", note: "ملاحظة للمطبخ", choose: "اختر", upto: "حتى", required: "مطلوب",
+			on_table: "على طاولتك", total: "الإجمالي", nothing: "لا يوجد طلب بعد", sent_kitchen: "طلبك الآن في المطبخ.",
+			sent_staff: "تم إرسال طلبك وسيؤكده أحد الموظفين قريباً.", readonly: "يرجى الطلب من الموظفين. هذه القائمة للعرض فقط.",
+			empty: "سلتك فارغة", menu: "القائمة", remove: "حذف", vat: "الأسعار شاملة ضريبة القيمة المضافة", waiting: "بانتظار الموظف",
+			error: "حدث خطأ. يرجى سؤال الموظفين.", sig: "اختيار الشيف", veg: "نباتي", portion: "الحجم", back: "العودة للقائمة" },
+	};
+	const t = (k) => T[lang][k] || T.en[k] || k;
+	const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+	const $ = (id) => document.getElementById(id);
+	let M = null; // menu
+	let basket = []; // {menu_item, variant, modifiers, mod_names, qty, notes, rate, name}
+	let view = "menu";
+	let flash = null;
+
+	const money = (v) => `${(Math.round((Number(v) || 0) * 100) / 100).toFixed(2)} ${M ? (lang === "ar" && M.currency === "SAR" ? "ر.س" : M.currency) : ""}`;
+	const nm = (o) => (lang === "ar" && o.name_ar ? o.name_ar : o.name);
+
+	async function api(method, args, post) {
+		const url = "/api/method/restaurant_pos.qr_order." + method;
+		const opts = { headers: { Accept: "application/json" } };
+		let full = url;
+		if (post) {
+			opts.method = "POST";
+			opts.headers["Content-Type"] = "application/json";
+			if (CSRF) opts.headers["X-Frappe-CSRF-Token"] = CSRF;
+			opts.body = JSON.stringify(args);
+		} else {
+			full += "?" + new URLSearchParams(args).toString();
+		}
+		const r = await fetch(full, opts);
+		const j = await r.json().catch(() => ({}));
+		if (!r.ok) {
+			let m = "";
+			try { m = JSON.parse(JSON.parse(j._server_messages || "[]")[0] || "{}").message; } catch (e) { /* plain */ }
+			throw new Error(m || j.exception || t("error"));
+		}
+		return j.message;
+	}
+
+	function set_lang(l) {
+		lang = l;
+		document.documentElement.lang = l;
+		document.documentElement.dir = l === "ar" ? "rtl" : "ltr";
+		try { localStorage.setItem("rpos_menu_lang", l); } catch (e) { /* private mode */ }
+		$("title").textContent = NAMES[l] || NAMES.en;
+		document.title = NAMES[l] || NAMES.en;
+		render();
+	}
+
+	function header() {
+		$("tbl").textContent = `${t("table")} ${TABLE}`;
+		$("lang").textContent = lang === "ar" ? "English" : "العربية";
+		$("cats").innerHTML = view === "menu" && M
+			? M.categories.map((c) => `<button data-cat="${esc(c.id)}">${esc(nm(c))}</button>`).join("")
+			: `<button class="on" data-back>${esc(t("back"))}</button>`;
+	}
+
+	function dish_html(d) {
+		const img = d.image ? `<img loading="lazy" src="${esc(d.image)}" alt="">` : `<div class="ph"></div>`;
+		const desc = d.description ? `<div class="d">${esc(d.description)}</div>` : "";
+		const tags = [d.signature ? t("sig") : "", d.veg ? t("veg") : "", d.calories ? `${d.calories} ${t("kcal")}` : ""].filter(Boolean)
+			.map((x) => `<span class="tag">${esc(x)}</span>`).join("");
+		const alt = lang === "ar" ? d.name : d.name_ar;
+		return `<button class="dish" data-dish="${esc(d.id)}">${img}<span class="t"><span class="n">${esc(nm(d))}</span>
+			${alt ? `<div class="d">${esc(alt)}</div>` : ""}${desc}<span class="m"><span>${tags}</span><span class="price">${money(d.rate)}</span></span></span></button>`;
+	}
+
+	function render_menu() {
+		if (!M.dishes.length) return `<div class="empty">—</div>`;
+		return (flash ? `<div class="msg ${flash.bad ? "bad" : "ok"}">${esc(flash.text)}</div>` : "")
+			+ (M.ordering ? "" : `<div class="msg ok">${esc(t("readonly"))}</div>`)
+			+ M.categories.map((c) => `<h2 id="cat-${esc(c.id)}">${esc(nm(c))}</h2>` + M.dishes.filter((d) => d.category === c.id).map(dish_html).join("")).join("")
+			+ `<p class="note">${esc(t("vat"))}</p>`;
+	}
+
+	async function render_order() {
+		let html = flash ? `<div class="msg ${flash.bad ? "bad" : "ok"}">${esc(flash.text)}</div>` : "";
+		if (M.ordering) {
+			html += `<h2>${esc(t("order"))}</h2>`;
+			html += basket.length ? basket.map((l, i) => `<div class="row"><span>${l.qty} × ${esc(l.name)}${l.variant ? ` (${esc(l.variant)})` : ""}
+				${l.mod_names.length ? `<small>${esc(l.mod_names.join(", "))}</small>` : ""}${l.notes ? `<small>${esc(l.notes)}</small>` : ""}</span>
+				<span>${money(l.rate * l.qty)} <button class="btn" data-rm="${i}" style="padding:2px 8px">${esc(t("remove"))}</button></span></div>`).join("")
+				+ `<div class="row"><b>${esc(t("total"))}</b><b>${money(basket.reduce((s, l) => s + l.rate * l.qty, 0))}</b></div>`
+				: `<p class="note">${esc(t("empty"))}</p>`;
+		}
+		let cur = { items: [] };
+		try { cur = await api("table_order", { token: TOKEN }); } catch (e) { /* show the basket anyway */ }
+		html += `<h2>${esc(t("on_table"))}</h2>` + (cur.items.length
+			? cur.items.map((r) => `<div class="row"><span>${r.qty} × ${esc(r.name)}${r.variant ? ` (${esc(r.variant)})` : ""}<small>${esc(r.status)}</small></span><span>${money(r.amount)}</span></div>`).join("")
+				+ `<div class="row"><b>${esc(t("total"))}</b><b>${money(cur.total)}</b></div>`
+			: `<p class="note">${esc(t("nothing"))}</p>`);
+		$("main").innerHTML = html;
+	}
+
+	function bar() {
+		const n = basket.reduce((s, l) => s + l.qty, 0);
+		const tot = basket.reduce((s, l) => s + l.rate * l.qty, 0);
+		if (view === "menu") {
+			$("bar").innerHTML = `<button class="btn pri" data-view="order">${esc(t("view"))}${n ? ` · ${n} · ${money(tot)}` : ""}</button>`;
+		} else {
+			$("bar").innerHTML = `<button class="btn" data-view="menu">${esc(t("menu"))}</button>`
+				+ (M.ordering ? `<button class="btn pri" data-place ${n ? "" : "disabled"}>${esc(t("place"))}${n ? ` · ${money(tot)}` : ""}</button>` : "");
+		}
+	}
+
+	function render() {
+		if (!M) return;
+		header();
+		bar();
+		if (view === "menu") $("main").innerHTML = render_menu();
+		else render_order();
+	}
+
+	function open_dish(d) {
+		const groups = d.groups.map((g) => M.groups.find((x) => x.name === g)).filter(Boolean);
+		const st = { variant: d.variants.length ? d.variants[0].name : null, mods: {}, qty: 1 };
+		const bg = document.createElement("div");
+		bg.className = "sheet-bg";
+		const price = () => (st.variant ? d.variants.find((v) => v.name === st.variant).rate : d.rate)
+			+ groups.reduce((s, g) => s + g.options.filter((o) => st.mods[o.id]).reduce((a, o) => a + o.price, 0), 0);
+		const draw = () => {
+			bg.innerHTML = `<div class="sheet">${d.image ? `<img src="${esc(d.image)}" alt="">` : ""}<h3>${esc(nm(d))}</h3>
+				${d.description ? `<div class="note" style="margin:0">${esc(d.description)}</div>` : ""}
+				${d.variants.length ? `<div class="grp"><div class="gh">${esc(t("portion"))}</div>${d.variants.map((v) => `<label class="opt"><input type="radio" name="v" value="${esc(v.name)}" ${st.variant === v.name ? "checked" : ""}><span class="g">${esc(v.name)}</span><span>${money(v.rate)}</span></label>`).join("")}</div>` : ""}
+				${groups.map((g) => `<div class="grp"><div class="gh"><span>${esc(g.name)}</span><small>${g.min ? t("required") : ""} ${g.max ? `${t("upto")} ${g.max}` : ""}</small></div>
+					${g.options.map((o) => `<label class="opt"><input type="${g.max === 1 ? "radio" : "checkbox"}" name="g-${esc(g.name)}" data-g="${esc(g.name)}" value="${esc(o.id)}" ${st.mods[o.id] ? "checked" : ""}><span class="g">${esc(o.name)}</span><span>${o.price ? "+" + money(o.price) : ""}</span></label>`).join("")}</div>`).join("")}
+				${M.ordering ? `<div class="grp"><textarea rows="2" maxlength="140" placeholder="${esc(t("note"))}" id="dn"></textarea></div>
+				<div style="display:flex;gap:10px;align-items:center;justify-content:space-between"><span class="qty"><button data-q="-1">−</button><b>${st.qty}</b><button data-q="1">+</button></span>
+				<button class="btn pri" data-add>${esc(t("add"))} · ${money(price() * st.qty)}</button></div>` : ""}</div>`;
+		};
+		draw();
+		document.body.appendChild(bg);
+		bg.addEventListener("click", (e) => {
+			if (e.target === bg) return bg.remove();
+			const q = e.target.closest("[data-q]");
+			if (q) { st.qty = Math.min(20, Math.max(1, st.qty + Number(q.dataset.q))); const n = $("dn") && $("dn").value; draw(); if (n && $("dn")) $("dn").value = n; return; }
+			if (e.target.closest("[data-add]")) {
+				for (const g of groups) {
+					const n = g.options.filter((o) => st.mods[o.id]).length;
+					if (g.min && n < g.min) return alert(`${t("choose")} ${g.name}`);
+				}
+				const ids = Object.keys(st.mods).filter((k) => st.mods[k]);
+				basket.push({ menu_item: d.id, name: nm(d), variant: st.variant, modifiers: ids, qty: st.qty, notes: ($("dn") && $("dn").value) || "",
+					mod_names: groups.flatMap((g) => g.options.filter((o) => st.mods[o.id]).map((o) => o.name)), rate: price() });
+				bg.remove();
+				flash = { text: `${t("added")}: ${nm(d)}` };
+				render();
+			}
+		});
+		bg.addEventListener("change", (e) => {
+			const el = e.target;
+			const keep = $("dn") && $("dn").value;
+			if (el.name === "v") st.variant = el.value;
+			else if (el.dataset.g) {
+				const g = groups.find((x) => x.name === el.dataset.g);
+				if (el.type === "radio") g.options.forEach((o) => (st.mods[o.id] = false));
+				st.mods[el.value] = el.checked;
+				const chosen = g.options.filter((o) => st.mods[o.id]).length;
+				if (g.max && chosen > g.max) { st.mods[el.value] = false; }
+			}
+			draw();
+			if (keep && $("dn")) $("dn").value = keep;
+		});
+	}
+
+	async function place(btn) {
+		btn.disabled = true;
+		try {
+			const r = await api("place_order", { token: TOKEN, lines: basket.map((l) => ({ menu_item: l.menu_item, variant: l.variant, modifiers: l.modifiers, qty: l.qty, notes: l.notes })) }, true);
+			basket = [];
+			flash = { text: r.sent_to_kitchen ? t("sent_kitchen") : t("sent_staff") };
+		} catch (e) {
+			flash = { text: e.message, bad: true };
+		}
+		view = "order";
+		render();
+	}
+
+	document.addEventListener("click", (e) => {
+		const el = e.target.closest("[data-cat],[data-dish],[data-view],[data-place],[data-rm],[data-back],#lang");
+		if (!el) return;
+		if (el.id === "lang") return set_lang(lang === "ar" ? "en" : "ar");
+		if (el.dataset.back !== undefined) { view = "menu"; flash = null; return render(); }
+		if (el.dataset.cat) {
+			document.querySelectorAll(".cats button").forEach((b) => b.classList.toggle("on", b === el));
+			const h = $("cat-" + el.dataset.cat);
+			if (h) window.scrollTo({ top: h.getBoundingClientRect().top + window.scrollY - $("cats").parentElement.offsetHeight - 6, behavior: "smooth" });
+			return;
+		}
+		if (el.dataset.dish) return open_dish(M.dishes.find((d) => d.id === el.dataset.dish));
+		if (el.dataset.view) { view = el.dataset.view; flash = null; window.scrollTo(0, 0); return render(); }
+		if (el.dataset.rm !== undefined) { basket.splice(Number(el.dataset.rm), 1); return render(); }
+		if (el.dataset.place !== undefined) return place(el);
+	});
+
+	try {
+		const saved = localStorage.getItem("rpos_menu_lang");
+		if (saved === "ar" || saved === "en") lang = saved;
+	} catch (e) { /* private mode */ }
+	api("get_menu", { token: TOKEN }).then((m) => {
+		M = m;
+		set_lang(lang);
+	}).catch((e) => { $("main").innerHTML = `<div class="msg bad">${esc(e.message)}</div>`; });
+})();
+</script>
+{% endif %}
+{% endblock %}

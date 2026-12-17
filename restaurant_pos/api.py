@@ -382,6 +382,8 @@ def get_boot():
 
 	me = _me()
 	is_admin = me.role_type == "Admin"
+	from restaurant_pos.stock_ops import boot_item_off
+
 	return {
 		"needs_setup": False,
 		"is_manager": is_manager,
@@ -423,6 +425,7 @@ def get_boot():
 		},
 		"categories": categories,
 		"items": items,
+		"item_off": boot_item_off(o.name),  # switched off for one order type only
 		"modifier_groups": groups,
 		"floors": _floors(o.name, me),
 		"me": {
@@ -1023,7 +1026,7 @@ def _recalc(order):
 	order.version = cint(order.version) + 1
 
 
-def _price_line(line, items_cache):
+def _price_line(line, items_cache, order_type="Dine-in"):
 	"""Server-side pricing; never trust prices sent by the browser."""
 	mi = items_cache.get(line["menu_item"])
 	if not mi:
@@ -1034,6 +1037,13 @@ def _price_line(line, items_cache):
 	if mi.disabled or not mi.available:
 		frappe.throw(_("{0} is not available right now").format(mi.item_name))
 	o = _outlet()
+	key = f"off:{order_type}"
+	if key not in items_cache:
+		from restaurant_pos.stock_ops import blocked_for
+
+		items_cache[key] = blocked_for(o.name, order_type)
+	if mi.name in items_cache[key]:
+		frappe.throw(_("{0} is switched off for {1} orders").format(mi.item_name, _(order_type)))
 	base = flt(mi.rate) or flt(
 		frappe.db.get_value("Item Price", {"item_code": mi.item, "price_list": o.price_list}, "price_list_rate")
 	)
@@ -1229,7 +1239,7 @@ def save_order(token, order=None, version=None, lines=None, send_kot=0, guests=N
 	for r in keep:
 		doc.append("items", r)
 	for line in lines:
-		priced = _price_line(line, cache)
+		priced = _price_line(line, cache, doc.order_type)
 		priced.pop("modifier_ids", None)
 		doc.append("items", priced)
 	if guests is not None:
@@ -2471,11 +2481,14 @@ def toggle_item_availability(token, menu_item, available):
 	_staff(token, KITCHEN)
 	frappe.db.set_value("RPOS Menu Item", menu_item, "available", cint(available))
 	frappe.clear_document_cache("RPOS Menu Item", menu_item)
+	from restaurant_pos.stock_ops import on_manual_toggle, online_ok
+
+	on_manual_toggle(menu_item, available)
 	_publish(_outlet().name, "menu")
 	try:
 		from restaurant_pos import channels
 
-		channels.availability(menu_item, available)  # sold out here = unavailable on the delivery apps
+		channels.availability(menu_item, online_ok(menu_item, available))  # sold out here = unavailable on the delivery apps
 	except Exception:
 		frappe.log_error(title="Restaurant POS: online availability")
 	return True

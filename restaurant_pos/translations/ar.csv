@@ -2795,3 +2795,296 @@ optional: tap a table to choose it. Tables too small for the party (faded) or al
 {0} seats only {1}. Choose a bigger table for {2} guests.,{0} تتسع لـ {1} فقط. اختر طاولة أكبر لـ {2} ضيوف.
 Too small for {0} guests,صغيرة على {0} ضيوف
 too small,صغيرة
+All tools,كل الأدوات
+Serve guests,خدمة الضيوف
+Live orders,الطلبات المباشرة
+What is open and how far it is,ما هو مفتوح وأين وصل
+"Seat, move and merge",إجلاس ونقل ودمج
+New takeaway,طلب سفري جديد
+Counter order,طلب من الكاونتر
+Bookings and arrivals,الحجوزات والوصول
+Deliveries,التوصيل
+Riders and drop-offs,المندوبون والتسليم
+Item on / off,تشغيل / إيقاف الأصناف
+Pause dishes for a few hours,إيقاف أطباق لبضع ساعات
+Handle money,إدارة النقد
+Order register,سجل الطلبات
+Search and export every order,البحث في كل الطلبات وتصديرها
+Reprint and refund,إعادة الطباعة والاسترجاع
+Cash book,دفتر النقدية
+"Expenses, withdrawals, top-ups",المصروفات والسحوبات والإضافات
+Due payments,المبالغ المستحقة
+Collect bills on account,تحصيل فواتير الآجل
+Day end,إقفال اليوم
+"Check, close and review days",مراجعة الأيام وإقفالها
+Run the back office,إدارة المكتب الخلفي
+Stock count,جرد المخزون
+"Count, compare, approve",عد ومقارنة واعتماد
+What to order,ماذا نطلب
+Suggestions from real usage,اقتراحات من الاستهلاك الفعلي
+Orders and receiving,الطلبات والاستلام
+"Dishes, recipes and prices",الأطباق والوصفات والأسعار
+"Sales, stock, tax and audit",المبيعات والمخزون والضريبة والتدقيق
+{0} ready to serve,{0} جاهز للتقديم
+On hold,معلق
+Unpaid,غير مدفوع
+Food ready,الطعام جاهز
+Send out,إرسال
+No live orders right now.,لا توجد طلبات مباشرة الآن.
+Riders,المندوبون
+Why did the delivery fail?,لماذا فشل التوصيل؟
+Customer not reachable,تعذر الوصول إلى العميل
+Wrong address,عنوان خاطئ
+Customer refused,رفض العميل الاستلام
+Rider could not continue,تعذر على المندوب المتابعة
+Who received it? (optional),من استلم الطلب؟ (اختياري)
+Name at the door,اسم المستلم
+Waiting for a rider,بانتظار مندوب
+Assigned,تم التعيين
+On the road,في الطريق
+Out for Delivery,خرج للتوصيل
+Delivered,تم التسليم
+Delivery orders,طلبات التوصيل
+Rider,المندوب
+To collect,للتحصيل
+Assign rider,تعيين مندوب
+min ago,دقيقة مضت
+No rider,بدون مندوب
+No delivery orders in the last day.,لا توجد طلبات توصيل خلال اليوم الأخير.
+Choose a rider,اختر مندوبًا
+{0} active,{0} نشط
+No riders yet. A manager can add them under Riders.,لا يوجد مندوبون بعد. يمكن للمدير إضافتهم من المندوبين.
+Off,متوقف
+No riders yet,لا يوجد مندوبون بعد
+Add rider,إضافة مندوب
+Edit rider,تعديل المندوب
+Vehicle number,رقم المركبة
+Everywhere,في كل مكان
+Delivery apps,تطبيقات التوصيل
+All categories,كل الفئات
+Select all,تحديد الكل
+Find a dish,ابحث عن طبق
+Off everywhere,متوقف في كل مكان
+Back {0},يعود {0}
+Until switched on,حتى يتم تشغيله
+Switch on,تشغيل
+Switch off,إيقاف
+{0} selected,تم تحديد {0}
+2 hours,ساعتان
+4 hours,4 ساعات
+8 hours,8 ساعات
+24 hours,24 ساعة
+Until tomorrow morning,حتى صباح الغد
+Pick a time,اختر وقتًا
+Until I switch it on,حتى أقوم بتشغيله
+Switch off {0} item(s),إيقاف {0} من الأصناف
+Back on at,يعود في
+Reason (optional),السبب (اختياري)
+"Out of stock, equipment down...",نفاد المخزون، عطل في المعدات...
+Export,تصدير
+All types,كل الأنواع
+Any status,أي حالة
+"Order, bill, table, customer",طلب أو فاتورة أو طاولة أو عميل
+Sales per day,المبيعات اليومية
+{0} orders,{0} طلب
+{0} to {1} of {2},{0} إلى {1} من {2}
+No orders match these filters.,لا توجد طلبات تطابق هذه التصفية.
+Open order,فتح الطلب
+Only the newest {0} orders were exported. Choose a shorter period for the rest.,تم تصدير أحدث {0} طلب فقط. اختر فترة أقصر للباقي.
+Reasons,الأسباب
+Cancel this entry?,إلغاء هذا القيد؟
+Wrong amount,مبلغ خاطئ
+Entered twice,أدخل مرتين
+Wrong reason picked,تم اختيار سبب خاطئ
+Expense,مصروف
+Withdrawal,سحب
+Top-up,إضافة نقد
+Due Collection,تحصيل مستحق
+Cash top-up,إضافة نقد
+No shift open,لا توجد وردية مفتوحة
+Expenses,المصروفات
+Withdrawals,السحوبات
+Top-ups,إضافات النقد
+Dues collected,المستحقات المحصلة
+From / to,من / إلى
+Approved by {0},اعتمده {0}
+Not posted,غير مرحل
+No cash movements in this period.,لا توجد حركات نقدية في هذه الفترة.
+What was it for?,لأي غرض؟
+Staff (optional),الموظف (اختياري)
+Record expenses,تسجيل المصروفات
+Take cash out,سحب نقد
+Add cash to the drawer,إضافة نقد إلى الدرج
+Withdrawals need a manager's approval.,السحوبات تحتاج إلى موافقة المدير.
+These amounts change what the drawer should hold at shift close.,تغير هذه المبالغ الرصيد المتوقع في الدرج عند إقفال الوردية.
+Another line,سطر آخر
+cash withdrawal,سحب نقدي
+{0} entries saved,تم حفظ {0} قيد
+Cash book reasons,أسباب دفتر النقدية
+Link a reason to a ledger account and each entry is also posted to your accounts. Ask your accountant which account to use.,اربط السبب بحساب في دفتر الأستاذ ليتم ترحيل كل قيد إلى حساباتك. اسأل محاسبك عن الحساب المناسب.
+No account: cash book only,بدون حساب: دفتر النقدية فقط
+Add reason,إضافة سبب
+Used for,يستخدم لـ
+Ledger account (optional),حساب دفتر الأستاذ (اختياري)
+Hide this reason,إخفاء هذا السبب
+Still to collect,المتبقي للتحصيل
+Older than 30 days,أقدم من 30 يومًا
+Bills on account,فواتير الآجل
+Age,العمر
+Bill total,إجمالي الفاتورة
+{0} days,{0} يوم
+Collect,تحصيل
+Nothing is due. Every bill on account is settled.,لا توجد مستحقات. تم سداد كل فواتير الآجل.
+Collect from {0},تحصيل من {0}
+Paid by,طريقة الدفع
+Reference (optional),المرجع (اختياري)
+Approval code or transfer number,رمز الموافقة أو رقم التحويل
+Collected. {0} still due,تم التحصيل. المتبقي {0}
+Collected in full,تم التحصيل بالكامل
+Business day,يوم العمل
+Closed by {0} at {1},أقفله {0} في {1}
+Figures changed after closing,تغيرت الأرقام بعد الإقفال
+Not closed yet,لم يقفل بعد
+Open points when the day was closed,النقاط المفتوحة عند إقفال اليوم
+Closed with nothing open.,أقفل بدون نقاط مفتوحة.
+Checklist,قائمة التحقق
+Look,عرض
+Earlier days,الأيام السابقة
+Day,اليوم
+Cash difference,فرق النقد
+Closed by,أقفله
+Open points,نقاط مفتوحة
+Override,تجاوز
+No day has been closed yet.,لم يتم إقفال أي يوم بعد.
+Figures,الأرقام
+Refunds,المبالغ المسترجعة
+Payments,المدفوعات
+No payments,لا توجد مدفوعات
+Reopen this day,إعادة فتح هذا اليوم
+Why close with {0} open points?,لماذا الإقفال مع {0} نقاط مفتوحة؟
+Close the day,إقفال اليوم
+Write why the day is closed with open points,اكتب سبب إقفال اليوم مع وجود نقاط مفتوحة
+Close {0}? The figures are saved as they are now.,إقفال {0}؟ ستحفظ الأرقام كما هي الآن.
+Day closed,تم إقفال اليوم
+Reopen this day?,إعادة فتح هذا اليوم؟
+Closed too early,أقفل مبكرًا
+Late bill to add,فاتورة متأخرة للإضافة
+Wrong count entered,تم إدخال عد خاطئ
+This month: {0} of {1} days counted,هذا الشهر: تم الجرد في {0} من {1} يوم
+Not counted,لم يجرد
+Count sheet,ورقة الجرد
+Post count,ترحيل الجرد
+Send for approval,إرسال للاعتماد
+Find a material,ابحث عن مادة
+Recent counts,آخر عمليات الجرد
+Counted by,قام بالجرد
+Value difference,فرق القيمة
+No counts yet.,لا توجد عمليات جرد بعد.
+In the system,في النظام
+{0} of {1} materials counted,تم عد {0} من {1} مادة
+Enter at least one counted quantity,أدخل كمية معدودة واحدة على الأقل
+Count posted,تم ترحيل الجرد
+Count sent for approval,تم إرسال الجرد للاعتماد
+System,النظام
+Posted as {0},تم الترحيل برقم {0}
+Approve and post,اعتماد وترحيل
+Pending Approval,بانتظار الاعتماد
+Enough stock for,مخزون يكفي لمدة
+3 days,3 أيام
+14 days,14 يومًا
+"Based on usage over the last 4 weeks, par levels and orders already on the way.",بناءً على استهلاك آخر 4 أسابيع والحد الأدنى والطلبات القادمة.
+Used per day,الاستهلاك اليومي
+Days left,الأيام المتبقية
+On the way,في الطريق
+Make purchase order,إنشاء أمر شراء
+Make request,إنشاء طلب
+Stock covers this period. Nothing to order.,المخزون يغطي هذه الفترة. لا شيء للطلب.
+sold,مباع
+Not enough sales yet,المبيعات غير كافية بعد
+Leakage and control,التسرب والرقابة
+Kitchen changes,تغييرات المطبخ
+Bill changes,تغييرات الفواتير
+Cash movements,حركات النقد
+Best sellers,الأكثر مبيعًا
+Slowest sellers,الأقل مبيعًا
+KOT cancelled,تذاكر مطبخ ملغاة
+Items voided,أصناف ملغاة
+Orders cancelled,طلبات ملغاة
+Tables moved or merged,طاولات منقولة أو مدمجة
+Changed after pre-bill,تغيير بعد الفاتورة المبدئية
+Reprinted,أعيدت طباعتها
+Discounted,عليها خصم
+Order belongs to another outlet,الطلب يتبع فرعًا آخر
+Nothing on this order can be marked {0} now,لا يوجد في هذا الطلب ما يمكن تحويله إلى {0} الآن
+Today is already closed. An admin can reopen it from Day end.,تم إقفال اليوم. يمكن للمسؤول إعادة فتحه من إقفال اليوم.
+Please open a shift first.,يرجى فتح وردية أولًا.
+Invalid entry type,نوع القيد غير صحيح
+Row {0} needs a reason and an amount above zero,السطر {0} يحتاج إلى سبب ومبلغ أكبر من صفر
+Row {0}: choose a reason from the list,السطر {0}: اختر سببًا من القائمة
+Row {0}: choose where the money was paid from,السطر {0}: اختر مصدر الدفع
+Row {0}: staff member not found,السطر {0}: الموظف غير موجود
+Enter at least one row with a reason and an amount,أدخل سطرًا واحدًا على الأقل بسبب ومبلغ
+This entry is already cancelled,هذا القيد ملغى بالفعل
+"A collected due is cancelled in accounting, on its Payment Entry {0}",يلغى المستحق المحصل من المحاسبة عبر قيد الدفع {0}
+The shift or day of this entry is closed. Record a correcting entry instead.,وردية أو يوم هذا القيد مقفل. سجل قيدًا تصحيحيًا بدلًا من ذلك.
+Enter a reason and its type,أدخل السبب ونوعه
+Choose a ledger account of this company,اختر حسابًا من حسابات هذه الشركة
+Nothing is due on bill {0},لا يوجد مستحق على الفاتورة {0}
+Enter an amount between 0 and {0},أدخل مبلغًا بين 0 و {0}
+Due of {0},مستحق {0}
+Due collected,تم تحصيل المستحق
+Unpaid or open orders,طلبات مفتوحة أو غير مدفوعة
+Shift still open,الوردية ما زالت مفتوحة
+Closed shifts over the cash difference limit without approval,ورديات مقفلة تجاوزت حد فرق النقد دون اعتماد
+Bills whose ingredients were not taken out of stock,فواتير لم تخصم مكوناتها من المخزون
+Deliveries not finished,توصيلات غير مكتملة
+Cash entries not posted to accounts,قيود نقدية غير مرحلة إلى الحسابات
+Stock not counted for this day,لم يجرد المخزون لهذا اليوم
+Material requests waiting for a decision,طلبات مواد بانتظار القرار
+This day has not happened yet,هذا اليوم لم يحن بعد
+This day is already closed,هذا اليوم مقفل بالفعل
+"Resolve these first, or write why the day is closed anyway: {0}",عالج ما يلي أولًا أو اكتب سبب الإقفال رغم ذلك: {0}
+Day cannot be closed yet,لا يمكن إقفال اليوم بعد
+Closed with override: {0},أقفل مع تجاوز: {0}
+This day is not closed,هذا اليوم غير مقفل
+Reopened: {0},أعيد فتحه: {0}
+Enter the rider's name,أدخل اسم المندوب
+This is not an active delivery order,هذا ليس طلب توصيل نشطًا
+This order is already {0},هذا الطلب بالفعل {0}
+A delivery that is {0} cannot become {1},لا يمكن تحويل توصيل حالته {0} إلى {1}
+Choose a date and time in the future,اختر تاريخًا ووقتًا في المستقبل
+Choose how long the item stays off,اختر مدة إيقاف الصنف
+Choose where the item is off,اختر مكان إيقاف الصنف
+Choose at least one item,اختر صنفًا واحدًا على الأقل
+Switched off,تم الإيقاف
+Switched on,تم التشغيل
+Set a warehouse on the outlet to count stock,حدد مستودعًا للفرع لإجراء الجرد
+"{0} is not a material of this outlet, or is listed twice",{0} ليست مادة لهذا الفرع أو مكررة
+A count cannot be negative: {0},لا يمكن أن يكون العدد سالبًا: {0}
+This count is already decided,تم البت في هذا الجرد بالفعل
+Count rejected,تم رفض الجرد
+Stock count posted,تم ترحيل جرد المخزون
+{0}: stock moved since the count and would go below zero. Count it again.,{0}: تحرك المخزون منذ الجرد وسيصبح أقل من صفر. أعد العد.
+No supplier set,لم يحدد مورد
+Money,النقد
+Off for this order type,متوقف لهذا النوع
+{0} is off for {1} orders,{0} متوقف لطلبات {1}
+{0} is switched off for {1} orders,{0} متوقف لطلبات {1}
+Cash in,نقد وارد
+Cash out,نقد صادر
+h,س
+Count {0} with {1} is still waiting for approval. Approve or reject it first.,الجرد {0} الذي يحتوي على {1} ما زال بانتظار الاعتماد. اعتمده أو ارفضه أولًا.
+This due was just changed on another till. Open the list again.,تم تغيير هذا المستحق للتو من جهاز آخر. افتح القائمة مرة أخرى.
+Payment Entry cancelled,تم إلغاء قيد الدفع
+Due cancelled after the shift or day was closed,تم إلغاء المستحق بعد إقفال الوردية أو اليوم
+Live view,العرض المباشر
+Item on/off,تشغيل/إيقاف صنف
+"Bill, order or KOT no.",رقم الفاتورة أو الطلب أو التذكرة
+Open / hold,مفتوح / معلق
+Send & print,إرسال وطباعة
+Bill & pay,الفاتورة والدفع
+Move,نقل
+Split,تقسيم
+Hold,تعليق
+{0} guests,{0} ضيوف
+New order,طلب جديد

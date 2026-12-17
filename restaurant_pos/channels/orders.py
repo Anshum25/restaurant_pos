@@ -187,7 +187,7 @@ def platform_customer(name):
 	}).insert(ignore_permissions=True).name
 
 
-def menu_rows(outlet):
+def menu_rows(outlet, online=True):
 	"""This outlet's dishes (with the price the POS charges), their modifier groups, categories and VAT %."""
 	o = frappe.get_doc("RPOS Outlet", outlet)
 	vat = 0
@@ -203,7 +203,12 @@ def menu_rows(outlet):
 	groups = {}
 	for m in frappe.get_all("RPOS Menu Item Modifier", filters={"parenttype": "RPOS Menu Item"}, fields=["parent", "modifier_group"]):
 		groups.setdefault(m.parent, []).append(m.modifier_group)
+	from restaurant_pos.stock_ops import blocked_for
+
+	off_online = blocked_for(outlet, "Online")
 	for i in items:
+		if online and i.name in off_online:
+			i.available = 0
 		i.rate = flt(i.rate) or flt(prices.get(i.item))  # same price the POS charges
 		i.groups = groups.get(i.name, [])
 		if i.image:

@@ -15,15 +15,10 @@ from unittest.mock import patch
 import frappe
 from frappe.utils import now_datetime
 
-try:
-	from frappe.tests import IntegrationTestCase as TestCase
-except ImportError:
-	from frappe.tests.utils import FrappeTestCase as TestCase
-
 from restaurant_pos import api
 from restaurant_pos.eatapp import inbound, outbound
 from restaurant_pos.eatapp.log import LOG
-from restaurant_pos.tests.test_restaurant_pos import TestRestaurantPOS
+from restaurant_pos.tests.test_restaurant_pos import RPOSTestCase
 
 FIX = os.path.join(os.path.dirname(__file__), "fixtures", "eatapp")
 SECRET = "s3cret-for-tests"
@@ -85,11 +80,10 @@ def run_inline(method, **kwargs):
 	return frappe.get_attr(method)(**kwargs)
 
 
-class TestEatApp(TestCase):
+class TestEatApp(RPOSTestCase):  # same company, outlet and menu as the POS tests
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		TestRestaurantPOS.setUpClass.__func__(cls)  # same company / outlet / menu as the POS tests
 		from restaurant_pos.install import ensure_eatapp
 
 		ensure_eatapp()

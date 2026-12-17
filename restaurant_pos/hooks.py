@@ -35,7 +35,10 @@ before_uninstall = "restaurant_pos.install.before_uninstall"
 doc_events = {
 	"Sales Invoice": {
 		"on_cancel": "restaurant_pos.api.on_sales_invoice_cancel",
-	}
+	},
+	"Payment Entry": {
+		"on_cancel": "restaurant_pos.operations.on_payment_entry_cancel",
+	},
 }
 
 # Prayer-time automation: release held delivery tickets after each prayer; keep 30 days of prayer times cached
@@ -49,6 +52,8 @@ scheduler_events = {
 			"restaurant_pos.eatapp.outbound.drain",
 			"restaurant_pos.eatapp.inbound.reconcile",
 			"restaurant_pos.channels.queue.drain",
+			# items switched off for a few hours come back on the menu
+			"restaurant_pos.stock_ops.restore_due",
 		],
 		"*/15 * * * *": ["restaurant_pos.moyasar.reconcile.run"],
 	},

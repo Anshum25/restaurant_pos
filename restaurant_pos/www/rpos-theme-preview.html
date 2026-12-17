@@ -1,0 +1,39 @@
+{% extends "restaurant_pos/templates/qr_menu_base.html" %}
+{#- Hidden theme preview: every RPOS control in every state, light and dark. Login only, not in the sitemap,
+    not linked from anywhere. Built by rpos_theme_preview.py from the app's own CSS and icons. -#}
+
+{% block title %}RPOS theme preview{% endblock %}
+
+{% block style %}
+{{ css | safe }}
+<style>
+	/* preview page only: the app root is a fixed full-screen grid; here it is a normal block in the page */
+	body { margin: 0; }
+	.rpos.rp-pv { position: relative; inset: auto; display: block; height: auto; min-height: 0; overflow: visible; user-select: text; padding: 28px 32px 48px; background: var(--canvas-warm); color: var(--text); }
+	.rp-pv-top { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; }
+	.rp-pv-top h1 { margin: 0; font: 800 24px/1.2 var(--font-display); letter-spacing: -0.015em; }
+	.rp-pv-top a { color: var(--text-red); }
+	.rp-pv-note { margin: 0 0 20px; color: var(--text-2); max-width: 900px; }
+	.rp-pv h2.pv-h { margin: 36px 0 12px; font: 700 17px/1.3 var(--font-display); letter-spacing: -0.015em; }
+	.rp-pv .pv-grid { display: grid; grid-template-columns: 150px repeat(var(--cols, 6), minmax(0, 1fr)); gap: 12px 14px; align-items: center; }
+	.rp-pv .pv-grid > .pv-col { font: 600 11px/1.4 var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+	.rp-pv .pv-grid > .pv-row { font-size: 13px; color: var(--text-2); }
+	.rp-pv .pv-cell { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+	.rp-pv .pv-cell > .rp-seg, .rp-pv .pv-cell > .rp-qty { flex: none; }
+	.rp-pv .pv-wrap { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+	.rp-pv .pv-box { width: 240px; }
+	.rp-pv .pv-side { position: static; width: 236px; height: auto; padding: 8px 10px; border-radius: 12px; }
+	.rp-pv .pv-plan { position: relative; width: 100%; max-width: 980px; height: 210px; container-type: inline-size; }
+	.rp-pv .pv-plan .rp-plan { width: 100%; height: 100%; aspect-ratio: auto; }
+	.rp-pv .pv-fixed { position: relative; height: 380px; transform: translateZ(0); overflow: hidden; border-radius: 18px; } /* contains the modal's fixed backdrop */
+	.rp-pv .pv-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+	.rp-pv .pv-sw { border-radius: 10px; overflow: hidden; border: 1px solid var(--border); background: var(--surface); font-size: 11.5px; }
+	.rp-pv .pv-sw i { display: block; height: 40px; }
+	.rp-pv .pv-sw span { display: block; padding: 5px 8px; color: var(--text-2); }
+	.rp-pv .pv-dark { margin-top: 48px; border-radius: 24px; }
+</style>
+{% endblock %}
+
+{% block page_content %}
+{{ body | safe }}
+{% endblock %}

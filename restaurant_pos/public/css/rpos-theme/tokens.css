@@ -31,6 +31,18 @@
 	--st-ready-bg: #ecfdf3;   --st-ready-fg: #166534;   --st-ready-dot: #22c55e;
 	--st-served-bg: #f3f0ff;  --st-served-fg: #5b21b6;  --st-served-dot: #8b5cf6;
 	--st-late-bg: var(--red-50); --st-late-fg: var(--red-800); --st-late-dot: var(--red-600);
+	/* control states: one set of names, remapped in dark */
+	--state-hover: var(--cream-50);
+	--state-press: var(--cream-100);
+	--state-strong: var(--cream-200);
+	--state-stronger: var(--cream-300);
+	--state-disabled: var(--esp-50);
+	--state-disabled-strong: var(--esp-100);
+	--surface-red-press: var(--red-100);
+	--track: var(--cream-100);     /* empty part of bars and meters */
+	--rule-soft: var(--cream-200); /* chart grid lines, step underlines, spinner track */
+	--tbl-busy: #1e40af;   /* solid fill: occupied table (white text on it) */
+	--tbl-billed: #92400e; /* solid fill: billed table */
 
 	/* ---------------------------------------------------------------- 2. roles (components use these) */
 	--canvas: #ffffff;
@@ -126,6 +138,15 @@
 	--rp-card: var(--surface);
 }
 
+/* Arabic (the desk sets <html lang="ar">): Poppins has no Arabic, and rpos.css resets letter-spacing to 0
+   with !important there, which cancels the -0.03em that keeps Poppins labels as narrow as Inter. So Arabic
+   keeps the app's own Arabic stack everywhere; it gets the colours, radii and shadows only. */
+html[lang="ar"] .rpos {
+	--font-display: var(--rp-ar);
+	--font-body: var(--rp-ar);
+	--font-num: var(--rp-ar);
+}
+
 /* ---------------------------------------------------------------- 5. dark: espresso, never black or grey
    Dormant until a toggle is approved (decision D5): set data-theme="dark" on .rpos to preview. */
 .rpos[data-theme="dark"] {
@@ -163,5 +184,14 @@
 	--st-served-bg: rgba(139, 92, 246, 0.18); --st-served-fg: #c4b5fd;
 	--st-late-bg: rgb(var(--red-rgb) / 0.18); --st-late-fg: var(--red-200);
 	--rp-line-2: rgba(255, 240, 225, 0.22);
+	--state-hover: rgba(255, 240, 225, 0.05);
+	--state-press: rgba(255, 240, 225, 0.09);
+	--state-strong: rgba(255, 240, 225, 0.12);
+	--state-stronger: rgba(255, 240, 225, 0.16);
+	--state-disabled: rgba(255, 240, 225, 0.04);
+	--state-disabled-strong: rgba(255, 240, 225, 0.08);
+	--surface-red-press: rgb(var(--red-rgb) / 0.26);
+	--track: rgba(255, 240, 225, 0.08);
+	--rule-soft: rgba(255, 240, 225, 0.1);
 	color-scheme: dark;
 }

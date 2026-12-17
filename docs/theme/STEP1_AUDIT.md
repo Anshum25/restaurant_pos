@@ -191,3 +191,18 @@ Before/after images: `docs/theme/screens/step2-harness/`.
 ## 9. Screenshots: blocked
 
 Playwright (Python 1.58) and its Chromium are installed and ready. No local site is running (`localhost:8000` is down). The staging site `https://test2.itfarmer.in` is up but needs a login. To capture the 12 screens (+ order screen with items in the cart, kitchen with tickets, a modal, phone layout) at **1366×768, 1920×1080 and 1024×768**, I need a login on staging that can see every screen (an Admin RPOS user). Screenshots will go in `docs/theme/screens/before/` and are only taken, never acted on.
+
+## 7c. Step 3 — components, all states (awaiting approval)
+
+**Preview route:** `/rpos-theme-preview` (login required; guests are sent to the login page). Add `?lang=ar` for Arabic/RTL. It is not in the sitemap and nothing links to it. It shows every control in rest / hover / pressed / focus / disabled / selected, in a light panel and a dark panel. Hover, pressed and focus are forced copies of the real `:hover` / `:active` / `:focus-visible` rules, generated when the page is requested and placed right after the originals, so the cascade matches the app. No generated files are committed.
+
+**What changed**
+- State matrix in `components.css`: pressed colours for every control; one keyboard focus ring everywhere (red; amber on red fills; drawn inside scrolling rows and the qty stepper so it is not clipped); one disabled look; custom checkbox only inside `.rp-check`, which already sizes it at 18px; input hover.
+- New semantic tokens `--state-hover/press/strong/stronger/disabled/disabled-strong`, `--track`, `--rule-soft`, `--surface-red-press`, remapped in dark mode. Control states no longer use raw cream values, so they work on dark.
+- `--tbl-busy` / `--tbl-billed`: solid table fills that stay the same in dark mode (the `-fg` status tokens turn light there).
+- Screens from the Saudi work: language switch, booking-table pick, platform intro and warning, date field, empty state, ZATCA steps and alert, and cash count. The theme now outranks the `<style>` that `rpos_ksa.js` and `rpos_cash.js` inject.
+- RTL: every physical `border-left/right` in the theme is now logical. The heading stroke and the slide-in shadows get `[dir="rtl"]` versions. In Arabic, all three font tokens use the app's Arabic stack, because Poppins has no Arabic and rpos.css's `letter-spacing: 0 !important` would cancel the width-parity spacing.
+
+**Verified:** 5 screens × (1366, phone). 0 elements move vertically and 0 change height. The remaining changes are in-box width changes already listed in Step 2. ruff 0.14.10, compileall and `node --check` all pass.
+
+**Left for Step 5:** dark surfaces (quick search, sidebar and cart backgrounds still use light cream). Dark mode stays switched off.

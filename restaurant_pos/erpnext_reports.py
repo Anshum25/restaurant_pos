@@ -51,8 +51,9 @@ FINANCIAL = {
 	"Accounts Payable Summary", "Consolidated Financial Statement", "Gross Profit", "Budget Variance Report",
 	"Profitability Analysis", "Account Balance",
 }
-# Reports that cannot run from here: they need a desk-only context (a tree view, a print-only layout)
-SKIP = {"Consolidated Financial Statement"}
+# Reports that cannot run from here: they need a desk-only context (a tree view, a print-only layout) or one
+# item picked first (Item Variant Details)
+SKIP = {"Consolidated Financial Statement", "Item Variant Details"}
 
 # ERPNext field types -> the cell types the report screen knows (reports screen: report_fmt / report_cell)
 TYPES = {
@@ -143,19 +144,36 @@ def _doctype_has_rows(doctype, company, seen):
 	return seen[doctype]
 
 
-def _probe_one(entry, outlet, from_date, to_date):
-	"""Run a report once and say whether it works here. Never raises, never logs: failing is the answer."""
+def _execute(name, filters):
+	"""Run a report from catalog() as the system user. The callers have checked that this is a POS Admin.
+
+	POS Admins have no ERPNext roles, so ERPNext would refuse with "You don't have access to Report".
+	The filters are built here from the outlet, never taken from the browser."""
 	from frappe.desk.query_report import run as run_query_report
 
+	from restaurant_pos.api import _as_system
+
+	if name == "Stock Ageing":
+		# it adds a time to the date as text, and its "range" is a list of age limits in days, not a period
+		filters = dict(filters, to_date=str(filters["to_date"]), range="30, 60, 90")
+	return _as_system(run_query_report, name, filters=filters, ignore_prepared_report=True,
+					  are_default_filters=False) or {}
+
+
+def _probe_one(entry, outlet, from_date, to_date):
+	"""Run a report once and say whether it works here. Never raises, never logs: failing is the answer."""
+	messages = list(frappe.local.message_log or [])
 	frappe.db.savepoint("rpos_erp_probe")
 	try:
-		res = run_query_report(entry["name"], filters=_filters(outlet, from_date, to_date),
-							   ignore_prepared_report=True, are_default_filters=False) or {}
+		res = _execute(entry["name"], _filters(outlet, from_date, to_date))
 		rows = [r for r in (res.get("result") or []) if r not in (None, "", [])]
 		return {"ok": 1, "rows": len(rows)}
 	except Exception as e:
 		frappe.db.rollback(save_point="rpos_erp_probe")
 		return {"ok": 0, "rows": 0, "err": frappe.utils.strip_html(str(e))[:160]}
+	finally:
+		# messages of a trial run ("Please select Customer") must not pop up on the report screen
+		frappe.local.message_log = messages
 
 
 def available(outlet, budget=PROBE_SLICE_SECONDS):
@@ -282,13 +300,10 @@ def _cell(value, ctype):
 
 def run(key, outlet, from_date, to_date):
 	"""Run one ERPNext report and return it as the blocks the POS report screen draws."""
-	from frappe.desk.query_report import run as run_query_report
-
 	entry = _entry(key)
 	filters = _filters(outlet, from_date, to_date)
 	try:
-		res = run_query_report(entry["name"], filters=filters, ignore_prepared_report=True,
-							   are_default_filters=False) or {}
+		res = _execute(entry["name"], filters)
 	except frappe.PermissionError:
 		raise
 	except Exception as e:

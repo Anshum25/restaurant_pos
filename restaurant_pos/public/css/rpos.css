@@ -614,6 +614,10 @@ body.rp-resizing * { cursor: col-resize !important; }
 @media (max-width: 1000px) { .rp-msplit { grid-template-columns: 230px 1fr; } .rp-msub-i small { display: none; } }
 .rp-mpane-h .grow { flex: 1; }
 
+/* masters > opening balance */
+.rp-ob .rp-card { max-width: 720px; }
+.rp-ob .rp-tbl input { width: 160px; }
+
 /* masters > import data */
 .rp-imp > * { margin-bottom: 14px; }
 .rp-imp h3 { font-size: 17px; font-weight: 600; }

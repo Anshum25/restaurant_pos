@@ -24,7 +24,7 @@ window.RPOSEatApp = {
 		const counts = {};
 		d.rows.forEach((r) => (counts[r.status] = (counts[r.status] || 0) + 1));
 		const covers = d.rows.filter((r) => !["Cancelled", "No-show"].includes(r.status)).reduce((a, r) => a + (r.party_size || 0), 0);
-		const isToday = d.day === moment().format("YYYY-MM-DD");
+		const isToday = d.day === this.today();
 		const filter = this._res_filter || "active";
 		const rows = d.rows.filter((r) => filter === "all" || (filter === "active" ? !["Completed", "Cancelled", "No-show"].includes(r.status) : r.status === filter));
 		const act = (r) => {
@@ -112,7 +112,7 @@ window.RPOSEatApp = {
 	},
 
 	res_new() {
-		const day = (this._res && this._res.day) || moment().format("YYYY-MM-DD");
+		const day = (this._res && this._res.day) || this.today();
 		const m = this.modal({
 			title: __("New booking"),
 			body: `<div class="rp-grid2"><div class="rp-field"><label>${__("Guest name")}</label><input class="n-name"></div>

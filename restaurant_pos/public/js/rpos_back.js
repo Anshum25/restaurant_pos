@@ -1687,6 +1687,7 @@ window.RPOSBack = {
 				${chk("s-qr", st.qr_ordering, __("QR menu: guests can order from the table (print the codes in Masters > Table QR codes)"))}
 				${chk("s-qracc", st.qr_orders_need_accept, __("Guest QR orders wait for staff to accept them"))}
 				${chk("s-loy", st.auto_enroll_loyalty, __("Named customers join the outlet's loyalty program automatically"))}
+				${chk("s-fb", st.feedback_on_receipt, __("Print a feedback QR on paid receipts (guests rate their visit; 2 stars or less opens a complaint)"))}
 			</div></div>
 			<div class="rp-card"><div class="rp-card-h"><h3>${icon("truck")} ${__("Purchasing")}</h3></div><div class="rp-card-b">
 				${inp("s-pvat", o.purchase_tax_rate, __("Default purchase VAT %"), "number", 'min="0" step="any"')}
@@ -1759,7 +1760,7 @@ window.RPOSBack = {
 						promo_percent: $(tr).find(".p-pro").val(), cost_per_order: $(tr).find(".p-fee").val(),
 					})).filter((p) => (p.customer || "").trim()),
 				},
-				settings: { qr_ordering: c(".s-qr"), qr_orders_need_accept: c(".s-qracc"), auto_enroll_loyalty: c(".s-loy"), consume_stock_on_sale: c(".s-consume"), require_shift: c(".s-shift"), void_needs_manager_pin: c(".s-void"), reprint_needs_manager_pin: c(".s-reprint"), max_discount_without_pin: v(".s-maxd"), kot_delay_minutes: v(".s-late"),
+				settings: { qr_ordering: c(".s-qr"), qr_orders_need_accept: c(".s-qracc"), auto_enroll_loyalty: c(".s-loy"), feedback_on_receipt: c(".s-fb"), consume_stock_on_sale: c(".s-consume"), require_shift: c(".s-shift"), void_needs_manager_pin: c(".s-void"), reprint_needs_manager_pin: c(".s-reprint"), max_discount_without_pin: v(".s-maxd"), kot_delay_minutes: v(".s-late"),
 					gosi_saudi_percent: v(".s-gsa"), gosi_expat_percent: v(".s-gex"), expat_levy: v(".s-levy"),
 					prayer_automation: c(".s-pa"), pre_prayer_minutes: v(".s-ppre"), prayer_window_minutes: v(".s-pwin"), bounce_minutes: v(".s-pbn"),
 					hold_delivery_in_prayer: c(".s-phold"), fire_batch_size: v(".s-pbat"), fire_stagger_minutes: v(".s-pstg") },

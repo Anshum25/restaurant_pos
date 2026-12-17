@@ -27,7 +27,7 @@ def profile(customer):
 		group by bi.item_name order by qty desc limit 5""", customer, as_dict=True)
 	credit = frappe.db.sql("""select coalesce(sum(outstanding_amount), 0) from `tabSales Invoice`
 		where customer=%s and company=%s and docstatus=1 and outstanding_amount > 0""", (customer, o.company))[0][0]
-	from restaurant_pos import loyalty
+	from restaurant_pos import crm, loyalty
 
 	bills = frappe.get_all("RPOS Bill", filters={"customer": customer, "status": ["in", ["Paid", "Refunded"]]},
 						   fields=["name", "posting_date", "order_type", "table_name", "payable_amount", "status", "loyalty_points"],
@@ -40,6 +40,7 @@ def profile(customer):
 		"platform_orders": cint((platform or {}).get("n")), "favourites": favourites, "credit_due": flt(credit),
 		"loyalty": loyalty.balance(customer, o), "recent": bills, "addresses": addresses(customer),
 		"is_walk_in": customer == o.customer,
+		"crm": crm.profile_extras(customer, o) if customer != o.customer else None,
 	}
 
 

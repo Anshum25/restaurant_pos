@@ -1,0 +1,223 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "field:campaign_name",
+ "creation": "2026-12-17 14:00:00.000000",
+ "custom": 0,
+ "doctype": "DocType",
+ "editable_grid": 0,
+ "engine": "InnoDB",
+ "field_order": [
+  "campaign_name",
+  "enabled",
+  "trigger",
+  "days_before",
+  "lapsed_days",
+  "run_on",
+  "cb1",
+  "channel",
+  "outlet",
+  "tag",
+  "min_visits",
+  "sb_offer",
+  "offer_discount_type",
+  "offer_value",
+  "offer_max_discount",
+  "cb2",
+  "offer_min_bill",
+  "offer_valid_days",
+  "sb_msg",
+  "subject",
+  "message",
+  "last_run"
+ ],
+ "fields": [
+  {
+   "fieldname": "campaign_name",
+   "fieldtype": "Data",
+   "label": "Campaign Name",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "default": "0",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "trigger",
+   "fieldtype": "Select",
+   "label": "Send to",
+   "options": "Birthday\nAnniversary\nWin-back\nOne-off",
+   "reqd": 1,
+   "default": "Birthday",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "days_before",
+   "fieldtype": "Int",
+   "label": "Days before the date",
+   "depends_on": "eval:['Birthday','Anniversary'].includes(doc.trigger)"
+  },
+  {
+   "fieldname": "lapsed_days",
+   "fieldtype": "Int",
+   "label": "Not seen for (days)",
+   "default": "60",
+   "depends_on": "eval:doc.trigger=='Win-back'"
+  },
+  {
+   "fieldname": "run_on",
+   "fieldtype": "Date",
+   "label": "Send on",
+   "depends_on": "eval:doc.trigger=='One-off'"
+  },
+  {
+   "fieldname": "cb1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "channel",
+   "fieldtype": "Select",
+   "label": "Channel",
+   "options": "Email\nSMS",
+   "reqd": 1,
+   "default": "Email",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "outlet",
+   "fieldtype": "Link",
+   "label": "Guests of outlet",
+   "options": "RPOS Outlet",
+   "description": "Empty = guests of every outlet"
+  },
+  {
+   "fieldname": "tag",
+   "fieldtype": "Data",
+   "label": "Only guests tagged"
+  },
+  {
+   "fieldname": "min_visits",
+   "fieldtype": "Int",
+   "label": "Minimum visits"
+  },
+  {
+   "fieldname": "sb_offer",
+   "fieldtype": "Section Break",
+   "label": "Offer (optional)"
+  },
+  {
+   "fieldname": "offer_discount_type",
+   "fieldtype": "Select",
+   "label": "Offer type",
+   "options": "\nPercent\nAmount",
+   "description": "Empty = a message without a voucher"
+  },
+  {
+   "fieldname": "offer_value",
+   "fieldtype": "Float",
+   "label": "Offer value"
+  },
+  {
+   "fieldname": "offer_max_discount",
+   "fieldtype": "Currency",
+   "label": "Offer maximum discount"
+  },
+  {
+   "fieldname": "cb2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "offer_min_bill",
+   "fieldtype": "Currency",
+   "label": "Offer minimum bill"
+  },
+  {
+   "fieldname": "offer_valid_days",
+   "fieldtype": "Int",
+   "label": "Voucher valid for (days)",
+   "default": "30"
+  },
+  {
+   "fieldname": "sb_msg",
+   "fieldtype": "Section Break",
+   "label": "Message"
+  },
+  {
+   "fieldname": "subject",
+   "fieldtype": "Data",
+   "label": "Subject (email)"
+  },
+  {
+   "fieldname": "message",
+   "fieldtype": "Small Text",
+   "label": "Message",
+   "reqd": 1,
+   "description": "Fields: {name} {coupon} {valid_to} {outlet} {offer}"
+  },
+  {
+   "fieldname": "last_run",
+   "fieldtype": "Datetime",
+   "label": "Last run",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "issingle": 0,
+ "istable": 0,
+ "links": [],
+ "modified": "2026-12-17 14:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Restaurant POS",
+ "name": "RPOS Campaign",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RPOS Admin",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RPOS Manager"
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RPOS User"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0,
+ "title_field": "campaign_name",
+ "show_title_field_in_link": 1
+}

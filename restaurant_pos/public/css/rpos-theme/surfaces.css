@@ -3,7 +3,7 @@
    border would move things by 1px); a border the design does not want is made transparent instead. */
 
 /* ================================================================== sidebar: cream rail */
-.rp-side { background: var(--surface-cream); color: var(--text); border-right-color: transparent; }
+.rp-side { background: var(--surface-cream); color: var(--text); border-inline-end-color: transparent; }
 .rp-brand .rp-logo, .rp-logo { background: var(--grad-red); color: var(--text-on-red); box-shadow: var(--shadow-red), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
 .rp-brand small { color: var(--text-3); }
 .rp-side-me { border-top-color: var(--border-cream); }
@@ -16,7 +16,7 @@
 .rp-head { background: var(--surface); border-bottom-color: var(--border); box-shadow: var(--shadow-edge), 0 6px 16px -12px rgb(var(--esp-rgb) / 0.22); }
 .rp-head .sub, .rp-today small { color: var(--text-3); }
 .rp-today b, .rp-head .rp-clock { color: var(--text); }
-.rp-head-r .rp-today, .rp-prayer { border-left-color: var(--border); }
+.rp-head-r .rp-today, .rp-prayer { border-inline-start-color: var(--border); }
 .rp-prayer .rp-ic { color: var(--amber-600); }
 .rp-pageic { background: var(--surface-cream); color: var(--esp-700); border-radius: var(--radius-md); }
 .rp-qsearch { background: var(--cream-50); border-color: var(--border-strong); color: var(--text-3); border-radius: var(--radius-md); }
@@ -44,12 +44,12 @@
 	box-shadow: var(--shadow-1);
 }
 /* cards whose coloured edge carries a status: recolour only the plain sides */
-.rp-tcard, .rp-kot, .rp-inc { background-color: var(--surface); border-left-color: var(--border); border-right-color: var(--border); border-bottom-color: var(--border); box-shadow: var(--shadow-1); }
+.rp-tcard, .rp-kot, .rp-inc { background-color: var(--surface); border-inline-color: var(--border); border-bottom-color: var(--border); box-shadow: var(--shadow-1); }
 .rp-res-row { background-color: var(--surface); border-block-color: var(--border); border-inline-end-color: var(--border); box-shadow: var(--shadow-1); }
 .rp-card, .rp-kpi, .rp-kstrip, .rp-mcard, .rp-ucard, .rp-tcard, .rp-res-row, .rp-inc, .rp-kot, .rp-item, .rp-psum, .rp-pstat { border-radius: var(--radius-lg); }
 .rp-minis > div, .rp-fcard, .rp-pchip, .rp-held, .rp-type, .rp-ptile { border-radius: var(--radius-md); }
 .rp-card-h, .rp-kstrip > div, .rp-kot-h, .rp-inc-h, .rp-psum-h, .rp-psum-tot { border-color: var(--border); }
-.rp-kstrip > div { border-right-color: var(--border); }
+.rp-kstrip > div { border-inline-end-color: var(--border); }
 .rp-kot-i, .rp-inc-i + .rp-inc-i, .rp-psum-items > div { border-color: var(--cream-200); }
 .rp-inc-n, .rp-inc-f { border-top-color: var(--border); }
 .rp-kpi small, .rp-kstrip small, .rp-minis small, .rp-mcard small, .rp-ucard small { color: var(--text-3); }
@@ -63,11 +63,16 @@
 	background-image: linear-gradient(var(--action), var(--action)), linear-gradient(var(--amber-500), var(--amber-500));
 	background-repeat: no-repeat;
 	background-size: 28px 3px, 28px 3px;
-	background-position: 16px calc(100% - 5px), 54px calc(100% - 5px);
+	background-position: left 16px bottom 5px, left 54px bottom 5px;
 }
-.rp-psum-h, .rp-drawer-h { background-position: 14px calc(100% - 4px), 52px calc(100% - 4px); }
-.rp-setbody .rp-card-h { background-position: 20px calc(100% - 5px), 58px calc(100% - 5px); }
-.rpos.rp-phone .rp-card-h, .rpos.rp-phone .rp-cart-h { background-position: 12px calc(100% - 4px), 50px calc(100% - 4px); }
+.rp-psum-h, .rp-drawer-h { background-position: left 14px bottom 4px, left 52px bottom 4px; }
+.rp-setbody .rp-card-h { background-position: left 20px bottom 5px, left 58px bottom 5px; }
+.rpos.rp-phone .rp-card-h, .rpos.rp-phone .rp-cart-h { background-position: left 12px bottom 4px, left 50px bottom 4px; }
+/* Arabic: the stroke starts under the start of the heading, on the right */
+[dir="rtl"] .rp-card-h, [dir="rtl"] .rp-cart-h { background-position: right 16px bottom 5px, right 54px bottom 5px; }
+[dir="rtl"] .rp-psum-h, [dir="rtl"] .rp-drawer-h { background-position: right 14px bottom 4px, right 52px bottom 4px; }
+[dir="rtl"] .rp-setbody .rp-card-h { background-position: right 20px bottom 5px, right 58px bottom 5px; }
+[dir="rtl"] .rpos.rp-phone .rp-card-h, [dir="rtl"] .rpos.rp-phone .rp-cart-h { background-position: right 12px bottom 4px, right 50px bottom 4px; }
 
 /* ================================================================== food cards: photo inset 10px with rounded corners
    clip-path frames the photo without changing its box, so the card keeps its exact size. */
@@ -75,7 +80,7 @@
 .rp-item .nm-ar, .rp-item .kc { color: var(--text-3); }
 
 /* ================================================================== order screen: cream order panel */
-.rp-menu { border-right-color: var(--border); }
+.rp-menu { border-inline-end-color: var(--border); }
 .rp-cart { background: var(--surface-cream); }
 .rp-cart-h { border-bottom-color: var(--border-cream); }
 .rp-line { border-bottom-color: var(--cream-200); }
@@ -96,11 +101,11 @@
 .rp-decor.wall { background: repeating-linear-gradient(90deg, var(--esp-200) 0 18px, var(--esp-100) 18px 22px); }
 .rp-decor.screen { background: var(--esp-200); }
 .rp-decor.door { background: var(--cream-300); }
-.rp-fpanel { background: var(--surface-cream); border-left-color: var(--border-cream); }
+.rp-fpanel { background: var(--surface-cream); border-inline-start-color: var(--border-cream); }
 .rp-pgrid, .rp-psec { border-bottom-color: var(--border-cream); }
 .rp-psec-h { font-family: var(--font-display); letter-spacing: -0.01em; } /* same size: a pinned px line-height would be inherited by its badge */
 .rp-wl-form { background: var(--cream-200); border-radius: var(--radius-md); }
-.rp-wl { background: var(--surface); border-top-color: var(--border); border-right-color: var(--border); border-bottom-color: var(--border); }
+.rp-wl { background: var(--surface); border-block-color: var(--border); border-inline-end-color: var(--border); }
 .rp-wl small { color: var(--text-3); }
 .rpos.rp-phone .rp-fpanel { border-top-color: var(--border-cream); }
 
@@ -139,7 +144,7 @@
 .rp-tbl tr.pl-net td { border-bottom-color: var(--esp-600); }
 
 /* report list rail and masters/settings sub-sidebar: cream panels */
-.rp-rail, .rp-msub { background: var(--surface-cream); border-right-color: var(--border-cream); }
+.rp-rail, .rp-msub { background: var(--surface-cream); border-inline-end-color: var(--border-cream); }
 .rp-rsearch { border-bottom-color: var(--border-cream); }
 .rp-rsearch input { background: var(--surface); border-color: var(--border-strong); border-radius: var(--radius-md); }
 .rp-rsearch input:focus { background: var(--surface); border-color: var(--red-400); box-shadow: var(--ring); }
@@ -201,7 +206,7 @@
 /* insights and findings */
 .rp-insight { background: var(--cream-100); color: var(--text); border-radius: var(--radius-md); }
 .rp-insight .rp-ic, .rp-cellic .rp-ic { color: var(--amber-700); }
-.rp-finding { background: var(--surface); border-left-color: var(--amber-500); color: var(--text-2); border-radius: 0 var(--radius-md) var(--radius-md) 0; }
+.rp-finding { background: var(--surface); border-inline-start-color: var(--amber-500); color: var(--text-2); border-start-start-radius: 0; border-end-start-radius: 0; border-start-end-radius: var(--radius-md); border-end-end-radius: var(--radius-md); }
 .rp-inc-n.warn { background: var(--amber-100); color: var(--st-cook-fg); }
 .rp-inc-n { color: var(--text-3); }
 
@@ -216,9 +221,11 @@
 
 .rp-drawer-bg, .rpos.rp-phone .rp-side-bg, .rp-reports.rail-open .rp-rail-bg { background: var(--scrim); }
 .rp-drawer { background: var(--surface); box-shadow: -18px 0 40px -16px rgb(var(--esp-rgb) / 0.35); }
+[dir="rtl"] .rp-drawer { box-shadow: 18px 0 40px -16px rgb(var(--esp-rgb) / 0.35); }
 .rp-drawer-h { border-bottom-color: var(--border-cream); background-color: var(--cream-50); }
 .rpos.rp-phone .rp-side, .rpos.rp-phone.rp-collapsed .rp-side { box-shadow: 18px 0 40px -16px rgb(var(--esp-rgb) / 0.4); }
-@media (max-width: 1080px) { .rp-rail { box-shadow: 18px 0 40px -18px rgb(var(--esp-rgb) / 0.4); } }
+[dir="rtl"] .rpos.rp-phone .rp-side { box-shadow: -18px 0 40px -16px rgb(var(--esp-rgb) / 0.4); }
+@media (max-width: 1080px) { .rp-rail { box-shadow: 18px 0 40px -18px rgb(var(--esp-rgb) / 0.4); } [dir="rtl"] .rp-rail { box-shadow: -18px 0 40px -18px rgb(var(--esp-rgb) / 0.4); } }
 
 .rp-toast { background: var(--surface-dark); color: var(--text-on-dark); border-radius: var(--radius-md); box-shadow: var(--shadow-3); }
 

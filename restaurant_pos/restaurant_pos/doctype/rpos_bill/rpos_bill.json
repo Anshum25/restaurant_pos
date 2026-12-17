@@ -32,6 +32,7 @@
   "discount_value",
   "discount_reason",
   "discount_approved_by",
+  "coupon_code",
   "cb2",
   "tip_amount",
   "apply_service_charge",
@@ -222,6 +223,14 @@
    "read_only": 1
   },
   {
+   "fieldname": "coupon_code",
+   "fieldtype": "Link",
+   "label": "Coupon",
+   "options": "RPOS Coupon",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
    "fieldname": "cb2",
    "fieldtype": "Column Break"
   },
@@ -390,7 +399,7 @@
  "issingle": 0,
  "istable": 0,
  "links": [],
- "modified": "2026-12-08 14:00:00.000000",
+ "modified": "2026-12-17 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Bill",

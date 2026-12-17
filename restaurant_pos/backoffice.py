@@ -242,7 +242,7 @@ SETTINGS_FIELDS = (
 	"prayer_automation", "pre_prayer_minutes", "prayer_window_minutes", "bounce_minutes", "hold_delivery_in_prayer",
 	"fire_batch_size", "fire_stagger_minutes",
 	"consume_stock_on_sale",
-	"qr_ordering", "qr_orders_need_accept", "auto_enroll_loyalty",
+	"qr_ordering", "qr_orders_need_accept", "auto_enroll_loyalty", "feedback_on_receipt",
 )
 PLATFORM_FIELDS = ("customer", "commission_percent", "promo_percent", "cost_per_order")
 

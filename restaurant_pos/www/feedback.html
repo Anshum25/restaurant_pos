@@ -1,0 +1,118 @@
+{% extends "restaurant_pos/templates/qr_menu_base.html" %}
+{#- Guest feedback form for one paid bill (restaurant_pos/crm.py: submit_guest_feedback). English / Arabic. -#}
+
+{% block title %}{{ "رأيك يهمنا" if lang == 'ar' else "Your feedback" }}{% endblock %}
+
+{% block style %}
+<style>
+	:root { --brand: #7d4f27; --ink: #23180f; --mut: #7a6a5c; --bg: #faf6f1; --card: #fff; --line: #eadfd3; --ok: #1f7a4d; --bad: #a3241c; }
+	* { box-sizing: border-box; }
+	html, body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif; }
+	.top { background: var(--brand); color: #fff; padding: 16px; }
+	.top h1 { margin: 0; font-size: 19px; }
+	main { max-width: 520px; margin: 0 auto; padding: 16px; }
+	.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-block-end: 12px; }
+	.row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 10px 0; }
+	.stars { display: flex; gap: 4px; direction: ltr; }
+	.stars button { border: 0; background: none; font-size: 30px; line-height: 1; color: #d9cbbd; cursor: pointer; padding: 0 2px; }
+	.stars.small button { font-size: 24px; }
+	.stars button.on { color: #e0a21b; }
+	textarea, input { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 10px; font: inherit; background: #fff; }
+	textarea { min-height: 90px; }
+	.send { width: 100%; border: 0; border-radius: 12px; padding: 14px; background: var(--brand); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+	.send[disabled] { opacity: .5; }
+	.msg { text-align: center; padding: 28px 10px; }
+	.err { color: var(--bad); margin: 8px 0; min-height: 1em; }
+	.mut { color: var(--mut); font-size: 13px; }
+</style>
+{% endblock %}
+
+{% block page_content %}
+<div class="top"><h1>{% if unavailable %}{{ "رأيك يهمنا" if lang == 'ar' else "Your feedback" }}{% else %}{{ outlet_name_ar if lang == 'ar' else outlet_name }}{% endif %}</h1></div>
+<main id="app">
+{% if unavailable %}
+	<div class="card msg">{{ "هذا الرابط غير صالح." if lang == 'ar' else "This link is not valid." }}</div>
+{% elif done %}
+	<div class="card msg">{{ "شكراً لك، وصلنا رأيك." if lang == 'ar' else "Thank you, we have your feedback." }}</div>
+{% else %}
+	<div class="card">
+		<b id="q"></b>
+		<div class="row" style="justify-content:center"><div class="stars" data-k="rating"></div></div>
+		<div class="row"><span data-t="food"></span><div class="stars small" data-k="food"></div></div>
+		<div class="row"><span data-t="service"></span><div class="stars small" data-k="service"></div></div>
+		<div class="row"><span data-t="ambience"></span><div class="stars small" data-k="ambience"></div></div>
+	</div>
+	<div class="card">
+		<textarea id="comment" maxlength="2000"></textarea>
+		<p class="mut" data-t="contact_hint"></p>
+		<input id="contact" maxlength="140">
+	</div>
+	<div class="err" id="err"></div>
+	<button class="send" id="send" disabled></button>
+{% endif %}
+</main>
+{% endblock %}
+
+{% block script %}
+{% if not unavailable and not done %}
+<script>
+(function () {
+	const lang = {{ lang | tojson }};
+	const BILL = {{ bill | tojson }}, KEY = {{ key | tojson }}, CSRF = {{ csrf_token | tojson }};
+	const T = {
+		en: { q: "How was your visit?", food: "Food", service: "Service", ambience: "Ambience", comment: "Tell us more (optional)",
+			contact_hint: "Leave a phone number or email if you would like us to get back to you.", send: "Send",
+			thanks: "Thank you! Your feedback goes straight to the manager.", pick: "Tap the stars first" },
+		ar: { q: "كيف كانت زيارتك؟", food: "الطعام", service: "الخدمة", ambience: "الأجواء", comment: "أخبرنا المزيد (اختياري)",
+			contact_hint: "اترك رقم جوالك أو بريدك إذا أردت أن نتواصل معك.", send: "إرسال",
+			thanks: "شكراً لك! يصل رأيك إلى المدير مباشرة.", pick: "اختر عدد النجوم أولاً" },
+	}[lang];
+	const vals = { rating: 0, food: 0, service: 0, ambience: 0 };
+	const $ = (s) => document.querySelector(s);
+	$("#q").textContent = T.q;
+	document.querySelectorAll("[data-t]").forEach((el) => (el.textContent = T[el.dataset.t]));
+	$("#comment").placeholder = T.comment;
+	$("#send").textContent = T.send;
+	function draw(box) {
+		const k = box.dataset.k;
+		box.innerHTML = [1, 2, 3, 4, 5].map((n) => `<button type="button" aria-label="${n}" class="${n <= vals[k] ? "on" : ""}" data-n="${n}">★</button>`).join("");
+	}
+	document.querySelectorAll(".stars").forEach((box) => {
+		draw(box);
+		box.addEventListener("click", (e) => {
+			const n = Number(e.target.dataset.n || 0);
+			if (!n) return;
+			vals[box.dataset.k] = n;
+			draw(box);
+			$("#send").disabled = !vals.rating;
+		});
+	});
+	$("#send").addEventListener("click", async () => {
+		if (!vals.rating) return ($("#err").textContent = T.pick);
+		$("#send").disabled = true;
+		$("#err").textContent = "";
+		const headers = { Accept: "application/json", "Content-Type": "application/json" };
+		if (CSRF) headers["X-Frappe-CSRF-Token"] = CSRF;
+		try {
+			const r = await fetch("/api/method/restaurant_pos.crm.submit_guest_feedback", {
+				method: "POST", headers,
+				body: JSON.stringify({ b: BILL, k: KEY, rating: vals.rating, food: vals.food || null, service: vals.service || null,
+					ambience: vals.ambience || null, comment: $("#comment").value, contact: $("#contact").value }),
+			});
+			const j = await r.json().catch(() => ({}));
+			if (!r.ok) {
+				let m = "";
+				try { m = JSON.parse(JSON.parse(j._server_messages || "[]")[0] || "{}").message; } catch (e) { /* plain */ }
+				throw new Error(m || "Error");
+			}
+			$("#app").innerHTML = `<div class="card msg"></div>`;
+			$("#app .msg").textContent = T.thanks;
+		} catch (e) {
+			$("#err").textContent = e.message;
+			$("#send").disabled = false;
+		}
+	});
+})();
+</script>
+{% endif %}
+{% endblock %}

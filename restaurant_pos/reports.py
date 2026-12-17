@@ -11,7 +11,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, cint, flt, getdate, nowdate
 
-from restaurant_pos import erpnext_reports as erp, insights, pnl, recipes, reports_ops as ops
+from restaurant_pos import crm_reports, erpnext_reports as erp, insights, pnl, recipes, reports_ops as ops
 from restaurant_pos.ksa import vat_return, zakat
 from restaurant_pos.channels import settlement
 from restaurant_pos.api import ADMIN, MANAGER, _outlet, _staff
@@ -73,6 +73,9 @@ REPORTS = {
 	"loss": ("Loss prevention", MANAGER, "audit", None),
 	"customers": ("Customer spend", MANAGER, "customers", None),
 	"cohorts": ("Guest retention", MANAGER, "customers", "Best with 90 days or more"),
+	"guest_value": ("Guest value & churn risk", MANAGER, "customers", "Uses every visit up to the end of the period"),
+	"feedback": ("Feedback & complaints", MANAGER, "customers", None),
+	"coupons": ("Coupons & campaigns", MANAGER, "customers", None),
 	"outlet_items": ("Dishes by outlet", ADMIN, "customers", None),
 	"branches": ("Outlet league table", ADMIN, "customers", None),
 }
@@ -136,6 +139,12 @@ META = {
 	"supplier_statement": ("One supplier's statement: opening balance, every invoice, debit note and payment with a running balance, "
 						   "closing balance and open invoices.", ["GL Entry", "Purchase Invoice", "Payment Entry"], 1),
 	"cohorts": ("How many named guests come back, by the month they first came.", ["RPOS Bill", "Customer"], 0),
+	"guest_value": ("Every named guest's segment (VIP, loyal, regular, new, at risk, lapsed), yearly value and lifetime value.",
+					["RPOS Bill", "Customer"], 1),
+	"feedback": ("Ratings from receipts and staff, complaints, how fast they were resolved and the vouchers given.",
+				 ["RPOS Feedback"], 1),
+	"coupons": ("Coupon and voucher use, the discount they cost and the sales they brought; campaign sends and redemptions.",
+				["RPOS Bill", "RPOS Coupon", "RPOS Campaign Send"], 1),
 	"branches": ("Every outlet on sales, growth, prime cost, waste and ticket time.", ["RPOS Bill", "RPOS KOT", "RPOS Staff", "BOM"], 0),
 }
 MAX_DAYS = 400
@@ -159,6 +168,9 @@ FILTERS = {
 	"dayparts": ops.with_filters(),
 	"growth": ops.with_filters(ops.COMPARE_FILTER),
 	"customers": ops.with_filters(),
+	"guest_value": ops.with_filters(),
+	"feedback": ops.with_filters(),
+	"coupons": ops.with_filters(),
 	"outlet_items": lambda o: [dict(ops.MEASURE_FILTER, label=_(ops.MEASURE_FILTER["label"]),
 									 options=[[v, _(lab)] for v, lab in ops.MEASURE_FILTER["options"]])],
 	"stock": ops.with_filters(),
@@ -223,6 +235,7 @@ def _report_fn(report):
 	return (globals().get(f"_r_{report}") or getattr(ops, f"_r_{report}", None) or getattr(pnl, f"_r_{report}", None)
 			or getattr(vat_return, f"_r_{report}", None) or getattr(zakat, f"_r_{report}", None)
 			or getattr(recipes, f"_r_{report}", None) or getattr(settlement, f"_r_{report}", None)
+			or getattr(crm_reports, f"_r_{report}", None)
 			or getattr(insights, f"_r_{report}"))
 
 

@@ -39,6 +39,7 @@
   "cash_denominations",
   "sb_customers",
   "auto_enroll_loyalty",
+  "feedback_on_receipt",
   "cb_customers",
   "qr_ordering",
   "qr_orders_need_accept"
@@ -229,6 +230,13 @@
    "default": "1"
   },
   {
+   "fieldname": "feedback_on_receipt",
+   "fieldtype": "Check",
+   "label": "Feedback link on receipts",
+   "default": "0",
+   "description": "Prints a QR code on paid receipts so guests can rate their visit"
+  },
+  {
    "fieldname": "cb_customers",
    "fieldtype": "Column Break"
   },
@@ -248,7 +256,7 @@
  "issingle": 1,
  "istable": 0,
  "links": [],
- "modified": "2026-12-08 14:00:00.000000",
+ "modified": "2026-12-17 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Settings",

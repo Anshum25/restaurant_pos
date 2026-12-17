@@ -1549,7 +1549,9 @@ window.RPOSBack = {
 			};
 			this.$root.find(".rp-drawer-bg").on("click", close);
 			$d.on("click", "[data-dx]", close);
-			$(document).off("keydown.rpdrawer").on("keydown.rpdrawer", (e) => e.key === "Escape" && close());
+			$(document).off("keydown.rpdrawer").on("keydown.rpdrawer", (e) => {
+				if (e.key === "Escape") close(); // never return false here: it would block every key on the page
+			});
 			requestAnimationFrame(() => this.$root.find(".rp-drawer, .rp-drawer-bg").addClass("open"));
 		}
 		const r = this._report;

@@ -36,7 +36,14 @@ function style_once() {
 		.rp-ob .ob-pick div { padding: 8px 10px; border-radius: 6px; cursor: pointer; font-weight: 500; white-space: nowrap; }
 		.rp-ob .ob-pick div.on, .rp-ob .ob-pick div:hover { background: var(--rp-bg, #f3f3f1); }
 		.rp-ob .ob-pick small { display: block; font-weight: 400; color: var(--rp-muted); }
-		.rp-ob .ob-rows td { font-size: 13px; }
+		.rp-ob .ob-rows td, .ob-rows td { font-size: 13px; }
+		.rp-ob .ob-list { overflow-x: auto; border-radius: 0 0 12px 12px; }
+		.rp-ob .ob-entries { inline-size: 100%; }
+		.rp-ob .ob-entries th, .rp-ob .ob-entries td { white-space: nowrap; vertical-align: middle; }
+		.rp-ob .ob-entries td.note { white-space: normal; min-inline-size: 80px; max-inline-size: 220px; overflow-wrap: anywhere; }
+		.rp-ob .ob-entries .acts { display: flex; gap: 4px; justify-content: flex-start; }
+		.rp-ob .ob-entries .acts .rp-btn { min-inline-size: 64px; justify-content: center; }
+		.rp-ob-meta { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
 	`;
 	document.head.appendChild(st);
 }
@@ -102,7 +109,7 @@ window.RPOSOpening = {
 			save();
 		});
 		$b.on("click", "[data-ob]", (e) => this["ob_" + e.currentTarget.dataset.ob](e.currentTarget));
-		$b.on("click", "[data-show]", (e) => $b.find(`[data-rows="${e.currentTarget.dataset.show}"]`).toggle());
+		$b.on("click", "[data-show]", (e) => this.ob_view(e.currentTarget.dataset.show));
 		$b.on("click", "[data-cancel]", (e) => this.ob_cancel(e.currentTarget.dataset.cancel, e.currentTarget.dataset.st));
 	},
 
@@ -245,17 +252,38 @@ window.RPOSOpening = {
 		const st = { Posted: "ok", Draft: "warn", Cancelled: "bad" };
 		const f = (v) => format_currency(v, this._ob.currency);
 		const rows = this._ob.entries;
-		this.$ob.find(".ob-list").html(rows.length ? `<table class="rp-tbl"><thead><tr><th>${__("Date")}</th><th>${__("Entry")}</th><th>${__("Note")}</th><th>${__("By")}</th>
+		this.$ob.find(".ob-list").html(rows.length ? `<table class="rp-tbl ob-entries"><thead><tr><th>${__("Date")}</th><th>${__("Entry")}</th><th>${__("Note")}</th><th>${__("By")}</th>
 			<th class="r">${__("Total")}</th><th>${__("Status")}</th><th></th></tr></thead><tbody>
-			${rows.map((e) => `<tr><td>${esc(e.date_label)}</td><td><a href="/app/journal-entry/${encodeURIComponent(e.name)}" target="_blank">${esc(e.name)}</a></td>
-				<td class="rp-muted">${esc(e.note)}</td><td class="rp-muted">${esc(e.by)}</td><td class="r">${f(e.total)}</td>
+			${rows.map((e) => `<tr><td>${esc(e.date_label)}</td><td>${esc(e.name)}</td>
+				<td class="rp-muted note">${esc(e.note)}</td><td class="rp-muted">${esc(e.by)}</td><td class="r">${f(e.total)}</td>
 				<td><span class="rp-badge ${st[e.status]}">${esc(__(e.status))}</span></td>
-				<td class="r" style="white-space:nowrap"><button class="rp-btn ghost sm" data-show="${esc(e.name)}">${__("Rows")}</button>
-					${e.status === "Cancelled" ? "" : `<button class="rp-btn ghost sm" data-cancel="${esc(e.name)}" data-st="${e.status}">${e.status === "Draft" ? __("Delete") : __("Cancel")}</button>`}</td></tr>
-				<tr data-rows="${esc(e.name)}" style="display:none"><td></td><td colspan="6"><table class="rp-tbl ob-rows"><tbody>
-					${e.rows.map((r) => `<tr><td>${esc(r.account)}${r.party ? ` <span class="rp-muted">· ${esc(r.party)}</span>` : ""}</td>
-						<td class="r">${r.debit ? f(r.debit) : ""}</td><td class="r">${r.credit ? f(r.credit) : ""}</td></tr>`).join("")}</tbody></table></td></tr>`).join("")}
+				<td><div class="acts"><button class="rp-btn sm" data-show="${esc(e.name)}">${__("View")}</button>
+					${e.status === "Cancelled" ? "" : `<button class="rp-btn sm danger" data-cancel="${esc(e.name)}" data-st="${e.status}">${e.status === "Draft" ? __("Delete") : __("Cancel")}</button>`}</div></td></tr>`).join("")}
 			</tbody></table>` : `<div class="rp-card-b rp-muted">${__("No opening entries yet")}</div>`);
+	},
+	ob_view(name) {
+		const e = (this._ob.entries || []).find((x) => x.name === name);
+		if (!e) return;
+		const st = { Posted: "ok", Draft: "warn", Cancelled: "bad" };
+		const f = (v) => format_currency(v, this._ob.currency);
+		const dr = e.rows.reduce((a, r) => a + (r.debit || 0), 0);
+		const cr = e.rows.reduce((a, r) => a + (r.credit || 0), 0);
+		const m = this.modal({
+			title: __("Opening entry {0}", [e.name]),
+			wide: true,
+			body: `<div class="rp-ob-meta"><span>${__("Date")}: <b>${esc(e.date_label)}</b></span><span>${__("By")}: <b>${esc(e.by)}</b></span>
+					<span class="rp-badge ${st[e.status]}">${esc(__(e.status))}</span></div>
+				${e.note ? `<p class="rp-muted" style="margin:6px 0 10px">${esc(e.note)}</p>` : ""}
+				<table class="rp-tbl ob-rows"><thead><tr><th>${__("No.")}</th><th>${__("Account")}</th><th>${__("Party")}</th><th class="r">${__("Debit")}</th><th class="r">${__("Credit")}</th></tr></thead><tbody>
+					${e.rows.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.account)}</td><td class="rp-muted">${esc(r.party || "")}</td>
+						<td class="r">${r.debit ? f(r.debit) : ""}</td><td class="r">${r.credit ? f(r.credit) : ""}</td></tr>`).join("")}
+					<tr><td></td><td colspan="2"><b>${__("Total")}</b></td><td class="r"><b>${f(dr)}</b></td><td class="r"><b>${f(cr)}</b></td></tr></tbody></table>`,
+			footer: e.status === "Cancelled" ? "" : `<button class="rp-btn danger" data-c>${e.status === "Draft" ? __("Delete") : __("Cancel entry")}</button>`,
+		});
+		m.$.on("click", "[data-c]", () => {
+			m.close(true);
+			this.ob_cancel(e.name, e.status);
+		});
 	},
 	ob_cancel(name, status) {
 		const m = this.modal({

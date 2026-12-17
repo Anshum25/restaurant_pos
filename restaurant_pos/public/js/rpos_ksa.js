@@ -15,6 +15,51 @@ const AREA = {
 	opening: "4. Opening balances", posting: "5. Automatic posting",
 };
 
+function ks_style() {
+	if (document.getElementById("rp-ks-css")) return;
+	const st = document.createElement("style");
+	st.id = "rp-ks-css";
+	st.textContent = `
+		.ks-page { max-inline-size: 1180px; }
+		.ks-steps { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; margin: 4px 0 18px; counter-reset: ks; }
+		.ks-step { position: relative; padding: 0 8px; text-align: center; }
+		.ks-step::before { content: ""; position: absolute; inset-block-start: 15px; inset-inline-start: calc(-50% + 18px); inline-size: calc(100% - 36px); block-size: 2px; background: var(--rp-line); }
+		.ks-step:first-child::before { display: none; }
+		.ks-step.done::before, .ks-step.cur::before { background: var(--rp-green); }
+		.ks-dot { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; inline-size: 32px; block-size: 32px; border-radius: 50%;
+			background: var(--rp-surface); border: 2px solid var(--rp-line-2); color: var(--rp-muted); font-weight: 700; font-size: 13px; }
+		.ks-dot svg { inline-size: 16px; block-size: 16px; }
+		.ks-step.done .ks-dot { background: var(--rp-green); border-color: var(--rp-green); color: #fff; }
+		.ks-step.cur .ks-dot { border-color: var(--rp-brand); color: var(--rp-brand); box-shadow: 0 0 0 4px var(--rp-brand-soft); }
+		.ks-step .t { display: block; margin-top: 8px; font-weight: 600; font-size: 13px; color: var(--rp-ink); }
+		.ks-step .d { display: block; margin-top: 2px; font-size: 12px; color: var(--rp-muted); line-height: 1.35; }
+		.ks-step .s { display: inline-block; margin-top: 6px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .4px; color: var(--rp-muted); }
+		.ks-step.done .s { color: var(--rp-green); }
+		.ks-step.cur .s { color: var(--rp-brand); }
+		.ks-now { border: 1px solid var(--rp-line); border-radius: var(--rp-radius); padding: 16px 18px; background: #fbfcfa; }
+		.ks-now h4 { margin: 0 0 6px; font-size: 15px; }
+		.ks-now p { margin: 0 0 10px; color: var(--rp-ink-2); }
+		.ks-now .acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+		.ks-alert { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; background: var(--rp-gold-soft); color: #7a5208; font-size: 13px; line-height: 1.45; margin: 0 0 4px; }
+		.ks-alert svg { flex: 0 0 auto; inline-size: 18px; block-size: 18px; margin-top: 1px; }
+		.ks-more { margin-top: 14px; }
+		.ks-more summary { cursor: pointer; font-weight: 600; color: var(--rp-ink-2); padding: 6px 0; }
+		.ks-more .rp-grid3 { margin-top: 10px; }
+		.ks-list .ks-area td { background: var(--rp-sunk); font-size: 12px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--rp-ink-2); padding-block: 8px; }
+		.ks-list td { vertical-align: middle; }
+		.ks-list td small { display: block; color: var(--rp-muted); font-size: 12px; margin-top: 2px; }
+		.ks-list td.st { inline-size: 110px; text-align: end; }
+		.ks-prog { display: flex; align-items: center; gap: 10px; color: var(--rp-muted); font-size: 13px; }
+		.ks-bar { inline-size: 140px; block-size: 6px; border-radius: 99px; background: var(--rp-sunk); overflow: hidden; }
+		.ks-bar i { display: block; block-size: 100%; background: var(--rp-green); }
+		@media (max-width: 900px) {
+			.ks-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 18px; }
+			.ks-step:nth-child(4)::before { display: none; }
+		}
+	`;
+	document.head.appendChild(st);
+}
+
 window.RPOSKsa = {
 	// ================================================================== Saudi setup
 	async master_saudi($b) {
@@ -22,7 +67,8 @@ window.RPOSKsa = {
 		if (this._mkey !== "saudi" || !$b.closest("body").length) return;
 		this.$ks = $b;
 		this._ks = s;
-		$b.html(`<div class="rp-scroll rp-pad" style="flex:1"><div class="ks-z"></div><div class="ks-c" style="margin-top:16px"></div></div>`);
+		ks_style();
+		$b.html(`<div class="rp-scroll rp-pad" style="flex:1"><div class="ks-page"><div class="ks-z"></div><div class="ks-c" style="margin-top:16px"></div></div></div>`);
 		$b.on("click", "[data-ks]", (e) => this["ks_" + e.currentTarget.dataset.ks](e.currentTarget));
 		this.ks_draw();
 	},
@@ -30,13 +76,19 @@ window.RPOSKsa = {
 		const s = this._ks;
 		const z = s.zatca || {};
 		const groups = {};
-		(s.checklist || []).forEach((c) => (groups[c.area] = groups[c.area] || []).push(c));
+		const list = s.checklist || [];
+		list.forEach((c) => (groups[c.area] = groups[c.area] || []).push(c));
+		const done = list.filter((c) => c.state === "ok").length;
+		const pct = list.length ? Math.round((done / list.length) * 100) : 0;
+		// the ZATCA server is shown on the ZATCA card, so it is not repeated on every row
+		const detail = (c) => (c.detail && c.detail !== z.server ? `<small>${esc(c.detail)}</small>` : "");
 		this.$ks.find(".ks-c").html(`<div class="rp-card"><div class="rp-card-h"><h3>${__("Saudi requirements checklist")}</h3>
-			<div class="acts"><button class="rp-btn" data-ks="accounts">${icon("layers")} ${__("Set up Saudi chart of accounts")}</button>
-			<button class="rp-btn ghost" data-ks="refresh">${icon("refresh")}</button></div></div>
-			<table class="rp-tbl"><tbody>${Object.entries(groups).map(([area, rows]) => `<tr class="pl-h"><td colspan="3"><b>${esc(__(AREA[area] || area))}</b></td></tr>
+			<div class="acts"><span class="ks-prog"><span class="ks-bar"><i style="width:${pct}%"></i></span>${__("{0} of {1} done", [done, list.length])}</span>
+			<button class="rp-btn" data-ks="accounts">${icon("layers")} ${__("Set up Saudi chart of accounts")}</button>
+			<button class="rp-btn ghost icon" data-ks="refresh" title="${__("Check again")}">${icon("refresh")}</button></div></div>
+			<table class="rp-tbl ks-list"><tbody>${Object.entries(groups).map(([area, rows]) => `<tr class="ks-area"><td colspan="2">${esc(__(AREA[area] || area))}</td></tr>
 				${rows.map((c) => { const [cls, ic, lab] = BADGE[c.state] || BADGE.todo;
-					return `<tr><td>${esc(c.label)}</td><td class="rp-muted">${esc(c.detail || "")}</td><td class="r"><span class="rp-badge ${cls}">${icon(ic)} ${__(lab)}</span></td></tr>`; }).join("")}`).join("")}
+					return `<tr><td>${esc(c.label)}${detail(c)}</td><td class="st"><span class="rp-badge ${cls}">${icon(ic)} ${__(lab)}</span></td></tr>`; }).join("")}`).join("")}
 			</tbody></table></div>`);
 		this.$ks.find(".ks-z").html(this.ks_zatca_html(z, s));
 	},
@@ -72,22 +124,28 @@ window.RPOSKsa = {
 			</div><button class="rp-btn primary" data-ks="details">${__("Save seller details")}</button>`;
 		const action = {
 			1: form,
-			2: `<p>${__("Downloads ZATCA's signing tool and a Java runtime into the bench (about 100 MB, once per server).")}</p><button class="rp-btn primary" data-ks="cli">${__("Install ZATCA tool")}</button> <button class="rp-btn ghost" data-ks="refresh">${__("Check again")}</button>`,
+			2: `<p>${__("Downloads ZATCA's signing tool and a Java runtime into the bench (about 100 MB, once per server).")}</p><div class="acts"><button class="rp-btn primary" data-ks="cli">${__("Install ZATCA tool")}</button><button class="rp-btn" data-ks="refresh">${icon("refresh")} ${__("Check again")}</button></div>`,
 			3: `<p class="rp-muted">${otp_hint}</p><div class="rp-toolbar"><input class="kz-otp rp-input" placeholder="OTP" inputmode="numeric" style="max-width:160px"><button class="rp-btn primary" data-ks="onboard">${__("Get compliance CSID")}</button></div>`,
 			4: `<p>${__("Sends a simplified and a standard invoice, credit note and debit note to ZATCA's compliance API. Takes about a minute; nothing stays in the accounts.")}</p>
-				<p class="rp-badge warn">${icon("alert")} ${__("Run this when the restaurant is closed: while ZATCA answers, other users' bills and purchases can wait. If ZATCA is busy (rate limit), a check fails; just run it again a few minutes later.")}</p><button class="rp-btn primary" data-ks="compliance">${__("Run compliance checks")}</button> <button class="rp-btn ghost" data-ks="refresh">${__("Check again")}</button>`,
+				<div class="ks-alert">${icon("alert")}<span><b>${__("Run this when the restaurant is closed.")}</b> ${__("While ZATCA answers, other users' bills and purchases can wait. If ZATCA is busy (rate limit), a check fails; just run it again a few minutes later.")}</span></div>
+				<div class="acts"><button class="rp-btn primary" data-ks="compliance">${icon("send")} ${__("Run compliance checks")}</button><button class="rp-btn" data-ks="refresh">${icon("refresh")} ${__("Check again")}</button></div>`,
 			5: `<p class="rp-muted">${otp_hint}</p><div class="rp-toolbar"><input class="kz-otp rp-input" placeholder="OTP" inputmode="numeric" style="max-width:160px"><button class="rp-btn primary" data-ks="production">${__("Get production CSID")}</button></div>`,
 			6: `<p>${__("From now on every bill is signed when it is paid; simplified (B2C) invoices are reported and standard (B2B) invoices are cleared by ZATCA. Paid invoices can no longer be cancelled: refunds make credit notes.")}</p><button class="rp-btn green big" data-ks="enable">${icon("check")} ${__("Enable e-invoicing")}</button>`,
 			7: `<p>${icon("check")} ${__("E-invoicing is live on {0}.", [esc(server)])}</p><button class="rp-btn danger" data-ks="disable">${__("Pause e-invoicing")}</button>`,
 		}[step];
 		const counts = Object.entries(z.invoices || {});
 		return `<div class="rp-card"><div class="rp-card-h"><h3>${__("ZATCA e-invoicing (Fatoora, Phase 2)")}</h3><div class="acts">${z.server ? `<span class="rp-badge info">${esc(z.server)}</span>` : ""}</div></div><div class="rp-card-b">
-			<div class="rp-steps" style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:14px">${steps.map(([k, t, d], i) => `<div class="rp-kpi" style="${i + 1 === step ? "outline:2px solid var(--rp-primary, #0e5a4a)" : ""}"><small>${i + 1}. ${t}</small><b style="font-size:13px">${st[k] ? `<span class="rp-badge ok">${icon("check")} ${__("Done")}</span>` : i + 1 === step ? __("Next") : "-"}</b><small class="rp-muted">${d}</small></div>`).join("")}</div>
-			${action}
+			<div class="ks-steps">${steps.map(([k, t, d], i) => {
+				const n = i + 1;
+				const cls = st[k] ? "done" : n === step ? "cur" : "";
+				const lab = st[k] ? __("Done") : n === step ? __("Current step") : __("Pending");
+				return `<div class="ks-step ${cls}"><span class="ks-dot">${st[k] ? icon("check") : n}</span><span class="t">${t}</span><span class="d">${d}</span><span class="s">${lab}</span></div>`;
+			}).join("")}</div>
+			<div class="ks-now">${step <= 6 ? `<h4>${__("Step {0}: {1}", [step, steps[step - 1][1]])}</h4>` : ""}${action}</div>
 			${cr ? `<div style="margin-top:12px"><b>${__("Last compliance check")}</b> <small class="rp-muted">${esc(cr.at || "")} ${esc(cr.server || "")}</small>
 				${cr.error ? `<p class="rp-muted">${icon("alert")} ${esc(cr.error)}</p>` : ""}
 				<table class="rp-tbl"><tbody>${Object.entries(cr.results || {}).map(([t, r]) => `<tr><td><b>${esc(t)}</b></td><td>${__("Invoice")}: ${esc(r.invoice)}</td><td>${__("Credit note")}: ${esc(r.credit_note)}</td><td>${__("Debit note")}: ${esc(r.debit_note)}</td></tr>`).join("")}</tbody></table></div>` : ""}
-			${step > 1 && step < 7 && !st.production_csid ? `<details style="margin-top:12px"><summary>${__("Seller details")}</summary>${form}</details>` : ""}
+			${step > 1 && step < 7 && !st.production_csid ? `<details class="ks-more"><summary>${__("Seller details (VAT, CR, address)")}</summary>${form}</details>` : ""}
 			${counts.length ? `<div style="margin-top:12px"><b>${__("E-invoices")}</b> ${counts.map(([k, n]) => `<span class="rp-badge ${/Accepted|Cleared|Reported/.test(k) ? "ok" : /Reject/.test(k) ? "bad" : "info"}">${esc(k)}: ${n}</span>`).join(" ")}
 				${z.late_24h ? `<span class="rp-badge bad">${icon("alert")} ${__("{0} older than 24 hours, not reported", [z.late_24h])}</span>` : ""}</div>` : ""}
 		</div></div>`;

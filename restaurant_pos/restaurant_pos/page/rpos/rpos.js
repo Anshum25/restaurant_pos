@@ -788,7 +788,9 @@ class RPOS {
 				resolve(v);
 			};
 			m.$.on("click", "[data-ok]", ok);
-			m.$.on("keydown", ".rp-mp", (e) => e.key === "Enter" && ok());
+			m.$.on("keydown", ".rp-mp", (e) => {
+				if (e.key === "Enter") ok();
+			});
 		});
 		if (pwd == null) throw new Error("cancelled");
 		return pwd;
@@ -808,7 +810,9 @@ class RPOS {
 				resolve(isNaN(v) ? null : v);
 			};
 			m.$.on("click", "[data-ok]", ok);
-			m.$.on("keydown", ".rp-numin", (e) => e.key === "Enter" && ok());
+			m.$.on("keydown", ".rp-numin", (e) => {
+				if (e.key === "Enter") ok();
+			});
 		});
 	}
 	confirm(msg) {
@@ -2022,7 +2026,10 @@ class RPOS {
 			if (t != null) refresh({ tip_amount: t });
 		});
 		m.$.on("click", "[data-disc]", () => this.discount_modal(b, (vals) => refresh(vals)));
-		m.$.on("keydown", "[data-amt], [data-ref], [data-apr], [data-l4]", (e) => e.key === "Enter" && m.$.find(".rp-charge:not([disabled])").trigger("click"));
+		// braces matter: returning false from a jQuery handler blocks the key, so only Enter is acted on here
+		m.$.on("keydown", "[data-amt], [data-ref], [data-apr], [data-l4]", (e) => {
+			if (e.key === "Enter") m.$.find(".rp-charge:not([disabled])").trigger("click");
+		});
 		m.$.on("click", "[data-settle]", async () => {
 			const payments = modes
 				.filter((p) => Number(paid[p.mode]) > 0)

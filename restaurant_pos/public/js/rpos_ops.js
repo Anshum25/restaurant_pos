@@ -320,9 +320,9 @@ window.RPOSOps = {
 			["slash", __("Voids"), `${st.voids || 0} · ${this.fmt0(st.void_amount)}`],
 		];
 		const ch_max = Math.max(1, ...d.channels.map((c) => c.net));
-		const ch_col = { "Dine-in": "var(--data-1, var(--rp-brand))", Takeaway: "var(--rp-gold)", Delivery: "var(--rp-reserved)" };
+		const ch_col = { "Dine-in": "var(--series-1, var(--rp-brand))", Takeaway: "var(--series-2, var(--rp-gold))", Delivery: "var(--series-3, var(--rp-reserved))" };
 		const pay_total = m.payments.reduce((a, x) => a + x.amount, 0) || 1;
-		const pay_cols = ["#43342f", "#f7ae1b", "#1e40af", "#0f766e", "#92400e", "#5b21b6"];
+		const pay_cols = [1, 2, 3, 4, 5, 6].map((n) => `var(--series-${n})`); // theme order (rpos-theme/tokens.css)
 		const card = (title, sub, body, extra = "") => `<div class="rp-card"><div class="rp-card-h"><div><h3>${title}</h3>${sub ? `<small class="rp-muted">${sub}</small>` : ""}</div>${extra}</div>${body}</div>`;
 		const empty = (t) => `<p class="rp-muted" style="margin:0">${t}</p>`;
 		this.$root.find(".rp-dash").html(`

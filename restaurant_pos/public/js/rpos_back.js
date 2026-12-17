@@ -3,7 +3,12 @@
 (function () {
 const esc = window.rp_esc;
 const icon = window.rp_icon;
-const RP_PALETTE = ["#43342f", "#de950a", "#1e40af", "#0f766e", "#5b21b6", "#92400e", "#166534", "#a28f86"];
+// Chart colours come from the theme (--series-1..7 in rpos-theme/tokens.css). The server still names some series
+// with the previous theme's hexes: show each as its own series slot, so no two series in a chart share a colour.
+const RP_SERIES = [1, 2, 3, 4, 5, 6, 7].map((n) => `var(--series-${n})`);
+const RP_RECOLOR = { "#1b2320": RP_SERIES[0], "#7d4f27": RP_SERIES[1], "#0e5a4a": RP_SERIES[2], "#d9961a": RP_SERIES[3], "#c8962e": RP_SERIES[3],
+	"#a3241c": RP_SERIES[4], "#6a3d7a": RP_SERIES[5], "#2f4a86": RP_SERIES[6], "#9aa39e": "var(--esp-400)", "#66716c": "var(--esp-400)" };
+const rp_col = (c) => RP_RECOLOR[String(c || "").toLowerCase()] || c;
 window.RPOSBack = {
 	// ================================================================== helpers
 	date_in(cls, val) {
@@ -1365,7 +1370,7 @@ window.RPOSBack = {
 		const bw = (W - pl - pr) / rows.length;
 		const cw = Math.min(bw * 0.68, 120);
 		const y = (v) => pt + (1 - v / max) * (H - pt - pb);
-		const colors = C.colors || ["#43342f"];
+		const colors = C.colors && C.colors.length > 1 ? C.colors.map(rp_col) : ["var(--data-1)"];
 		const every = Math.ceil(rows.length / Math.max(2, Math.floor((W - pl - pr) / 56)));
 		let grid = "";
 		[0, 0.5, 1].forEach((f) => (grid += `<line x1="${pl}" x2="${W - pr}" y1="${y(f * max)}" y2="${y(f * max)}" class="g"/><text x="${pl - 6}" y="${y(f * max) + 4}" text-anchor="end">${this.report_short(f * max, C.type)}</text>`));
@@ -1401,7 +1406,7 @@ window.RPOSBack = {
 		}
 		const x = (i) => pl + (i * (W - pl - pr)) / (n - 1);
 		const y = (v) => pt + (1 - (v - lo) / (hi - lo)) * (H - pt - pb);
-		const color = (s, i) => s.color || (i === 0 ? "var(--rp-ink)" : RP_PALETTE[(i - 1) % RP_PALETTE.length]);
+		const color = (s, i) => (L.series.length === 1 ? "var(--data-1)" : rp_col(s.color) || RP_SERIES[i % RP_SERIES.length]);
 		let grid = "";
 		for (let k = 0; k <= 4; k++) {
 			const v = lo + ((hi - lo) * k) / 4;

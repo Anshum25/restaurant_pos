@@ -3,7 +3,7 @@
 (function () {
 const esc = window.rp_esc;
 const icon = window.rp_icon;
-const RP_PALETTE = ["#7d4f27", "#2f4a86", "#c8962e", "#a3241c", "#5c6b3a", "#6a3d7a", "#1f7a8c", "#0e5a4a"];
+const RP_PALETTE = ["#43342f", "#de950a", "#1e40af", "#0f766e", "#5b21b6", "#92400e", "#166534", "#a28f86"];
 window.RPOSBack = {
 	// ================================================================== helpers
 	date_in(cls, val) {
@@ -1307,7 +1307,7 @@ window.RPOSBack = {
 		const bw = (W - pl - pr) / rows.length;
 		const cw = Math.min(bw * 0.68, 120);
 		const y = (v) => pt + (1 - v / max) * (H - pt - pb);
-		const colors = C.colors || ["#0e5a4a"];
+		const colors = C.colors || ["#43342f"];
 		const every = Math.ceil(rows.length / Math.max(2, Math.floor((W - pl - pr) / 56)));
 		let grid = "";
 		[0, 0.5, 1].forEach((f) => (grid += `<line x1="${pl}" x2="${W - pr}" y1="${y(f * max)}" y2="${y(f * max)}" class="g"/><text x="${pl - 6}" y="${y(f * max) + 4}" text-anchor="end">${this.report_short(f * max, C.type)}</text>`));
@@ -1377,16 +1377,16 @@ window.RPOSBack = {
 		const X = (v) => pl + (v / xMax) * (W - pl - pr);
 		const Y = (v) => pt + (1 - (v - yMin) / (yMax - yMin)) * (H - pt - pb);
 		const box = { l: pl, r: W - pr, t: pt, b: H - pb };
-		const tone = { ok: "#0e5a4a", warn: "#d9961a", info: "#2f4a86", bad: "#a3241c" };
+		const tone = { ok: "#15803d", warn: "#d97706", info: "#2563eb", bad: "#b61f16" };
 		const q = S.quads || [];
-		const shade = `<rect x="${X(S.x_split)}" y="${pt}" width="${box.r - X(S.x_split)}" height="${Y(S.y_split) - pt}" fill="#ebf4f1"/>
-			<rect x="${pl}" y="${Y(S.y_split)}" width="${X(S.x_split) - pl}" height="${box.b - Y(S.y_split)}" fill="#f9e8e6" opacity="0.7"/>`;
+		const shade = `<rect x="${X(S.x_split)}" y="${pt}" width="${box.r - X(S.x_split)}" height="${Y(S.y_split) - pt}" fill="#ecfdf3"/>
+			<rect x="${pl}" y="${Y(S.y_split)}" width="${X(S.x_split) - pl}" height="${box.b - Y(S.y_split)}" fill="#fff2ef" opacity="0.7"/>`;
 		const splits = `<line x1="${X(S.x_split)}" x2="${X(S.x_split)}" y1="${pt}" y2="${box.b}" class="s"/><line x1="${pl}" x2="${box.r}" y1="${Y(S.y_split)}" y2="${Y(S.y_split)}" class="s"/>`;
 		const quads = `<text x="${pl + 8}" y="${pt + 18}" class="q">${esc(q[0] || "")}</text><text x="${box.r - 8}" y="${pt + 18}" class="q" text-anchor="end">${esc(q[1] || "")}</text>
 			<text x="${pl + 8}" y="${box.b - 10}" class="q">${esc(q[2] || "")}</text><text x="${box.r - 8}" y="${box.b - 10}" class="q" text-anchor="end">${esc(q[3] || "")}</text>`;
 		const axes = `<text x="${(pl + box.r) / 2}" y="${H - 6}" text-anchor="middle">${esc(S.x_label)}</text>
 			<text x="14" y="${(pt + box.b) / 2}" text-anchor="middle" transform="rotate(-90 14 ${(pt + box.b) / 2})">${esc(S.y_label)}</text>`;
-		const pts = S.points.map((p) => `<g class="pt" data-pick="${esc(`<b>${esc(p.label)}</b> · ${this.num(p.x, 1)}% · ${this.report_fmt(p.y, S.y_type)} — ${esc(p.tip || "")}`)}"><title>${esc(p.label)}</title><circle cx="${X(p.x)}" cy="${Y(p.y)}" r="6.5" fill="${tone[p.tone] || "#0e5a4a"}" stroke="#fff" stroke-width="2"/></g>`).join("");
+		const pts = S.points.map((p) => `<g class="pt" data-pick="${esc(`<b>${esc(p.label)}</b> · ${this.num(p.x, 1)}% · ${this.report_fmt(p.y, S.y_type)} — ${esc(p.tip || "")}`)}"><title>${esc(p.label)}</title><circle cx="${X(p.x)}" cy="${Y(p.y)}" r="6.5" fill="${tone[p.tone] || "#43342f"}" stroke="#fff" stroke-width="2"/></g>`).join("");
 		const labels = this.report_place_labels(S.points, X, Y, box).map((lb) => `<text x="${lb.x}" y="${lb.y}" text-anchor="${lb.anchor}" class="p">${esc(lb.text)}</text>`).join("");
 		return this.report_card(S.title, S.sub, `<svg class="rp-svg rp-scatter" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(S.title)}">${shade}${splits}${quads}${axes}${pts}${labels}</svg>
 			<div class="rp-pick">${esc(S.hint || "")}</div>`);
@@ -1582,7 +1582,7 @@ window.RPOSBack = {
 		const $copy = $("<div>").html(this.$root.find(".rp-rbody").html());
 		$copy.find(".rp-rhead").after(ins);
 		const body = $copy.html();
-		w.document.write(`<html><head><meta charset="utf-8"><title>${esc(r.title)}</title><link rel="stylesheet" href="/assets/restaurant_pos/css/rpos.css?v=${window.RPOS_V}">
+		w.document.write(`<html><head><meta charset="utf-8"><title>${esc(r.title)}</title><link rel="stylesheet" href="/assets/restaurant_pos/css/rpos.css?v=${window.RPOS_V}">${(window.RP_THEME_CSS || []).map((h) => `<link rel="stylesheet" href="${h}?v=${window.RPOS_V}">`).join("")}
 			<style>body{background:#fff;padding:20px;font-family:Inter,sans-serif}.rpos-print{position:static;display:block}</style></head>
 			<body><div class="rpos rpos-print"><h2>${esc(r.outlet)} · ${esc(r.title)}</h2>${body}</div><script>setTimeout(()=>print(),600)<\/script></body></html>`);
 		w.document.close();

@@ -1,0 +1,291 @@
+/* RPOS theme "Ember & Cream" · components: colour and state skins for every control.
+   Step 2 ships the colour pass (so nothing is left in the old palette); Step 3 adds the full state matrix.
+   No layout properties here: colour, border colour, radius, shadow, font family/weight only. */
+
+/* ================================================================== buttons
+   Poppins 600, 1px under the old size, letter-spacing -0.03em. Measured in Chromium on 30 RPOS labels:
+   average width 92-93% of the old Inter label, worst case +0.7% (under 1px), so no button changes width.
+   ".rpos" prefix: rpos.css has ".rpos button { font: inherit }", which outranks a bare class. */
+.rpos .rp-btn { font-family: var(--font-display); font-weight: 600; font-size: calc(1em - 1px); letter-spacing: -0.03em; line-height: calc((1em + 1px) * 1.45); }
+.rpos .rp-btn.sm { font-size: 12px; }
+.rpos .rp-btn.big { font-size: 14px; letter-spacing: -0.015em; }
+.rp-btn { background: var(--surface); border-color: var(--border-strong); color: var(--text); border-radius: var(--radius-md); }
+.rp-btn:hover { background: var(--cream-50); border-color: var(--rp-line-2); }
+
+/* Primary: every main action (Send, Pay, Accept, Approve, Charge, Capture, Receive). Amber and green
+   CTAs are folded into it: red means action, amber is never a button. */
+.rp-btn.primary,
+.rp-btn.gold,
+.rp-btn.green,
+.rp-pbtn.primary,
+.rpos.rp-phone .rp-mbar {
+	background: var(--grad-red);
+	border-color: transparent;
+	color: var(--text-on-red);
+	box-shadow: var(--shadow-red), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+.rp-btn.primary:hover, .rp-btn.gold:hover, .rp-btn.green:hover, .rp-pbtn.primary:hover { background: var(--action-hover); border-color: transparent; box-shadow: var(--shadow-red-lg), inset 0 1px 0 rgba(255, 255, 255, 0.18); }
+.rp-btn.primary:active, .rp-btn.gold:active, .rp-btn.green:active, .rp-pbtn.primary:active { background: var(--action-press); }
+.rp-btn.primary[disabled], .rp-btn.gold[disabled], .rp-btn.green[disabled] { opacity: 1; background: var(--esp-100); color: var(--text-3); box-shadow: none; }
+.rp-charge[disabled] { background: var(--esp-100); border-color: transparent; color: var(--text-3); box-shadow: none; }
+
+/* Destructive: white with red text, so Reject never looks like Accept next to it */
+.rp-btn.danger { background: var(--surface); border-color: var(--border-strong); color: var(--text-red); }
+.rp-btn.danger:hover { background: var(--surface-red-soft); border-color: var(--border-red); }
+.rp-btn.danger.solid { background: var(--red-700); border-color: transparent; color: var(--text-on-red); box-shadow: var(--shadow-red); }
+.rp-btn.danger.solid:hover { background: var(--red-800); }
+
+.rp-btn.ghost { background: transparent; border-color: transparent; }
+.rp-btn.ghost:hover { background: var(--cream-100); border-color: transparent; }
+.rp-btn.on { background: var(--surface-red-soft); border-color: var(--border-red); color: var(--text-red); }
+
+/* floor quick panel buttons */
+.rp-pbtn { background: var(--surface); border-color: var(--border); border-radius: var(--radius-md); }
+.rpos .rp-pbtn { font-family: var(--font-display); font-weight: 600; font-size: 12px; line-height: 18.85px; } /* was Inter 600 13px: 93% width, line box kept */
+.rp-pbtn:hover { background: var(--cream-50); border-color: var(--rp-line-2); }
+
+/* phone cart bar */
+.rpos.rp-phone .rp-mbar { border-radius: var(--radius-lg); }
+.rpos.rp-phone .rp-mbar .n { background: rgb(255 255 255 / 0.22); }
+
+/* ================================================================== segmented, pills, chips */
+.rp-seg { background: var(--surface-cream); border-radius: var(--radius-md); }
+.rp-seg button { color: var(--text-2); border-radius: var(--radius-sm); } /* weight unchanged: heavier Inter would widen it */
+.rp-seg button:hover { color: var(--text); }
+.rp-seg button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow-1), 0 0 0 1px var(--border); }
+/* .rp-perseg (report periods) needs nothing here: rpos.css paints its "on" state with var(--rp-brand), now red */
+
+/* category pills: white on cream, selected = red fill */
+.rp-pill { background: var(--surface); border-color: var(--border-strong); color: var(--text); }
+.rpos .rp-pill { font-family: var(--font-display); font-weight: 600; font-size: calc(1em - 1px); letter-spacing: -0.03em; line-height: calc((1em + 1px) * 1.45); } /* rpos.css' 1.2 loses to ".rpos button { font: inherit }": real value is 1.45 */
+.rpos .rp-pill small { font-family: var(--font-body); letter-spacing: 0; line-height: 1.45; color: var(--text-3); }
+.rp-pill:hover { border-color: var(--border-red); }
+.rp-pill.on { background: var(--grad-red); border-color: transparent; color: var(--text-on-red); box-shadow: var(--shadow-red); }
+.rp-pill.on small { color: rgb(255 255 255 / 0.82); }
+
+/* floor tabs */
+.rp-fcard small { color: var(--text-3); }
+.rp-fcard.on { border-color: var(--action); box-shadow: var(--ring); }
+.rp-fcard .ring .bg { stroke: var(--cream-200); }
+.rp-fcard .ring .fg { stroke: var(--data-1); } /* occupancy is data, not action */
+
+/* choice tiles: payment modes, order types, options. Selected = red-50 + red edge */
+.rp-opt, .rp-type, .rp-ptile { background: var(--surface); border-color: var(--border-strong); }
+.rp-opt:hover, .rp-type:hover, .rp-ptile:hover { background: var(--cream-50); border-color: var(--rp-line-2); }
+.rp-opt small, .rp-type small { color: var(--text-3); }
+.rp-opt.on, .rp-type.on, .rp-ptile.on { background: var(--surface-red-soft); border-color: var(--action); color: var(--text-red); }
+.rp-ptile .rp-ic { color: var(--text-2); }
+.rp-ptile.on .rp-ic { color: var(--action); }
+.rp-ptile em { background: var(--action); color: var(--text-on-red); }
+
+/* ================================================================== inputs */
+.rp-input,
+.rpos .rp-modal input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.rpos .rp-modal select,
+.rpos .rp-modal textarea {
+	background: var(--surface);
+	border-color: var(--border-strong);
+	border-radius: var(--radius-md);
+	color: var(--text);
+}
+.rp-input:hover,
+.rpos .rp-modal input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):hover,
+.rpos .rp-modal select:hover,
+.rpos .rp-modal textarea:hover { border-color: var(--rp-line-2); }
+.rp-input:focus,
+.rpos .rp-modal input:focus,
+.rpos .rp-modal select:focus,
+.rpos .rp-modal textarea:focus { border-color: var(--red-400); box-shadow: var(--ring); }
+.rp-input[disabled], .rpos .rp-modal input[disabled], .rpos .rp-modal select[disabled] { background: var(--esp-50); color: var(--text-3); }
+.rp-searchbox .rp-ic { color: var(--text-3); }
+.rp-field label, .rp-label { color: var(--text-2); }
+.imp-sheet select.bad { border-color: var(--danger); }
+
+/* ================================================================== qty stepper: cream track, white minus, red plus */
+.rp-qty { border-color: var(--border-strong); background: var(--surface-cream); border-radius: var(--radius-md); }
+.rp-qty button { background: var(--surface); color: var(--text); }
+.rp-qty button:last-child { background: var(--action); color: var(--text-on-red); }
+.rp-qty button:hover { background: var(--cream-100); }
+.rp-qty button:last-child:hover { background: var(--action-hover); box-shadow: var(--shadow-red); }
+
+/* ================================================================== badges and header pills */
+.rp-badge { background: var(--surface-cream); color: var(--text-2); }
+.rp-badge.ok, .rp-hpill.ok { background: var(--st-ready-bg); color: var(--st-ready-fg); }
+.rp-badge.warn, .rp-hpill.warn { background: var(--st-cook-bg); color: var(--st-cook-fg); }
+.rp-badge.bad, .rp-hpill.bad { background: var(--st-late-bg); color: var(--st-late-fg); }
+.rp-badge.info, .rp-hpill.info { background: var(--st-new-bg); color: var(--st-new-fg); }
+.rp-badge.dark { background: var(--surface-dark); color: var(--text-on-dark); }
+/* status fills are pale; on cream panels they need an edge. Inset ring: paints inside, takes no space */
+.rp-badge.ok { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--st-ready-dot) 40%, transparent); }
+.rp-badge.warn { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--st-cook-dot) 45%, transparent); }
+.rp-badge.bad { box-shadow: inset 0 0 0 1px var(--red-200); }
+.rp-badge.info { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--st-new-dot) 35%, transparent); }
+.rp-badge:not(.ok):not(.warn):not(.bad):not(.info):not(.dark) { box-shadow: inset 0 0 0 1px var(--border-strong); }
+.rp-hpill { background: var(--surface); border-color: var(--border-strong); color: var(--text-2); }
+.rp-hpill.ok { border-color: color-mix(in srgb, var(--st-ready-dot) 35%, transparent); }
+.rp-hpill.warn { border-color: color-mix(in srgb, var(--st-cook-dot) 40%, transparent); }
+.rp-hpill.bad { border-color: var(--red-200); }
+.rp-hpill.info { border-color: color-mix(in srgb, var(--st-new-dot) 30%, transparent); }
+
+/* food card badges: signature = amber fill + espresso text ("Bestseller"); cart count = red with white ring */
+.rp-item .sig { background: var(--amber-400); color: var(--esp-900); }
+.rp-item .qtyb { background: var(--action); color: var(--text-on-red); box-shadow: 0 0 0 2px var(--surface), var(--shadow-red); }
+.rp-item .pr { color: var(--text); }
+.rp-item.na .pr { color: var(--text-red); }
+
+/* sidebar items: espresso on cream, hover cream-2, active = red fill */
+.rp-side .rp-nav { color: var(--text-2); font-family: var(--font-display); font-weight: 600; font-size: 13px; letter-spacing: -0.03em; line-height: 20.3px; } /* was 14px x 1.45 */
+.rp-side .rp-nav:hover { background: var(--surface-cream-2); color: var(--text); }
+.rp-side .rp-nav.on { background: var(--grad-red); color: var(--text-on-red); box-shadow: var(--shadow-red); font-weight: 600; }
+.rp-side .rp-nav .rp-dotn { background: var(--cream-200); color: var(--text-2); }
+.rp-side .rp-nav.on .rp-dotn { background: rgb(255 255 255 / 0.24); color: var(--text-on-red); }
+.rp-side .rp-nav .rp-dotn.bad { background: var(--action); color: var(--text-on-red); box-shadow: 0 0 0 2px var(--surface-cream); }
+.rp-side .rp-nav.on .rp-dotn.bad { background: var(--surface); color: var(--text-red); box-shadow: none; }
+.rpos.rp-phone .rp-side .rp-nav { font-size: 14px; line-height: 21.75px; } /* was 15px x 1.45 */
+
+/* report bell */
+.rp-rbell .rp-belln { background: var(--action); color: var(--text-on-red); box-shadow: 0 0 0 2px var(--surface); }
+.rp-rbell.has { border-color: var(--amber-500); color: var(--text-amber); }
+
+/* ================================================================== totals */
+.rp-total { color: var(--text-2); }
+.rp-total b { color: var(--text-red); }
+.rp-sum .gt, .rp-psum-tot .gt { border-top-color: var(--esp-900); color: var(--text); }
+.rp-psum-tot .gt > :last-child { color: var(--text-red); } /* only money to collect is red; .rp-sum also shows profit */
+.rp-sum .neg { color: var(--danger); }
+.rp-psum-tot .tax { color: var(--text-3); }
+.rp-psum-tot .disc { color: var(--success); }
+.rp-balance.bad, .rp-pstat.due .big { background: var(--st-late-bg); color: var(--st-late-fg); }
+.rp-balance.ok, .rp-pstat.ok .big { background: var(--st-ready-bg); color: var(--st-ready-fg); }
+.rp-balance.warn, .rp-pstat.change .big { background: var(--st-cook-bg); color: var(--st-cook-fg); }
+.rp-pstat small { color: var(--text-3); }
+
+/* ================================================================== table states (decision D1)
+   Free = green · Seated/Dining (occupied) = blue · Billed = amber-brown · Reserved = violet · Cleaning = espresso
+   Late is the only red. */
+.rp-pt { border-color: var(--st-ready-dot); background: var(--st-ready-bg); color: var(--text); box-shadow: var(--shadow-1); }
+.rp-pt .m { color: var(--text-2); }
+.rp-pt.Available { --st: var(--st-ready-dot); }
+.rp-pt.Seated { background: var(--st-new-bg); border-color: var(--st-new-dot); }
+.rp-pt.Dining, .rp-pt.Occupied { background: var(--st-new-fg); border-color: var(--st-new-fg); color: #fff; }
+.rp-pt.Billed { background: var(--st-cook-fg); border-color: var(--st-cook-fg); color: #fff; }
+.rp-pt.Dining .m, .rp-pt.Billed .m, .rp-pt.Occupied .m { color: rgb(255 255 255 / 0.88); }
+.rp-pt.Reserved { background: var(--st-served-bg); border-color: var(--st-served-dot); }
+.rp-pt.Cleaning { background: repeating-linear-gradient(45deg, var(--esp-100) 0 8px, var(--esp-50) 8px 16px); border-color: var(--esp-300); color: var(--text-3); }
+.rp-pt.late { outline-color: var(--st-late-dot); }
+.rp-pt.sel { box-shadow: 0 0 0 3px var(--action); }
+.rp-pt.Majlis { background-image: repeating-linear-gradient(45deg, transparent 0 8px, rgb(var(--amber-rgb) / 0.1) 8px 16px); }
+.rp-pt.Majlis.Dining, .rp-pt.Majlis.Billed { background-image: none; }
+
+.rp-tcard.Available { --st: var(--st-ready-dot); }
+.rp-tcard.Seated { --st: var(--st-new-dot); }
+.rp-tcard.Dining, .rp-tcard.Occupied { --st: var(--st-new-fg); }
+.rp-tcard.Billed { --st: var(--st-cook-fg); }
+.rp-tcard.Reserved { --st: var(--st-served-dot); }
+.rp-tcard.Cleaning { --st: var(--esp-400); }
+.rp-tcard .m { color: var(--text-3); }
+
+.rp-legend { color: var(--text-3); }
+.rp-legend .lg { border-color: var(--st-ready-dot); background: var(--st-ready-bg); }
+.rp-legend .lg.Seated { background: var(--st-new-bg); border-color: var(--st-new-dot); }
+.rp-legend .lg.Dining { background: var(--st-new-fg); border-color: var(--st-new-fg); }
+.rp-legend .lg.Billed { background: var(--st-cook-fg); border-color: var(--st-cook-fg); }
+.rp-legend .lg.Cleaning { background: repeating-linear-gradient(45deg, var(--esp-200) 0 3px, var(--surface) 3px 6px); border-color: var(--esp-300); }
+.rp-legend .lg.Reserved { background: var(--st-served-bg); border-color: var(--st-served-dot); }
+.rp-legend .lg.late { border-color: var(--st-late-dot); }
+
+/* waitlist rows */
+.rp-wl { border-left-color: var(--st-new-dot); }
+.rp-wl.late { border-left-color: var(--st-late-dot); }
+
+/* kitchen tickets: New blue · Preparing amber · Ready green · Late red */
+.rp-kot { border-top-color: var(--st-new-dot); }
+.rp-kot.Preparing { border-top-color: var(--st-cook-dot); }
+.rp-kot.Ready { border-top-color: var(--st-ready-dot); }
+.rp-kot.late { border-top-color: var(--st-late-dot); }
+.rp-kot.late .timer { color: var(--text-red); }
+/* Every ticket carries one big action; a wall of solid red would drown the one signal that matters on this
+   screen (late). Ticket buttons are secondary; solid red stays for late tickets and the online-orders alert. */
+.rp-kot-f .rp-btn.primary, .rp-kot-f .rp-btn.green { background: var(--surface-red-soft); color: var(--text-red); border-color: var(--red-100); box-shadow: none; }
+.rp-kot-f .rp-btn.primary:hover, .rp-kot-f .rp-btn.green:hover { background: var(--red-100); border-color: var(--red-200); box-shadow: none; }
+.rp-kot.late .rp-kot-f .rp-btn.primary, .rp-kot.late .rp-kot-f .rp-btn.green { background: var(--grad-red); color: var(--text-on-red); border-color: transparent; box-shadow: var(--shadow-red); }
+.rp-kot-i .q, .rp-inc-i .q { color: var(--text); }
+.rp-kot-i .nt, .rp-inc-i small.nt, .rp-online small.nt, .rp-online-acc b { color: var(--text-red); }
+.rp-inc { border-top-color: var(--amber-500); }
+.rp-kdsbar .rp-kwait { animation-name: rp-wait; }
+@keyframes rp-wait { 50% { box-shadow: var(--shadow-red-lg); } }
+
+/* reservations */
+.rp-res-row { border-inline-start-color: var(--st-new-dot); }
+.rp-res-row.seated { border-inline-start-color: var(--st-ready-dot); }
+
+/* ================================================================== lists: selected = red-50 with red bar */
+.rp-list-row.on { background: var(--surface-red-soft); }
+.rp-ritem:hover { background: var(--surface-cream-2); }
+.rp-ritem:focus-visible { background: var(--surface-cream-2); box-shadow: inset 0 0 0 1px var(--border-red); }
+.rp-ritem:hover .t b, .rp-ritem:focus-visible .t b { color: var(--text); }
+.rp-ritem .t b { color: var(--text-2); }
+.rp-ritem.on, .rp-ritem.on:hover { background: var(--surface); box-shadow: var(--shadow-1); }
+.rp-ritem.on .t b { color: var(--text-red); }
+.rp-ritem::before { background: var(--action); }
+.rp-ritem .t i.nw { background: var(--amber-100); color: var(--text-amber); }
+.rp-ritem .t i.erp { background: var(--st-new-bg); color: var(--st-new-fg); }
+@media (hover: hover) { .rp-rgrp .h:not(.static):hover { background: var(--surface-cream-2); color: var(--text-2); } }
+.rp-msub-i:hover { background: var(--surface-cream-2); }
+.rp-msub-i.on { background: var(--surface); border-color: var(--border-red); box-shadow: var(--shadow-1); }
+.rp-msub-i.on .ic { background: var(--grad-red); color: var(--text-on-red); }
+.rp-msub-i.on b { color: var(--text-red); }
+.rp-msub-i.on .chev { color: var(--action); }
+.imp-mod.on { background: var(--surface-red-soft); }
+.rp-mcard:hover { border-color: var(--border-red); }
+
+/* steppers */
+.rp-steps span { color: var(--text-3); border-bottom-color: var(--cream-200); }
+.rp-steps span.done { color: var(--success); border-color: var(--success); }
+.rp-steps span.bad { color: var(--danger); border-color: var(--danger); }
+.imp-steps .on i { background: var(--action); color: var(--text-on-red); }
+.imp-steps .done i { background: var(--success); color: #fff; }
+.imp-state > .rp-ic, .imp-req { color: var(--danger); }
+
+/* ================================================================== data viz: espresso series, amber highlight.
+   Red is reserved for action, so bars and lines never use it; "bad" tones use the danger red-700. */
+.rp-hbar .t, .rp-fbar i, .rp-bar, .rp-lowrow i, .imp-bar, .rp-stack { background: var(--cream-100); }
+.rp-hbar .t i, .rp-vbar i, .rp-fbar em, .rp-bar i, .imp-bar i { background: var(--data-1); }
+.rp-vbar:hover i { background: var(--amber-500); }
+.rp-bar i.warn, .rp-hbar .t i.warn { background: var(--warning); }
+.rp-bar i.bad, .rp-hbar .t i.bad, .rp-lowrow em { background: var(--danger); }
+.rp-trend .c i { background: var(--cream-400); }   /* warm tan, never grey */
+.rp-trend .c.wk i { background: var(--esp-500); }
+.rp-trend .c.today i { background: var(--amber-500); }
+.rp-chart .grid { stroke: var(--cream-200); }
+.rp-chart .area { fill: var(--data-1-soft); }
+.rp-chart .ac { stroke: var(--data-1); }
+.rp-chart .fc, .rp-chart .now { stroke: var(--amber-500); }
+.rp-chart .lw { stroke: var(--esp-300); }
+.rp-chart .pr { fill: color-mix(in srgb, var(--st-new-dot) 12%, transparent); }
+.rp-chart .prt { fill: var(--st-new-fg); }
+.rp-chart text, .rp-svg text, .rp-trend .v, .rp-trend .d, .rp-vbar span { fill: var(--text-3); color: var(--text-3); }
+.rp-svg .g { stroke: var(--cream-200); }
+.rp-svg .s { stroke: var(--esp-300); }
+.rp-heat td.o, .rp-heat-legend i { outline-color: var(--amber-500); }
+.rp-rbody .up, .rp-rbody .rp-tbl tr.inv .down, .rp-kpi .d.up, .rp-kstrip span.up { color: var(--success); }
+.rp-rbody .down, .rp-rbody .rp-tbl tr.inv .up, .rp-rbody .rp-tbl .neg, .rp-kpi .d.down, .rp-kstrip span.down, .rp-bad, .rp-cellbar .rp-risk { color: var(--danger); }
+.rp-rank { background: var(--cream-200); color: var(--text-2); }
+.rp-spin, .rp-mysr-spin { border-color: var(--cream-200); border-top-color: var(--action); }
+.rp-railgrip::after { background: var(--action); }
+
+/* ================================================================== people */
+.rp-ucard .av { background: var(--esp-700); color: var(--text-on-dark); }
+.rp-ucard .av.Admin { background: var(--amber-400); color: var(--esp-900); }
+.rp-ucard .av.Staff { background: var(--esp-400); color: #fff; }
+
+/* ================================================================== links inside our screens */
+.rp-rscan button { color: var(--text-red); }
+
+/* food marks keep their own colours */
+.rp-dot { border-color: var(--veg); }
+.rp-dot::after { background: var(--veg); }
+.rp-dot.nv { border-color: var(--nonveg); }
+.rp-dot.nv::after { background: var(--nonveg); }
+.rp-dot.egg { border-color: var(--egg); }
+.rp-dot.egg::after { background: var(--egg); }

@@ -265,9 +265,9 @@ window.RPOSOps = {
 			["slash", __("Voids"), `${st.voids || 0} · ${this.fmt0(st.void_amount)}`],
 		];
 		const ch_max = Math.max(1, ...d.channels.map((c) => c.net));
-		const ch_col = { "Dine-in": "var(--rp-brand)", Takeaway: "var(--rp-gold)", Delivery: "var(--rp-reserved)" };
+		const ch_col = { "Dine-in": "var(--data-1, var(--rp-brand))", Takeaway: "var(--rp-gold)", Delivery: "var(--rp-reserved)" };
 		const pay_total = m.payments.reduce((a, x) => a + x.amount, 0) || 1;
-		const pay_cols = ["#0e5a4a", "#c8962e", "#2f4a86", "#a3241c", "#7d4f27", "#5c6b3a"];
+		const pay_cols = ["#43342f", "#f7ae1b", "#1e40af", "#0f766e", "#92400e", "#5b21b6"];
 		const card = (title, sub, body, extra = "") => `<div class="rp-card"><div class="rp-card-h"><div><h3>${title}</h3>${sub ? `<small class="rp-muted">${sub}</small>` : ""}</div>${extra}</div>${body}</div>`;
 		const empty = (t) => `<p class="rp-muted" style="margin:0">${t}</p>`;
 		this.$root.find(".rp-dash").html(`
@@ -277,7 +277,7 @@ window.RPOSOps = {
 			<div class="rp-minis">${minis.map(([ic, l, v]) => `<div><span class="ic">${icon(ic)}</span><span><small>${l}</small><b>${v}</b></span></div>`).join("")}</div>
 			<div class="rp-dgrid">
 				${card(__("Sales by hour"), __("Net sales excluding VAT"), `<div class="rp-card-b">${this.hour_chart(d.hourly)}
-					<div class="rp-legend" style="margin-top:8px"><span><i style="background:var(--rp-brand)"></i>${__("Actual")}</span><span><i style="background:var(--rp-gold)"></i>${__("Forecast")}</span><span><i style="background:#9aa39f"></i>${__("Same day last week")}</span><span><i style="background:color-mix(in srgb,var(--rp-reserved) 25%,white)"></i>${__("Prayer windows")}</span></div></div>`)}
+					<div class="rp-legend" style="margin-top:8px"><span><i style="background:var(--data-1, var(--rp-brand))"></i>${__("Actual")}</span><span><i style="background:var(--rp-gold)"></i>${__("Forecast")}</span><span><i style="background:#cbbbb1"></i>${__("Same day last week")}</span><span><i style="background:color-mix(in srgb,var(--rp-reserved) 25%,white)"></i>${__("Prayer windows")}</span></div></div>`)}
 				${card(__("Prayer rhythm today"), __("Dip before each adhan, bounce after"), this.prayer_rhythm(d.prayer))}
 				${card(__("Last 14 days"), __("Net sales per day"), `<div class="rp-card-b">${this.trend_chart(m.trend)}</div>`)}
 				${card(__("Floors right now"), "", `<div class="rp-card-b">${d.floors.map((f) => `<div class="rp-fbar"><div><b>${esc(f.label)}</b><span>${f.bills ? `<span class="rp-badge warn">${f.bills} ${__("bill")}</span>` : ""} ${f.seated}/${f.seats}</span></div>
@@ -288,7 +288,7 @@ window.RPOSOps = {
 				${card(__("Decisions for today"), __("What needs attention now"), d.decisions.length ? d.decisions.map((x) => `<div class="rp-dec"><span class="ic ${x.tone}">${icon(x.icon)}</span><div class="grow"><b>${esc(x.title)}</b><small>${esc(x.detail)}</small></div>
 					<button class="rp-btn sm" data-a="nav" data-s="${esc(x.action)}">${esc(x.label)} ${icon("chevron")}</button></div>`).join("") : `<div class="rp-empty">${icon("check")}${__("All good. Nothing needs your attention right now.")}</div>`)}
 				<div class="rp-dcol">
-					${card(__("Sales by channel"), __("Today so far"), `<div class="rp-card-b">${d.channels.map((c) => `<div class="rp-hbar"><span class="l">${esc(__(c.label))}</span><span class="t"><i style="width:${(c.net / ch_max) * 100}%;background:${ch_col[c.label] || "var(--rp-brand)"}"></i></span><b class="rp-num">${this.fmt0(c.net)}</b></div>`).join("") || empty(__("No sales yet today"))}</div>`)}
+					${card(__("Sales by channel"), __("Today so far"), `<div class="rp-card-b">${d.channels.map((c) => `<div class="rp-hbar"><span class="l">${esc(__(c.label))}</span><span class="t"><i style="width:${(c.net / ch_max) * 100}%;background:${ch_col[c.label] || "var(--data-1, var(--rp-brand))"}"></i></span><b class="rp-num">${this.fmt0(c.net)}</b></div>`).join("") || empty(__("No sales yet today"))}</div>`)}
 					${card(__("Payment mix"), __("Today so far"), `<div class="rp-card-b">${m.payments.length ? `<div class="rp-stack">${m.payments.map((x, i) => `<i style="width:${(x.amount / pay_total) * 100}%;background:${pay_cols[i % pay_cols.length]}" title="${esc(x.label)}"></i>`).join("")}</div>
 						${m.payments.map((x, i) => `<div class="rp-kvrow"><span><i class="rp-sw" style="background:${pay_cols[i % pay_cols.length]}"></i>${esc(x.label)}</span><b>${this.fmt0(x.amount)} <small class="rp-muted">${format_number((x.amount / pay_total) * 100, null, 0)}%</small></b></div>`).join("")}` : empty(__("No payments yet today"))}</div>`)}
 				</div>

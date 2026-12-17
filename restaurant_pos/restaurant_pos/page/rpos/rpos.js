@@ -14,10 +14,14 @@ function rp_viewport() {
 	m.content = "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover";
 }
 
+// "Ember & Cream" theme: visual layer only, loaded after rpos.css. Remove these lines to go back to the old look.
+const RP_THEME_CSS = ["tokens", "base", "surfaces", "components"].map((f) => `/assets/restaurant_pos/css/rpos-theme/${f}.css`);
+window.RP_THEME_CSS = RP_THEME_CSS;
+
 frappe.pages["rpos"].on_page_load = function (wrapper) {
 	rp_viewport();
 	frappe.require(
-		["/assets/restaurant_pos/css/rpos.css", "/assets/restaurant_pos/js/rpos_back.js", "/assets/restaurant_pos/js/rpos_ops.js", "/assets/restaurant_pos/js/rpos_import.js", "/assets/restaurant_pos/js/rpos_opening.js", "/assets/restaurant_pos/js/rpos_eatapp.js", "/assets/restaurant_pos/js/rpos_moyasar.js"],
+		["/assets/restaurant_pos/css/rpos.css", ...RP_THEME_CSS, "/assets/restaurant_pos/js/rpos_back.js", "/assets/restaurant_pos/js/rpos_ops.js", "/assets/restaurant_pos/js/rpos_import.js", "/assets/restaurant_pos/js/rpos_opening.js", "/assets/restaurant_pos/js/rpos_eatapp.js", "/assets/restaurant_pos/js/rpos_moyasar.js"],
 		() => {
 			Object.assign(RPOS.prototype, window.RPOSBack || {}, window.RPOSOps || {}, window.RPOSImport || {}, window.RPOSOpening || {}, window.RPOSEatApp || {}, window.RPOSMoyasar || {});
 			wrapper.rpos = new RPOS(wrapper);
@@ -34,7 +38,8 @@ const esc = (s) => frappe.utils.escape_html(s == null ? "" : String(s));
 const RP_DATE = "DD MMM YYYY";
 const RP_TIME = "HH:mm";
 const RP_DATETIME = RP_DATE + " " + RP_TIME;
-const RP_COLORS = ["#0e5a4a", "#a3241c", "#2f4a86", "#c8962e", "#7d4f27", "#5c6b3a", "#6a3d7a", "#1f7a8c"];
+// item placeholders and unknown delivery apps (white initials on these: each is AA for large text)
+const RP_COLORS = ["#43342f", "#a86a05", "#1e40af", "#166534", "#5b21b6", "#92400e", "#0f766e", "#7a6660"];
 
 // Delivery apps. Staff must see which app sent an order before they touch it, so every online order
 // carries its brand mark: the app's colour and its initials. An app we do not know still gets a mark,

@@ -1998,13 +1998,10 @@ class RPOS {
 				footer: `<button class="rp-btn primary" data-new>${__("Create and use")}</button>`,
 				on_close: () => resolve(null),
 			});
-			let timer;
-			m.$.on("input", ".rp-cs", (e) => {
-				clearTimeout(timer);
-				timer = setTimeout(async () => {
-					const rows = await this.call("search_customers", { txt: e.target.value }, false);
-					m.$.find(".rp-cs-res").html(rows.map((r) => `<button class="rp-list-row" data-c="${esc(r.name)}"><span class="grow"><b>${esc(r.customer_name)}</b> <small>${esc(r.mobile_no || "")}</small></span></button>`).join("") || `<small class="rp-muted">${__("No match")}</small>`);
-				}, 250);
+			this.live_search(m.$, ".rp-cs", ".rp-cs-res", async (q) => {
+				const rows = await this.call("search_customers", { txt: q }, false);
+				return rows.map((r) => `<button class="rp-list-row" data-c="${esc(r.name)}"><span class="grow"><b>${esc(r.customer_name)}</b> <small>${esc(r.mobile_no || "")}</small></span></button>`).join("")
+					|| `<small class="rp-muted">${q ? __("No match") : __("No customers yet")}</small>`;
 			});
 			m.$.on("click", "[data-c]", (e) => {
 				m.close(true);

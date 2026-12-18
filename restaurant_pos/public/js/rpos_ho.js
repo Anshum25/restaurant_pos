@@ -206,11 +206,12 @@ window.RPOSHO = {
 					<div class="rp-field"><label>${__("Note")}</label><input class="f-n"></div>`,
 				footer: `<button class="rp-btn primary" data-go>${inward ? __("Send request") : __("Create")}</button>` });
 			const src = () => (inward ? m.$.find(".f-o").val() : d.me);
-			const search = async () => {
-				const rows = await this.call("multioutlet.item_stock", { outlet: src(), txt: m.$.find(".f-s").val() }, false);
-				m.$.find(".f-res").html(rows.map((r) => `<div><a data-add="${esc(r.item)}" data-nm="${esc(r.item_name)}" data-u="${esc(r.uom)}">${esc(r.item_name)}</a> <small class="rp-muted">${r.qty} ${esc(r.uom)}</small></div>`).join("") || `<p class="rp-muted">${__("Nothing in stock there.")}</p>`);
-			};
-			m.$.on("input", ".f-s", frappe.utils.debounce(search, 300));
+			// what the sending outlet has in stock: listed when the box is clicked, narrowed by typing, again when the outlet changes
+			const search = this.live_search(m.$, ".f-s", ".f-res", async (q) => {
+				const rows = await this.call("multioutlet.item_stock", { outlet: src(), txt: q }, false);
+				return rows.map((r) => `<div><a data-add="${esc(r.item)}" data-nm="${esc(r.item_name)}" data-u="${esc(r.uom)}">${esc(r.item_name)}</a> <small class="rp-muted">${r.qty} ${esc(r.uom)}</small></div>`).join("")
+					|| `<p class="rp-muted">${q ? __("No match") : __("Nothing in stock there.")}</p>`;
+			});
 			m.$.on("change", ".f-o", search);
 			m.$.on("click", "[data-add]", (ev) => { const a = ev.currentTarget.dataset; if (m.$.find(`.f-lines [data-it="${a.add}"]`).length) return; m.$.find(".f-lines").append(`<tr data-it="${esc(a.add)}"><td>${esc(a.nm)} <small>${esc(a.u)}</small></td><td class="r"><input type="number" step="0.001" class="q" style="width:90px" value="1"></td><td><button class="rp-btn sm ghost" data-rm>${icon("x")}</button></td></tr>`); });
 			m.$.on("click", "[data-rm]", (ev) => $(ev.currentTarget).closest("tr").remove());

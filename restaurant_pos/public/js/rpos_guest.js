@@ -226,16 +226,12 @@ window.RPOSGuest = {
 					: __("No loyalty program on this outlet yet.")}</p>
 				${admin && !(lp && lp.program) ? `<button class="rp-btn primary" data-lpsetup>${icon("plus")} ${__("Start a loyalty program (1 point per riyal, 1 point = 0.05)")}</button>` : ""}</div>
 			<div class="cu-res"></div>`);
-		const search = async (txt) => {
-			const rows = await this.call("search_customers", { txt }, false);
-			$b.find(".cu-res").html(rows.length ? rows.map((r) => `<button class="rp-list-row" data-cu="${esc(r.name)}"><span class="grow"><b>${esc(r.customer_name)}</b> <small>${esc(r.mobile_no || "")}</small></span>
-				${r.loyalty_program ? icon("star") : ""}${icon("chevron", "chev")}</button>`).join("") : `<small class="rp-muted">${__("No match")}</small>`);
-		};
-		let timer;
-		$b.on("input", ".cu-s", (e) => {
-			clearTimeout(timer);
-			timer = setTimeout(() => search(e.target.value), 250);
-		});
+		// the latest customers are listed at once; typing narrows them
+		this.live_search($b, ".cu-s", ".cu-res", async (q) => {
+			const rows = await this.call("search_customers", { txt: q }, false);
+			return rows.length ? rows.map((r) => `<button class="rp-list-row" data-cu="${esc(r.name)}"><span class="grow"><b>${esc(r.customer_name)}</b> <small>${esc(r.mobile_no || "")}</small></span>
+				${r.loyalty_program ? icon("star") : ""}${icon("chevron", "chev")}</button>`).join("") : `<small class="rp-muted">${q ? __("No match") : __("No customers yet")}</small>`;
+		})();
 		$b.on("click", "[data-cu]", (e) => this.customer_profile(e.currentTarget.dataset.cu));
 		$b.on("click", "[data-lpsetup]", async () => {
 			try {
@@ -246,7 +242,6 @@ window.RPOSGuest = {
 				this.toast(err_text(e));
 			}
 		});
-		search("");
 	},
 	async master_platforms($b) {
 		const key = this._mkey;

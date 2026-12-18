@@ -21,6 +21,45 @@ window.RPOSBack = {
 	seg_html(options, cur, attr) {
 		return `<div class="rp-seg">${options.map(([v, l]) => `<button class="${cur === v ? "on" : ""}" ${attr}="${esc(v)}">${l}</button>`).join("")}</div>`;
 	},
+	// A search box that works like a dropdown: clicking it (or focusing it) lists the choices at once, an empty search
+	// lists everything, typing narrows the list. `run(q)` resolves to the list's HTML; only the newest search draws, so
+	// a slow answer to an older search never replaces the newer one. Esc closes the list (not the dialog). Returns the
+	// search function, to run it again (e.g. when another field changes what can be picked).
+	live_search($scope, input, res, run) {
+		let timer;
+		let seq = 0;
+		const search = async (q) => {
+			const n = ++seq;
+			clearTimeout(timer);
+			try {
+				const html = await run(String(q || "").trim());
+				if (n === seq) $scope.find(res).html(html);
+			} catch (e) {
+				if (n === seq) $scope.find(res).html(`<small class="rp-muted">${__("Could not load the list. Try again.")}</small>`);
+			}
+		};
+		$scope.on("input", input, (e) => {
+			clearTimeout(timer);
+			timer = setTimeout(() => search(e.target.value), 250);
+		});
+		$scope.on("focus click", input, (e) => {
+			if (!$scope.find(res).children().length) search(e.target.value);
+		});
+		$scope.on("keydown", input, (e) => {
+			if (e.key !== "Escape" || !$scope.find(res).children().length) return;
+			e.stopPropagation();
+			seq++;
+			clearTimeout(timer);
+			$scope.find(res).html("");
+		});
+		const $in = $scope.find(input);
+		if ($in.length && $in.is(document.activeElement)) search($in.val()); // the dialog already focused it
+		return () => search($scope.find(input).val());
+	},
+	// "showing 50 of 120: type to narrow" under a long list
+	more_hint(shown, total) {
+		return total > shown ? `<small class="rp-muted" style="display:block;padding:6px 4px">${__("Showing {0} of {1}. Type to narrow the list.", [shown, total])}</small>` : "";
+	},
 	async upload_image(file) {
 		if (!file) return null;
 		if (!/^image\//.test(file.type)) throw new Error(__("Choose an image file"));
@@ -469,7 +508,6 @@ window.RPOSBack = {
 			<td class="r"><button class="rp-btn sm ghost" data-rdel="${i}" title="${__("Remove")}">${icon("x")}</button></td></tr>`).join("");
 	},
 	bind_recipe(m, rows, vat, opts = {}) {
-		let timer;
 		const sum = () => {
 			const cost = this.recipe_cost(rows);
 			const net = opts.no_price ? 0 : (Number(m.$.find(".f-rate").val()) || 0) / (1 + (Number(vat) || 0) / 100);
@@ -484,16 +522,12 @@ window.RPOSBack = {
 		};
 		sum();
 		if (!opts.no_price) m.$.on("input", ".f-rate", sum);
-		m.$.on("input", ".rc-q", (e) => {
-			clearTimeout(timer);
-			timer = setTimeout(async () => {
-				const q = e.target.value.trim();
-				if (!q) return m.$.find(".rc-res").html("");
-				const list = await this.call("purchasing.list_materials", { txt: q }, false);
-				m._rc_list = list;
-				m.$.find(".rc-res").html(list.slice(0, 30).map((x) => `<button class="rp-list-row" data-radd="${esc(x.item)}"><span class="grow"><b>${esc(x.item_name)}</b> ${x.item_name_ar ? `<span class="ar rp-muted">${esc(x.item_name_ar)}</span>` : ""}<br>
-					<small>${esc(x.category || "")} · ${esc(x.uom || "")}</small></span><span class="rp-muted">${this.fmt(x.cost || x.last_rate)} / ${esc(x.uom || "")}</span></button>`).join("") || `<small class="rp-muted">${__("No match")}</small>`);
-			}, 250);
+		this.live_search(m.$, ".rc-q", ".rc-res", async (q) => {
+			const list = await this.call("purchasing.list_materials", { txt: q }, false);
+			m._rc_list = list.concat(m._rc_list || []);
+			return list.slice(0, 50).map((x) => `<button class="rp-list-row" data-radd="${esc(x.item)}"><span class="grow"><b>${esc(x.item_name)}</b> ${x.item_name_ar ? `<span class="ar rp-muted">${esc(x.item_name_ar)}</span>` : ""}<br>
+				<small>${esc(x.category || "")} · ${esc(x.uom || "")}</small></span><span class="rp-muted">${this.fmt(x.cost || x.last_rate)} / ${esc(x.uom || "")}</span></button>`).join("")
+				+ this.more_hint(50, list.length) || `<small class="rp-muted">${q ? __("No match") : __("No raw materials yet")}</small>`;
 		});
 		m.$.on("click", "[data-radd]", (e) => {
 			const x = (m._rc_list || []).find((r) => r.item === e.currentTarget.dataset.radd);
@@ -642,9 +676,11 @@ window.RPOSBack = {
 	},
 	async go_requests() {
 		this._mr_status = this._mr_status || (this.is_admin() ? "Pending" : "");
-		const $c = this.shell("requests", __("Material requests"), this.is_admin() ? __("Approve what the managers need") : __("Ask the Admin for kitchen materials"),
-			`<button class="rp-btn" data-mr="low">${icon("alert")} ${__("Low stock")}</button><button class="rp-btn primary" data-mr="new">${icon("plus")} ${__("New request")}</button>`);
-		$c.html(`<div class="rp-scroll rp-pad" style="flex:1"><div class="rp-toolbar rp-mrseg"></div><div class="rp-card"><div class="rp-mrlist"></div></div><div class="rp-mrmore" style="text-align:center;margin-top:12px"></div></div>`);
+		const $c = this.shell("requests", __("Material requests"), this.is_admin() ? __("Approve what the managers need") : __("Ask the Admin for kitchen materials"));
+		// the create buttons sit at the end of the status row, under the top bar (like every Buying & stock screen)
+		$c.html(`<div class="rp-scroll rp-pad" style="flex:1"><div class="rp-toolbar"><div class="rp-mrseg"></div><span class="grow"></span>
+			<button class="rp-btn" data-mr="low">${icon("alert")} ${__("Low stock")}</button><button class="rp-btn primary" data-mr="new">${icon("plus")} ${__("New request")}</button></div>
+			<div class="rp-card"><div class="rp-mrlist"></div></div><div class="rp-mrmore" style="text-align:center;margin-top:12px"></div></div>`);
 		this.$root.find("[data-mr=new]").on("click", () => this.request_form([]));
 		this.$root.find("[data-mr=low]").on("click", () => this.request_from_low_stock());
 		$c.on("click", "[data-mrs]", (e) => ((this._mr_status = e.currentTarget.dataset.mrs), this.load_requests()));
@@ -687,19 +723,15 @@ window.RPOSBack = {
 			<td class="r"><button class="rp-btn sm ghost" data-mdel="${i}">${icon("x")}</button></td></tr>`).join("");
 	},
 	bind_material_picker(m, rows, with_rate, on_change) {
-		let timer;
 		const redraw = () => {
 			m.$.find(".mp-rows").html(this.material_rows_html(rows, with_rate));
 			on_change && on_change();
 		};
-		m.$.on("input", ".mp-q", (e) => {
-			clearTimeout(timer);
-			timer = setTimeout(async () => {
-				const q = e.target.value.trim();
-				if (!q) return m.$.find(".mp-res").html("");
+		this.live_search(m.$, ".mp-q", ".mp-res", async (q) => {
 				const list = await this.call("purchasing.list_materials", { txt: q }, false);
 				const admin = this.is_admin();
-				m.$.find(".mp-res").html(list.slice(0, 30).map((x) => {
+				m._mp_list = list.concat(m._mp_list || []); // every row seen: a pick finds its row whichever search drew it
+				return list.slice(0, 50).map((x) => {
 					const info = `<span class="grow"><b>${esc(x.item_name)}</b> ${x.item_name_ar ? `<span class="ar rp-muted">${esc(x.item_name_ar)}</span>` : ""}<br>
 						<small>${esc(x.category || "")} · ${x.blocked ? __("Sold as a dish, not kept in stock") : `${__("On hand")} ${this.num(x.on_hand, 2)} ${esc(x.uom || "")}${x.par_level ? ` · ${__("Par")} ${this.num(x.par_level, 2)}` : ""}`}</small></span>`;
 					if (!x.blocked) {
@@ -709,9 +741,7 @@ window.RPOSBack = {
 					return `<div class="rp-list-row" style="cursor:default">${info}
 						${admin ? `<button class="rp-btn sm" data-mstock="${esc(x.item)}" title="${esc(__("You buy it from a supplier and sell it as it is: keep it in stock"))}">${icon("package")} ${__("Bought ready-made")}</button>`
 							: `<span class="rp-badge warn">${__("Ask the Admin to set it up for buying")}</span>`}</div>`;
-				}).join("") || `<small class="rp-muted">${__("No match")}</small>`);
-				m._mp_list = list;
-			}, 250);
+				}).join("") + this.more_hint(50, list.length) || `<small class="rp-muted">${q ? __("No match") : __("No raw materials yet")}</small>`;
 		});
 		m.$.on("click", "[data-mstock]", async (e) => {
 			const x = (m._mp_list || []).find((r) => r.item === e.currentTarget.dataset.mstock);
@@ -859,10 +889,10 @@ window.RPOSBack = {
 		this._pur_tab = tab || this._pur_tab || "orders";
 		this._pur_status = this._pur_status === undefined ? "" : this._pur_status;
 		const admin = this.is_admin();
-		const $c = this.shell("purchasing", __("Purchasing"), __("Purchase orders, stock and suppliers"),
-			admin || this.is_manager() ? `<button class="rp-btn primary" data-pu="new">${icon("plus")} ${__("New purchase order")}</button>` : "");
+		const $c = this.shell("purchasing", __("Purchasing"), __("Purchase orders, stock and suppliers"));
 		$c.html(`<div class="rp-scroll rp-pad" style="flex:1"><div class="rp-toolbar">${this.seg_html([["orders", __("Purchase orders")], ["stock", __("Materials & stock")], ["suppliers", __("Suppliers")]], this._pur_tab, "data-pt")}
-			<span class="grow"></span><span class="rp-putools"></span></div><div class="rp-pubody"></div></div>`);
+			<span class="grow"></span><span class="rp-putools"></span>
+			${admin || this.is_manager() ? `<button class="rp-btn primary" data-pu="new">${icon("plus")} ${__("New purchase order")}</button>` : ""}</div><div class="rp-pubody"></div></div>`);
 		this.$root.find("[data-pu=new]").on("click", () => this.purchase_form([]));
 		$c.on("click", "[data-pt]", (e) => {
 			this._flow = null; // another tab: the step bar no longer describes it

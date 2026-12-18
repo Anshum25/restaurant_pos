@@ -178,17 +178,34 @@ window.RPOSFin = {
 			const name = e.currentTarget.dataset.book;
 			const m = this.modal({ title: __("Book this bank line"),
 				body: `<p class="rp-muted">${__("For a line the books do not have yet: a bank charge, interest, a transfer. Type the account (e.g. Bank Charges).")}</p>
-					<div class="rp-field"><label>${__("Account")}</label><input class="bk-accname" placeholder="${__("Account name")}"></div>
+					<div class="rp-field"><label>${__("Account")}</label><input class="bk-accname" placeholder="${__("Account name")}" autocomplete="off">
+						<div class="bk-res" style="max-height:200px;overflow:auto"></div></div>
 					<div class="rp-field"><label>${__("Note")}</label><input class="bk-note"></div>`,
 				footer: `<button class="rp-btn primary" data-go>${__("Book")}</button>` });
 			const $a = m.$.find(".bk-accname");
+			let picked = null; // the account chosen from the list (typing again drops it)
+			this.live_search(m.$, ".bk-accname", ".bk-res", async (q) => {
+				const hits = await this.call("finance.find_accounts", { q }, false);
+				return hits.map((h) => `<button class="rp-list-row" data-acc="${esc(h.name)}"><span class="grow"><b>${esc(h.account_name)}</b> <small class="rp-muted">${esc(h.name)}</small></span></button>`).join("")
+					|| `<small class="rp-muted">${__("No account with that name")}</small>`;
+			});
+			$a.on("input", () => (picked = null));
+			m.$.on("click", "[data-acc]", (e) => {
+				picked = e.currentTarget.dataset.acc;
+				$a.val(picked);
+				m.$.find(".bk-res").html("");
+			});
 			m.$.on("click", "[data-go]", async () => {
 				const q = ($a.val() || "").trim();
 				if (!q) return;
-				const hits = await this.call("finance.find_accounts", { q }, false);
-				if (hits.length !== 1) return this.toast(hits.length ? __("More than one account fits: type more of the name") : __("No account with that name"));
+				let account = picked;
+				if (!account) {
+					const hits = await this.call("finance.find_accounts", { q }, false);
+					if (hits.length !== 1) return this.toast(hits.length ? __("More than one account fits: pick one from the list") : __("No account with that name"));
+					account = hits[0].name;
+				}
 				m.close(true);
-				await this.call("finance.book_line", { name, account: hits[0].name, note: m.$.find(".bk-note").val() });
+				await this.call("finance.book_line", { name, account, note: m.$.find(".bk-note").val() });
 				reload();
 			});
 		});

@@ -854,6 +854,7 @@ window.RPOSOps = {
 		const [title, tabs, mk] = menu;
 		this._mkey = key;
 		this._mtab = { ...this._mtab, [mk]: key };
+		this.render_side(); // the sidebar marks the list that is open
 		const item = tabs.find((x) => x[0] === key);
 		const cnt = this._mcnt || {};
 		this.$root.find(".rp-msub-i").each((i, el) => { el.classList.toggle("on", el.dataset.mg === mk); });

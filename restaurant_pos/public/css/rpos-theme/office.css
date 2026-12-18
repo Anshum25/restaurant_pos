@@ -73,3 +73,12 @@
 	.rp-rlcats button { flex: none; white-space: nowrap; }
 }
 .rp-side .rp-nav { inline-size: 100%; min-inline-size: 0; }
+
+/* ---------------------------------------------------------------- tools page tiles (moved here from rpos_daily.js) */
+.rp-hub { display: grid; gap: 22px; }
+.rp-hub h3 { margin: 0 0 10px; font-size: 14px; color: var(--text-2); }
+.rp-hubrow { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.rp-hubrow button { display: flex; gap: 12px; align-items: center; text-align: start; padding: 14px; border-radius: var(--radius-md); border: 1px solid var(--border-cream); background: var(--surface); color: var(--text); }
+.rp-hubrow button:hover { background: var(--state-hover); border-color: var(--border-red); }
+.rp-hubrow .ic { display: grid; place-items: center; flex: 0 0 38px; block-size: 38px; border-radius: var(--radius-sm); background: var(--surface-cream); color: var(--icon-strong); }
+.rp-hubrow b { display: block; font-size: 14px; } .rp-hubrow small { color: var(--text-3); }

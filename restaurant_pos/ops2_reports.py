@@ -49,7 +49,7 @@ def _r_deliveries(o, f, t, fv=None):
 			by_hour.setdefault(cint(r.h), []).append(cint(r.minutes))
 	avg = lambda xs: round(sum(xs) / len(xs), 1) if xs else None  # noqa: E731
 	orders = [r.order for r in rows]
-	complaints = _sql("""select name, creation, order, rating, comment, status from `tabRPOS Feedback` where kind='Complaint'
+	complaints = _sql("""select name, creation, `order`, rating, comment, status from `tabRPOS Feedback` where kind='Complaint'
 		and `order` in %(orders)s order by creation desc""", {"orders": tuple(orders) or ("",)})
 	return {
 		"kpis": [{"label": _("Deliveries"), "value": len(rows), "type": "int"},

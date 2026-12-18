@@ -578,8 +578,8 @@ def day_checks(o, day):
 	if big_disc:
 		out.append(C("Sales", "Discount share", "Warning", fig["discounts"], _("Discounts are over 15% of gross sales")))
 	# 2 cash
-	open_shifts = [x.name for x in frappe.get_all("RPOS Shift", filters={"outlet": o.name, "status": "Open",
-																		 "opening_time": ["<", f"{add_days(day, 1)} 00:00:00"]}, pluck="name")]
+	open_shifts = frappe.get_all("RPOS Shift", filters={"outlet": o.name, "status": "Open",
+													   "opening_time": ["<", f"{add_days(day, 1)} 00:00:00"]}, pluck="name")
 	out.append(C("Cash", "Shifts closed", "Exception" if open_shifts else "OK", len(open_shifts),
 				 _("Still open: {0}").format(", ".join(open_shifts)) if open_shifts else _("{0} shift(s) closed").format(len(fig["shifts"]))))
 	limit = flt(s.get("shift_variance_limit"))

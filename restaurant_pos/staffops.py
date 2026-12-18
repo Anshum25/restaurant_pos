@@ -128,7 +128,9 @@ def today(day=None):
 	roles = dict(frappe.get_all("RPOS Checklist Template", fields=["name", "role_type"], as_list=True))
 	runs = frappe.get_all("RPOS Checklist Run", filters={"outlet": o.name, "run_date": day},
 						  fields=["name", "template", "title", "kind", "status", "due_at", "completed_by", "completed_at", "late", "score", "issues",
-								  "needs_verification", "verified_by"], order_by="due_at is null, due_at, title")
+								  "needs_verification", "verified_by"], order_by="title asc")
+	# runs with a due time first, earliest first (Frappe does not accept "due_at is null" in order_by)
+	runs.sort(key=lambda r: (r.due_at is None, get_datetime(r.due_at) if r.due_at else 0, r.title or ""))
 	if staff.role_type not in MANAGER:
 		runs = [r for r in runs if not roles.get(r.template) or roles.get(r.template) == staff.role_type]
 	names = dict(frappe.get_all("RPOS Staff", fields=["name", "staff_name"], as_list=True))

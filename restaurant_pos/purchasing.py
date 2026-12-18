@@ -71,10 +71,10 @@ def save_supplier(data):
 		doc.supplier_type = "Company"
 	doc.supplier_name = name
 	doc.supplier_group = _leaf("Supplier Group", (d.supplier_group or "").strip() or "Raw Material") or doc.supplier_group
-	if doc.meta.has_field("mobile_no"):
-		doc.mobile_no = (d.mobile_no or "").strip() or None
-	if doc.meta.has_field("email_id"):
-		doc.email_id = (d.email_id or "").strip() or None
+	mobile, email = (d.mobile_no or "").strip() or None, (d.email_id or "").strip() or None
+	if d.name:
+		erp_sync.set_contact(doc, "supplier_primary_contact", mobile, email)
+	doc.mobile_no, doc.email_id = mobile, email
 	doc.tax_id = (d.tax_id or "").strip() or None
 	doc.save(ignore_permissions=True)
 	return doc.name
@@ -533,10 +533,11 @@ OPEN_PURCHASE = ("Ordered", "Partly Received")
 
 
 @frappe.whitelist()
-def receive_purchase(name, items=None, supplier_invoice_no=None, close=0):
+def receive_purchase(name, items=None, supplier_invoice_no=None, close=0, supplier_invoice_date=None):
 	"""Goods arrived: one delivery of a purchase. Records the quantities of THIS delivery and posts an ERPNext
 	Purchase Receipt for them (stock in), then its Purchase Invoice (supplier payable + input VAT) when the outlet
-	posts invoices.
+	posts invoices. That invoice needs the supplier's invoice number and date: without them the goods still go into
+	stock, and the delivery waits under Supplier invoices.
 
 	`items` = [{name: purchase item row, received_qty: qty in this delivery, rate}]; rows left out get what is still
 	open. A purchase with quantities still to come stays "Partly Received" and can be received again; `close=1` (or
@@ -577,15 +578,19 @@ def receive_purchase(name, items=None, supplier_invoice_no=None, close=0):
 		frappe.throw(_("Enter the received quantities"))
 	complete = cint(close) or all(flt(it.received_qty) >= flt(it.qty) for it in doc.items)
 	doc.status = "Received" if complete else "Partly Received"
-	inv_no = (supplier_invoice_no or "").strip()[:140] or None
 	from restaurant_pos import procurement
 
+	inv_no = (supplier_invoice_no or "").strip()[:140] or None
+	inv_date = procurement.check_invoice_date(supplier_invoice_date) if supplier_invoice_date else None
+	if bool(inv_no) != bool(inv_date):
+		frappe.throw(_("Enter both the supplier's invoice number and its date, or leave both empty if the invoice has not come yet"))
 	match_on = procurement.invoice_match_on()
 	if inv_no:
 		procurement.assert_not_duplicate(doc.supplier, inv_no)  # the same supplier invoice number twice
 	if doc.meta.has_field("supplier_invoice_no"):
 		# this delivery's number (the Purchase Invoice takes it): an earlier delivery's number is never reused
 		doc.supplier_invoice_no = inv_no
+	doc.supplier_invoice_date = inv_date
 	doc.received_by = staff.name
 	doc.received_on = now_datetime()
 	for it in doc.items:
@@ -594,7 +599,7 @@ def receive_purchase(name, items=None, supplier_invoice_no=None, close=0):
 
 	net = flt(sum(now[it.name] * flt(it.rate) for it in doc.items if it.name in now), 2)
 	delivery = {"received_on": doc.received_on, "received_by": staff.name, "supplier_invoice_no": inv_no,
-				"net_amount": net, "grand_amount": flt(net * (1 + flt(doc.tax_rate) / 100), 2),
+				"supplier_invoice_date": inv_date, "net_amount": net, "grand_amount": flt(net * (1 + flt(doc.tax_rate) / 100), 2),
 				"lines": ", ".join(f"{now[it.name]:g} x {it.item_name or it.item}" for it in doc.items if it.name in now)[:1000]}
 	note = None
 	if cint(o.get("post_purchase_receipt")) and o.warehouse:
@@ -606,6 +611,8 @@ def receive_purchase(name, items=None, supplier_invoice_no=None, close=0):
 			note = _("Stock updated: Purchase Receipt {0}").format(doc.purchase_receipt)
 			if match_on:
 				note += ". " + _("Purchase Invoice waits for the supplier's invoice (Supplier invoices)")
+			elif cint(o.get("post_purchase_invoice")) and not inv_no:
+				note += ". " + _("Purchase Invoice waits for the supplier's invoice number and date (Supplier invoices)")
 			elif cint(o.get("post_purchase_invoice")) and doc.meta.has_field("purchase_invoice"):
 				from restaurant_pos.ksa.posting import purchase_invoice
 

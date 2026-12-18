@@ -14,12 +14,16 @@ Prices      a rate more than Settings.price_alert_percent above the last receive
 Invoices    with Settings.invoice_match the Purchase Invoice is no longer copied from the receipt: the supplier's own
             invoice is entered per delivery, matched against the order rate and the received quantity, and posted when
             it matches; a mismatch waits for an Admin. The same invoice number of a supplier is never accepted twice.
+            No Purchase Invoice is posted without the supplier's invoice number and date.
+Quotations  each request and each supplier's prices are also ERPNext documents (erp_sync: Request for Quotation, Supplier
+            Quotation), and the orders made from them are tied to the chosen Supplier Quotation.
 """
 
 import frappe
 from frappe import _
 from frappe.utils import add_months, cint, flt, get_first_day, get_last_day, getdate, nowdate
 
+from restaurant_pos import erp_sync
 from restaurant_pos import procurement_core as core
 from restaurant_pos.api import ADMIN, MANAGER, _as_system, _json, _log, _log_type_ready, _outlet, _settings, _staff
 
@@ -271,19 +275,26 @@ def list_rfqs(status=None):
 
 
 @frappe.whitelist(methods=["POST"])
-def create_rfq(items, title=None, due_date=None, notes=None, material_request=None):
+def create_rfq(items, title=None, due_date=None, notes=None, material_request=None, suppliers=None):
+	"""`suppliers`: who is asked for prices (optional; entering a quote from another supplier adds it)."""
 	staff = _staff(None, MANAGER)
 	_need_schema()
 	from restaurant_pos.purchasing import _material_rows
 
 	rows = _material_rows(_json(items, []))
+	ask = list(dict.fromkeys(s for s in _json(suppliers, []) or [] if s))
+	for s in ask:
+		if not frappe.db.exists("Supplier", s):
+			frappe.throw(_("Choose a supplier"))
+	o = _outlet()
 	doc = frappe.get_doc({
-		"doctype": "RPOS Quotation Request", "outlet": _outlet().name, "status": "Open", "created_by": staff.name,
+		"doctype": "RPOS Quotation Request", "outlet": o.name, "status": "Open", "created_by": staff.name,
 		"title": (title or "").strip()[:140] or _("Quotes for {0} items").format(len(rows)), "due_date": due_date or None,
 		"notes": (notes or "").strip() or None, "material_request": material_request or None,
 		"items": [{"item": r["item"], "item_name": r["item_name"], "uom": r["uom"], "qty": r["qty"]} for r in rows],
 	}).insert(ignore_permissions=True)
-	return _rfq_dict(doc)
+	note = erp_sync.rfq_asked(doc, o, ask)
+	return dict(_rfq_dict(doc), erp_note=note)
 
 
 @frappe.whitelist()
@@ -302,6 +313,7 @@ def save_quote(name, supplier, lines):
 	if not frappe.db.exists("Supplier", supplier):
 		frappe.throw(_("Choose a supplier"))
 	wanted = {i.item for i in doc.items}
+	old = sorted({q.supplier_quotation for q in doc.quotes if q.supplier == supplier and q.get("supplier_quotation")})
 	doc.set("quotes", [q for q in doc.quotes if q.supplier != supplier])
 	for ln in _json(lines, []):
 		if ln.get("item") not in wanted:
@@ -314,7 +326,8 @@ def save_quote(name, supplier, lines):
 							  "note": (ln.get("note") or "")[:140] or None})
 	doc.flags.ignore_permissions = True
 	doc.save()
-	return _rfq_dict(doc)
+	note = erp_sync.quote_saved(doc, _outlet(doc.outlet), supplier, old)
+	return dict(_rfq_dict(doc), erp_note=note)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -328,7 +341,7 @@ def award_rfq(name, awards=None, expected_date=None, tax_rate=None, budget_overr
 		frappe.throw(_("This request is {0}").format(_(doc.status)))
 	cmp = core.compare_quotes([{"item": i.item, "qty": i.qty} for i in doc.items], [q.as_dict() for q in doc.quotes], getdate(nowdate()))
 	chosen = {k: v for k, v in (_json(awards, {}) or {}).items() if v}
-	by_sup = {}
+	by_sup, links = {}, {}
 	for it in doc.items:
 		sup = chosen.get(it.item) or cmp["items"][it.item]["best"]
 		if not sup:
@@ -339,24 +352,31 @@ def award_rfq(name, awards=None, expected_date=None, tax_rate=None, budget_overr
 			frappe.throw(_("{0} has no valid quote from {1} (cannot supply, or the quote expired)").format(it.item_name, sup))
 		q.awarded = 1
 		by_sup.setdefault(sup, []).append({"item": it.item, "qty": it.qty, "rate": q.rate})
+		link = erp_sync.quote_link(q, it.qty)
+		if link:
+			links.setdefault(sup, {})[it.item] = link
 	if not by_sup:
 		frappe.throw(_("No quotes to order from"))
-	made = []
+	made, notes = [], []
 	mr = doc.material_request if doc.material_request and frappe.db.get_value("RPOS Material Request", doc.material_request, "status") == "Approved" else None
 	frappe.flags.rpos_award_request = bool(mr)
 	try:
 		for i, (sup, rows) in enumerate(sorted(by_sup.items())):
+			frappe.flags.rpos_award_quotes = links.get(sup)
 			po = create_purchase(sup, frappe.as_json(rows), expected_date=expected_date, notes=_("From quotation request {0}").format(doc.name),
 								 material_request=mr if i == 0 else None, tax_rate=tax_rate, budget_override=budget_override)
 			frappe.db.set_value("RPOS Purchase", po["name"], "quotation", doc.name, update_modified=False)
 			made.append(po["name"])
+			if po.get("erp_note"):
+				notes.append(po["erp_note"])
 	finally:
 		frappe.flags.rpos_award_request = False
+		frappe.flags.rpos_award_quotes = None
 	doc.status = "Awarded"
 	doc.purchases = ", ".join(made)
 	doc.flags.ignore_permissions = True
 	doc.save()
-	return {"purchases": made, "rfq": _rfq_dict(doc)}
+	return {"purchases": made, "rfq": _rfq_dict(doc), "erp_note": "\n".join(notes) or None}
 
 
 @frappe.whitelist(methods=["POST"])
@@ -368,7 +388,7 @@ def cancel_rfq(name):
 	doc.status = "Cancelled"
 	doc.flags.ignore_permissions = True
 	doc.save()
-	return True
+	return {"erp_note": erp_sync.rfq_cancelled(doc)}
 
 
 # =========================================================================== repeat-order templates
@@ -428,6 +448,16 @@ def delete_template(name):
 
 
 # =========================================================================== supplier invoices (3-way match)
+def check_invoice_date(value):
+	"""The date printed on the supplier's invoice: required, and never in the future."""
+	if not value:
+		frappe.throw(_("Enter the date on the supplier's invoice"))
+	day = getdate(value)
+	if day > getdate(nowdate()):
+		frappe.throw(_("The supplier's invoice date cannot be in the future"))
+	return day
+
+
 def _existing_invoices(supplier):
 	rows = [dict(r, amount=r.grand_amount) for r in frappe.get_all(
 		"RPOS Supplier Invoice", filters={"supplier": supplier, "status": ["!=", "Rejected"]},
@@ -462,7 +492,7 @@ def awaiting_invoices():
 	rows = frappe.db.sql("""select d.purchase_receipt, d.received_on, d.`lines`, d.net_amount, d.grand_amount, d.supplier_invoice_no,
 		p.name purchase, p.supplier, s.supplier_name from `tabRPOS Purchase Delivery` d join `tabRPOS Purchase` p on p.name=d.parent
 		left join `tabSupplier` s on s.name=p.supplier
-		where d.parenttype='RPOS Purchase' and p.outlet=%s and ifnull(d.purchase_receipt, '') != '' and ifnull(d.purchase_invoice, '') = ''
+		where d.parenttype='RPOS Purchase' and p.outlet=%s and p.status != 'Cancelled' and ifnull(d.purchase_receipt, '') != '' and ifnull(d.purchase_invoice, '') = ''
 		and not exists (select 1 from `tabRPOS Supplier Invoice` si where si.purchase_receipt=d.purchase_receipt and si.status in ('Posted', 'Mismatch', 'Matched'))
 		order by d.received_on asc limit 300""", o.name, as_dict=True)
 	invoices = frappe.get_all("RPOS Supplier Invoice", filters={"outlet": o.name}, order_by="creation desc", limit=100,
@@ -490,10 +520,11 @@ def _invoice_lines(purchase_receipt):
 @frappe.whitelist()
 def invoice_form(purchase_receipt):
 	_staff(None, MANAGER)
-	po, pr, lines = _invoice_lines(purchase_receipt)
+	po, _pr, lines = _invoice_lines(purchase_receipt)
+	got = next((d for d in po.deliveries if d.purchase_receipt == purchase_receipt), None) or {}
 	return {"purchase": po.name, "supplier": po.supplier, "supplier_name": frappe.db.get_value("Supplier", po.supplier, "supplier_name"),
-			"tax_rate": flt(po.tax_rate), "lines": lines, "invoice_no": next((d.supplier_invoice_no for d in po.deliveries
-																			  if d.purchase_receipt == purchase_receipt), None)}
+			"tax_rate": flt(po.tax_rate), "lines": lines, "invoice_no": got.get("supplier_invoice_no"),
+			"invoice_date": got.get("supplier_invoice_date")}
 
 
 def _post_invoice(sinv):
@@ -518,7 +549,7 @@ def _post_invoice(sinv):
 		keep.append(row)
 	pi.set("items", keep)
 	pi.bill_no = sinv.invoice_no
-	pi.bill_date = sinv.invoice_date or nowdate()
+	pi.bill_date = sinv.invoice_date or nowdate()  # entries saved before the date was required
 	pi.posting_date = nowdate()
 	pi.set_posting_time = 1
 	pi.remarks = _("Supplier invoice {0}, restaurant POS purchase {1}").format(sinv.invoice_no, sinv.purchase)
@@ -536,8 +567,10 @@ def _finish(sinv):
 		if d.purchase_receipt == sinv.purchase_receipt:
 			d.purchase_invoice = name
 			d.supplier_invoice_no = sinv.invoice_no
+			d.supplier_invoice_date = sinv.invoice_date
 	po.purchase_invoice = name
 	po.supplier_invoice_no = sinv.invoice_no
+	po.supplier_invoice_date = sinv.invoice_date
 	po.save(ignore_permissions=True)
 	return name
 
@@ -558,7 +591,8 @@ def enter_invoice(purchase_receipt, invoice_no, lines, invoice_date=None, net_am
 	invoice_no = (invoice_no or "").strip()[:140]
 	if not invoice_no:
 		frappe.throw(_("Enter the supplier's invoice number"))
-	assert_not_duplicate(po.supplier, invoice_no, grand_amount, invoice_date, allow_similar=cint(not_duplicate))
+	day = check_invoice_date(invoice_date)
+	assert_not_duplicate(po.supplier, invoice_no, grand_amount, day, allow_similar=cint(not_duplicate))
 	given = {ln.get("item"): ln for ln in _json(lines, [])}
 	rows = []
 	for b in base:
@@ -569,7 +603,7 @@ def enter_invoice(purchase_receipt, invoice_no, lines, invoice_date=None, net_am
 							 None if net_amount in (None, "") else flt(net_amount))
 	sinv = frappe.get_doc({
 		"doctype": "RPOS Supplier Invoice", "outlet": po.outlet, "supplier": po.supplier, "invoice_no": invoice_no,
-		"invoice_date": invoice_date or nowdate(), "purchase": po.name, "purchase_receipt": purchase_receipt,
+		"invoice_date": day, "purchase": po.name, "purchase_receipt": purchase_receipt,
 		"status": res["result"], "net_amount": res["net"] if net_amount in (None, "") else flt(net_amount), "tax_amount": flt(tax_amount),
 		"grand_amount": flt(grand_amount) if grand_amount not in (None, "") else flt(res["net"] + flt(tax_amount), 2),
 		"difference": res["difference"], "problems": "\n".join(res["problems"])[:2000] or None, "entered_by": staff.name,

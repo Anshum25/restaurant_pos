@@ -138,7 +138,7 @@ Restaurant POS role (and no System Manager role) are always sent back to the POS
 | Split | *More → Split bill by items*, or "Split equally" on the pay screen |
 | Move / merge tables | *More → Move to another table / Merge* |
 | Void / cancel | tap a sent item, or *More → Cancel order* (needs a reason and a manager PIN) |
-| Sold-out items | top bar → **Menu** (managers) |
+| Sold-out items | **Kitchen > Item on / off**, or **Menu** (managers) |
 | Close shift | top bar → **Shift open** → enter counted amounts → prints a shift report |
 | Reports | **Reports** in the portal (see below), or *RPOS Day End* / *RPOS Sales Analysis* in the desk |
 

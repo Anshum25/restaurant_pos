@@ -2373,6 +2373,7 @@ def _make_payment_entry(si, p, bill):
 	pe.base_received_amount = p["amount"] * flt(pe.target_exchange_rate or 1)
 	pe.reference_no = (p.get("reference") or bill.name)[:140]
 	pe.reference_date = si.posting_date
+	pe.custom_remarks = 1  # keep our text: ERPNext writes its own over it otherwise
 	pe.remarks = _("Restaurant Bill {0} - {1}").format(bill.name, p["mode_of_payment"])
 	for ref in pe.references:
 		ref.allocated_amount = p["amount"]

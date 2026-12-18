@@ -4,7 +4,7 @@
 //   Buying & stock                           Material request > Purchase order > Receive goods > Supplier invoice > Stock count
 //   Reports                                  Sales summary, Day-end close, Profit & loss
 // Every step opens the real screen; a bar on that screen leads to the next step of the same cycle, or back here.
-// Everything else (coupons, delivery zones, recipes, loyalty, bank ...) stays in the sidebar and under All tools.
+// Everything else (coupons, delivery zones, recipes, loyalty, bank ...) stays in the menu and in quick search (Ctrl K).
 // Mixed into the RPOS class (see page/rpos/rpos.js). Server: pipeline.py (how far each step is).
 (function () {
 const esc = window.rp_esc;
@@ -61,15 +61,15 @@ function style_once() {
 }
 
 // The flow. stage: [key, icon, title, what it is for, steps], step: [key, title, what it is for, where it opens]
-// where: {s: screen} {m: Masters key} {set: Settings section title} {r: report key} {p: Purchasing tab} {shift: 1}
+// where: {s: screen, edit: 1 = the floor editor} {m: Masters key} {set: Settings section title} {r: report key} {p: Purchasing tab} {shift: 1}
 // A step's key is its row in pipeline.get_pipeline, which says how far it is (no row = a plain link).
 const STAGES = () => [
 	["setup", "sliders", __("Setup"), __("Do this once. When every step is ticked, the restaurant is ready to take orders."), [
 		["identity", __("Company details"), __("Name, address, VAT and CR numbers on every receipt"), { set: __("Outlet") }],
 		["taxes", __("VAT on sales"), __("Run Saudi setup to add the 15% VAT"), { set: __("Saudi restaurant setup") }],
-		["floors", __("Floors & tables"), __("Floor plans and seats"), { m: "floors" }],
+		["floors", __("Floors & tables"), __("Floor plans and seats"), { s: "floor", edit: 1 }],
 		["stations", __("Kitchen stations"), __("Where dishes are cooked"), { m: "stations" }],
-		["menu", __("Menu"), __("Categories and dishes, with their prices"), { m: "dishes" }],
+		["menu", __("Menu"), __("Categories and dishes, with their prices"), { s: "menu" }],
 		["payments", __("Payment methods"), __("Cash, Mada, cards"), { m: "payments" }],
 		["users", __("Staff and permissions"), __("A login and a role for each person"), { m: "users" }],
 	]],
@@ -94,7 +94,44 @@ const STAGES = () => [
 	]],
 ];
 
+// sidebar screens inside the chains of the Masters groups (master_groups in rpos_ops.js): "@key" -> [title, what it is for, where]
+const LINKS = () => ({
+	"@dishes": [__("Dishes"), __("Items, prices, photos"), { s: "menu" }],
+	"@floors": [__("Floors & tables"), __("Floor plans and seats"), { s: "floor", edit: 1 }],
+	"@suppliers": [__("Suppliers"), __("Who you buy from"), { p: "suppliers" }],
+	"@requests": [__("Material request"), __("Ask for what the kitchen needs"), { s: "requests" }],
+	"@orders": [__("Purchase order"), __("Order it from a supplier"), { p: "orders" }],
+	"@materials": [__("Raw materials"), __("Stock items and par levels"), { p: "stock" }],
+	"@stockcount": [__("Stock count"), __("Count, compare, approve"), { s: "stockcount" }],
+	"@dayend": [__("Day end"), __("Check, close and review days"), { s: "dayend" }],
+});
+
 window.RPOSFlow = {
+	// the Masters groups as stages, so the same bar leads from one master to the next and through the sidebar screens
+	// between them, e.g. Kitchen stations > Categories > Modifiers > Dishes
+	master_stages() {
+		const items = this.master_items();
+		const links = LINKS();
+		return this.master_groups().map(([key, ic, title, desc, chain]) => ({
+			key: "m_" + key, icon: ic, title, desc, masters: 1,
+			steps: chain.map((k) => {
+				const x = items.find((i) => i[0] === k);
+				if (x) return { key: k, title: x[2], desc: x[3], go: { m: k } };
+				return links[k] ? { key: k, title: links[k][0], desc: links[k][1], go: links[k][2] } : null; // null: not for this user
+			}).filter(Boolean),
+		}));
+	},
+	flow_find(key) {
+		return [...this.flow_stages(), ...this.master_stages()].find((s) => s.key === key);
+	},
+	// a master was opened from its menu: the bar now describes its group
+	flow_master(key) {
+		const st = this.master_stages().find((s) => s.steps.some((x) => x.key === key));
+		this.flow_end();
+		if (!st) return;
+		this._flow = { stage: st.key, step: key };
+		if (this.screen === "masters") this.render_flow_bar();
+	},
 	// the stages with only the steps this user may open: [{key, icon, title, desc, steps: [{key, title, desc, go}]}]
 	flow_stages() {
 		const masters = new Set(this.masters_nav().flatMap(([, items]) => items).map((x) => x[0]));
@@ -178,13 +215,13 @@ window.RPOSFlow = {
 			<button class="rp-btn primary big" ${open(next.st, next.s)}>${__("Do this now")} ${icon("chevron", "fl-flip")}</button></header></section>` : "";
 		this.$root.find(".rp-flow").html(`${now}${setup_html}
 			${stages.filter((st) => st.key !== "setup").map((st) => (st.key === "reports" ? links(st) : cycle(st))).join("")}
-			<div class="fl-more"><span>${__("Coupons, deliveries, reservations, recipes, loyalty and the other tools are still in the menu, under All tools.")}</span>
-				<button class="rp-btn sm" data-a="nav" data-s="hub">${icon("more")} ${__("All tools")}</button></div>`);
+			<div class="fl-more"><span>${__("Looking for something else? Every screen can be found by its name.")}</span>
+				<button class="rp-btn sm" data-a="quick_search">${icon("search")} ${__("Quick search")}</button></div>`);
 	},
 
 	// ================================================================== opening a step, and the bar that leads on from it
 	async flow_open(stage_key, step_key) {
-		const stage = this.flow_stages().find((s) => s.key === stage_key);
+		const stage = this.flow_find(stage_key);
 		const step = stage && stage.steps.find((s) => s.key === step_key);
 		if (!step) return;
 		const go = step.go;
@@ -207,6 +244,10 @@ window.RPOSFlow = {
 			this.$root.find(".rp-setwrap .rp-msub-i").filter((i, el) => $(el).find("b").text().trim() === go.set).first().trigger("click");
 			return;
 		}
+		if (go.edit) {
+			await this.go_tables();
+			return this.a_edit_layout();
+		}
 		return this.a_nav({ s: go.s, flow: 1 });
 	},
 	// shell() calls this on every screen; the bar stays empty unless the screen was opened from the workflow.
@@ -214,14 +255,16 @@ window.RPOSFlow = {
 	render_flow_bar() {
 		const $b = this.$root.find(".rp-flowbar");
 		if (!$b.length || !this._flow) return;
-		const st = this.flow_stages().find((x) => x.key === this._flow.stage);
+		style_once(); // Masters draws the bar without the Workflow screen having been opened
+		const st = this.flow_find(this._flow.stage);
 		const i = st ? st.steps.findIndex((x) => x.key === this._flow.step) : -1;
 		if (i < 0) return;
 		const s = st.steps[i];
 		const to = (x) => `data-a="flow_step" data-f="${st.key}" data-k="${x.key}" title="${esc(x.title)}"`;
 		const prev = st.steps[i - 1];
 		const next = st.steps[i + 1];
-		$b.html(`<button class="rp-btn sm" data-a="flow_back" title="${__("Workflow")}">${icon("back", "fl-flip")} <span class="lb">${__("Workflow")}</span></button>
+		const home = st.masters ? __("Masters") : __("Workflow");
+		$b.html(`${st.masters && this.screen === "masters" ? "" : `<button class="rp-btn sm" data-a="flow_back" title="${home}">${icon("back", "fl-flip")} <span class="lb">${home}</span></button>`}
 			<span class="w">${esc(st.title)} · ${i + 1}/${st.steps.length} · <b>${esc(s.title)}</b></span>
 			${prev ? `<button class="rp-btn sm fl-prev" ${to(prev)}>${__("Previous")}</button>` : ""}
 			${next ? `<button class="rp-btn sm" ${to(next)}><span>${__("Next")}<span class="lb">: ${esc(next.title)}</span></span> ${icon("chevron", "fl-flip")}</button>` : ""}`);
@@ -230,7 +273,8 @@ window.RPOSFlow = {
 		this.flow_open(d.f, d.k);
 	},
 	a_flow_back() {
-		this.a_nav({ s: "pipeline" });
+		const st = this._flow && this.flow_find(this._flow.stage);
+		this.a_nav({ s: st && st.masters ? "masters" : "pipeline" });
 	},
 	// the user went somewhere else on the same screen (another master, another report): the bar no longer describes it
 	flow_end() {

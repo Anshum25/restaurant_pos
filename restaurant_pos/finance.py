@@ -645,7 +645,7 @@ def day_checks(o, day):
 	out.append(C("Suppliers", "Deliveries on time", "Warning" if po_late else "OK", po_late,
 				 _("{0} purchase order(s) overdue").format(po_late) if po_late else ""))
 	no_inv = frappe.db.sql("""select count(*) from `tabRPOS Purchase Delivery` d join `tabRPOS Purchase` p on p.name=d.parent
-		where d.parenttype='RPOS Purchase' and p.outlet=%s and ifnull(d.purchase_receipt, '')!='' and ifnull(d.purchase_invoice, '')=''
+		where d.parenttype='RPOS Purchase' and p.outlet=%s and p.status != 'Cancelled' and ifnull(d.purchase_receipt, '')!='' and ifnull(d.purchase_invoice, '')=''
 		and date(d.received_on) < %s""", (o.name, add_days(day, -7)))[0][0]
 	out.append(C("Suppliers", "Received goods invoiced", "Warning" if no_inv else "OK", no_inv,
 				 _("{0} delivery(ies) older than 7 days without a supplier invoice").format(no_inv) if no_inv else ""))

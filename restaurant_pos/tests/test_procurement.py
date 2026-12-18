@@ -9,7 +9,7 @@ Uses ERPNext's standard test records (_Test Company, _Test Supplier, _Test Suppl
 import unittest
 
 import frappe
-from frappe.utils import flt, get_first_day, nowdate
+from frappe.utils import add_days, flt, get_first_day, nowdate
 
 try:
 	from frappe.tests import IntegrationTestCase as TestCase
@@ -123,6 +123,38 @@ class TestProcurement(TestCase):
 		with self.assertRaises(frappe.ValidationError):
 			procurement.save_quote(r["name"], SUPPLIER, "[]")  # closed
 
+	def test_quotes_are_erpnext_documents(self):
+		r = procurement.create_rfq(frappe.as_json([{"item": self.flour, "qty": 10}]), title="PROC ERP", suppliers=frappe.as_json([SUPPLIER]))
+		self.assertFalse(r["erp_note"])
+		rfq = frappe.get_doc("Request for Quotation", r["erp_rfqs"])
+		self.assertEqual((rfq.docstatus, [s.supplier for s in rfq.suppliers], rfq.suppliers[0].send_email), (1, [SUPPLIER], 0))
+		r = procurement.save_quote(r["name"], SUPPLIER, frappe.as_json([{"item": self.flour, "rate": 9}]))
+		first = r["quotes"][0].supplier_quotation
+		r = procurement.save_quote(r["name"], SUPPLIER, frappe.as_json([{"item": self.flour, "rate": 8}]))
+		sq = r["quotes"][0].supplier_quotation
+		self.assertEqual(frappe.db.get_value("Supplier Quotation", first, "docstatus"), 2)  # replaced
+		self.assertEqual(frappe.db.get_value("Supplier Quotation Item", {"parent": sq}, "request_for_quotation"), rfq.name)
+		r = procurement.save_quote(r["name"], SUPPLIER2, frappe.as_json([{"item": self.flour, "rate": 12}]))  # was not asked
+		self.assertEqual(len(r["erp_rfqs"].split(",")), 2)
+		res = procurement.award_rfq(r["name"])
+		self.assertFalse(res["erp_note"])
+		po = frappe.db.get_value("RPOS Purchase", res["purchases"][0], "purchase_order")
+		self.assertEqual(frappe.db.get_value("Purchase Order Item", {"parent": po}, "supplier_quotation"), sq)
+
+	def test_cancelled_request_cancels_its_erpnext_documents(self):
+		r = procurement.create_rfq(frappe.as_json([{"item": self.flour, "qty": 1}]))
+		r = procurement.save_quote(r["name"], SUPPLIER, frappe.as_json([{"item": self.flour, "rate": 9}]))
+		self.assertFalse(procurement.cancel_rfq(r["name"])["erp_note"])
+		self.assertEqual(frappe.db.get_value("Request for Quotation", r["erp_rfqs"], "docstatus"), 2)
+		self.assertEqual(frappe.db.get_value("Supplier Quotation", r["quotes"][0].supplier_quotation, "docstatus"), 2)
+
+	def test_supplier_mobile_and_email_can_be_changed(self):
+		name = f"PROC Supplier {frappe.generate_hash(length=6)}"
+		s = purchasing.save_supplier(frappe.as_json({"supplier_name": name, "mobile_no": "+966500000001", "email_id": "a@example.com"}))
+		purchasing.save_supplier(frappe.as_json({"name": s, "supplier_name": name, "mobile_no": "+966500000002", "email_id": ""}))
+		d = frappe.get_doc("Supplier", s)
+		self.assertEqual((d.mobile_no, d.email_id or ""), ("+966500000002", ""))
+
 	def test_template_from_a_purchase(self):
 		p = self._po(self.flour, 3, 10)
 		name = procurement.save_template("PROC weekly flour", "[]", from_purchase=p["name"])
@@ -143,21 +175,41 @@ class TestProcurement(TestCase):
 		self.assertFalse(doc.deliveries[-1].purchase_invoice)  # waits for the supplier's invoice
 		return doc, pr
 
+	def test_no_purchase_invoice_without_number_and_date(self):
+		self._received()  # switches the outlet's postings on
+		_settings(invoice_match=0)
+		p = self._po(self.flour, 4, 10)
+		row = p["items"][0]["name"]
+		one = frappe.as_json([{"name": row, "received_qty": 1}])
+		no = f"PROC-{frappe.generate_hash(length=6)}"
+		with self.assertRaises(frappe.ValidationError):
+			purchasing.receive_purchase(p["name"], one, supplier_invoice_no=no)  # number without a date
+		with self.assertRaises(frappe.ValidationError):
+			purchasing.receive_purchase(p["name"], one, supplier_invoice_no=no, supplier_invoice_date=add_days(nowdate(), 1))
+		d = purchasing.receive_purchase(p["name"], one)["deliveries"][-1]
+		self.assertTrue(d.purchase_receipt)  # in stock
+		self.assertFalse(d.purchase_invoice)  # waits
+		self.assertIn(d.purchase_receipt, [r.purchase_receipt for r in procurement.awaiting_invoices()["rows"]])
+		day = add_days(nowdate(), -2)
+		d = purchasing.receive_purchase(p["name"], one, supplier_invoice_no=no, supplier_invoice_date=day)["deliveries"][-1]
+		pi = frappe.db.get_value("Purchase Invoice", d.purchase_invoice, ["bill_no", "bill_date"], as_dict=True)
+		self.assertEqual((pi.bill_no, str(pi.bill_date)), (no, day))
+
 	def test_matching_invoice_is_posted_and_never_twice(self):
 		doc, pr = self._received()
 		no = f"PROC-{frappe.generate_hash(length=6)}"
-		s = procurement.enter_invoice(pr, no, frappe.as_json([{"item": self.flour, "invoiced_qty": 4, "invoiced_rate": 10}]))
+		s = procurement.enter_invoice(pr, no, frappe.as_json([{"item": self.flour, "invoiced_qty": 4, "invoiced_rate": 10}]), invoice_date=nowdate())
 		self.assertEqual(s["status"], "Posted")
 		self.assertTrue(s["purchase_invoice"])
 		self.assertEqual(frappe.db.get_value("Purchase Invoice", s["purchase_invoice"], "bill_no"), no)
 		_doc2, pr2 = self._received()
 		with self.assertRaises(frappe.ValidationError):
-			procurement.enter_invoice(pr2, no.lower().replace("-", " "), "[]")  # same number, typed differently
+			procurement.enter_invoice(pr2, no.lower().replace("-", " "), "[]", invoice_date=nowdate())  # same number, typed differently
 
 	def test_overbilled_invoice_waits_for_an_admin(self):
 		_doc, pr = self._received()
 		s = procurement.enter_invoice(pr, f"PROC-{frappe.generate_hash(length=6)}",
-									  frappe.as_json([{"item": self.flour, "invoiced_qty": 5, "invoiced_rate": 11}]))
+									  frappe.as_json([{"item": self.flour, "invoiced_qty": 5, "invoiced_rate": 11}]), invoice_date=nowdate())
 		self.assertEqual(s["status"], "Mismatch")
 		self.assertEqual(flt(s["difference"]), 5 * 11 - 4 * 10)
 		self.assertFalse(s["purchase_invoice"])

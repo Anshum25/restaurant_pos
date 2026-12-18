@@ -15,7 +15,7 @@ window.RPOSStock = {
 		return `<div style="margin-top:14px"><div class="rp-label">${__("Deliveries")}</div>
 			<table class="rp-tbl"><thead><tr><th>${__("Received on")}</th><th>${__("Items")}</th><th class="r">${__("Amount")}</th><th>${__("Supplier invoice")}</th></tr></thead><tbody>
 			${rows.map((x) => `<tr><td>${esc(this.d(x.received_on))}</td><td>${esc(x.lines || "")}</td><td class="r">${this.fmt(x.grand_amount)}</td>
-				<td>${esc(x.supplier_invoice_no || "-")}${x.purchase_receipt ? ""
+				<td>${esc(x.supplier_invoice_no || "-")}${x.supplier_invoice_date ? ` · ${esc(this.d(x.supplier_invoice_date))}` : ""}${x.purchase_receipt ? ""
 					: `<br><small class="rp-muted" title="${esc(x.stock_note || "")}">${icon("alert")} ${esc((x.stock_note || __("Not posted")).slice(0, 80))}</small>`}</td></tr>`).join("")}
 			</tbody></table></div>`;
 	},

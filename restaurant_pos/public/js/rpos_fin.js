@@ -19,8 +19,6 @@ const TYPES = {
 
 window.RP_MASTERS = window.RP_MASTERS || [];
 window.RP_MASTERS.push({
-	group: __("Bank & budgets"),
-	before: __("Accounts"),
 	items: (ctx) => [
 		ctx.is_admin() ? ["bank", "home", __("Bank reconciliation"), __("Statement, matching, unmatched")] : null,
 		["obudgets", "chart", __("Budgets"), __("Sales and cost budget per month")],

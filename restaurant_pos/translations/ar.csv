@@ -2791,7 +2791,6 @@ optional: tap a table to choose it. Tables too small for the party (faded) or al
 {0} seats only {1}. Choose a bigger table for {2} guests.,{0} تتسع لـ {1} فقط. اختر طاولة أكبر لـ {2} ضيوف.
 Too small for {0} guests,صغيرة على {0} ضيوف
 too small,صغيرة
-All tools,كل الأدوات
 Serve guests,خدمة الضيوف
 Live orders,الطلبات المباشرة
 What is open and how far it is,ما هو مفتوح وأين وصل
@@ -3264,4 +3263,35 @@ How the day and the month went.,كيف كان أداء اليوم والشهر.
 Day-end close,إقفال نهاية اليوم
 Hide,إخفاء
 Show steps,عرض الخطوات
-"Coupons, deliveries, reservations, recipes, loyalty and the other tools are still in the menu, under All tools.",القسائم والتوصيل والحجوزات والوصفات والولاء وبقية الأدوات ما زالت في القائمة ضمن كل الأدوات.
+Buying,الشراء
+Stock,المخزون
+Staff & equipment,الموظفون والمعدات
+"Branches, staff logins, printers",الفروع وحسابات الموظفين والطابعات
+What dishes are built from,ما تتكوّن منه الأطباق
+"Payment, discounts, delivery areas",الدفع والخصومات ومناطق التوصيل
+"Loyalty, offers, feedback",الولاء والعروض والتقييمات
+"Approvals, quotations, invoices",الموافقات وعروض الأسعار والفواتير
+"Roster, attendance, maintenance",جدول الورديات والحضور والصيانة
+Opening balance to month-end,من الرصيد الافتتاحي إلى إقفال الشهر
+"Expiry, wastage, staff meals",الصلاحية والهدر ووجبات الموظفين
+Only for several branches,فقط عند وجود عدة فروع
+Home,الرئيسية
+Looking for something else? Every screen can be found by its name.,تبحث عن شيء آخر؟ يمكن العثور على كل شاشة باسمها.
+Supplier invoice no.,رقم فاتورة المورد
+Supplier invoice date,تاريخ فاتورة المورد
+"Both are required to post the Purchase Invoice and claim its VAT. No invoice yet? Leave both empty: the goods still go into stock, and you enter the invoice later under Supplier invoices.",كلاهما مطلوب لترحيل فاتورة الشراء واسترداد ضريبتها. لم تصل الفاتورة بعد؟ اترك الحقلين فارغين: تدخل البضاعة إلى المخزون وتُدخل الفاتورة لاحقاً من فواتير الموردين.
+Enter the date on the supplier's invoice,أدخل التاريخ المدوّن على فاتورة المورد
+Enter the supplier's invoice number,أدخل رقم فاتورة المورد
+Enter the supplier's invoice number and date,أدخل رقم فاتورة المورد وتاريخها
+"Enter both the supplier's invoice number and its date, or leave both empty if the invoice has not come yet",أدخل رقم فاتورة المورد وتاريخها معاً، أو اترك الحقلين فارغين إذا لم تصل الفاتورة بعد
+The supplier's invoice date cannot be in the future,لا يمكن أن يكون تاريخ فاتورة المورد في المستقبل
+Purchase Invoice waits for the supplier's invoice number and date (Supplier invoices),فاتورة الشراء بانتظار رقم فاتورة المورد وتاريخها (فواتير الموردين)
+Date on the supplier's invoice,التاريخ على فاتورة المورد
+Suppliers to ask,الموردون المطلوب منهم عروض
+No suppliers yet.,لا يوجد موردون بعد.
+Nothing is sent from here: print the request or send it yourself. You can also add a supplier later by entering its quote.,لا يُرسل شيء من هنا: اطبع الطلب أو أرسله بنفسك. يمكنك أيضاً إضافة مورد لاحقاً بإدخال عرض سعره.
+In ERPNext,في ERPNext
+Request for Quotation,طلب عرض أسعار
+Supplier Quotation,عرض سعر المورد
+"Saved in the POS, but its Request for Quotation for the accounts needs a warehouse on the outlet (Settings).",تم الحفظ في نقطة البيع، لكن طلب عرض الأسعار في الحسابات يحتاج إلى مستودع للفرع (الإعدادات).
+"Invoice matching is off: when goods arrive with the supplier's invoice number and date, the Purchase Invoice is posted at once (if the outlet posts them). Deliveries without them wait here. Turn matching on in Settings.",مطابقة الفواتير متوقفة: عند وصول البضاعة مع رقم فاتورة المورد وتاريخها تُرحّل فاتورة الشراء فوراً (إذا كان الفرع يرحّلها). التسليمات بدونهما تنتظر هنا. فعّل المطابقة من الإعدادات.

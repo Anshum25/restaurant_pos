@@ -87,8 +87,6 @@ style_once();
 
 window.RP_MASTERS = window.RP_MASTERS || [];
 window.RP_MASTERS.push({
-	group: __("Offline billing"),
-	before: __("Head office"),
 	items: [["offline", "refresh", __("Offline tickets"), __("Sales made while the till was offline")]],
 });
 

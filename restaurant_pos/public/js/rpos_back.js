@@ -811,7 +811,7 @@ window.RPOSBack = {
 				<p style="text-align:end;margin-top:10px"><b>${__("Estimated total")}: ${this.fmt(d.total_estimate)}</b></p>
 				${pending && !editable && d.approve_problem && this.is_manager() ? `<p class="rp-muted">${icon("alert")} ${esc(d.approve_problem)}</p>` : ""}
 				${editable ? `<div class="rp-field"><label>${__("Admin note (required to reject)")}</label><input class="f-note"></div>` : ""}
-				${d.purchase ? `<p>${__("Purchase order")}: <b>${esc(d.purchase)}</b></p>` : ""}${d.erp_material_request ? `<p class="rp-muted">${__("ERPNext Material Request")}: ${esc(d.erp_material_request)}</p>` : ""}`,
+				${d.purchase ? `<p>${__("Purchase order")}: <b>${esc(d.purchase)}</b></p>` : ""}`,
 			footer: `${pending && (admin || d.requested_by === this.session.staff) ? `<button class="rp-btn" data-cancel>${__("Cancel request")}</button>` : ""}<span class="grow"></span>
 				${editable ? `<button class="rp-btn danger" data-reject>${icon("x")} ${__("Reject")}</button><button class="rp-btn green big" data-approve>${icon("check")} ${__("Approve")}</button>` : ""}
 				${can_order && this.rfq_new ? `<button class="rp-btn" data-rfq>${icon("send")} ${__("Ask for quotes")}</button>` : ""}
@@ -901,7 +901,7 @@ window.RPOSBack = {
 				const f = rows.filter((r) => !q || `${r.item_name} ${r.item_name_ar || ""} ${r.category || ""}`.toLowerCase().includes(q.toLowerCase()));
 				$b.html(`<div class="rp-card">${f.length
 					? `<table class="rp-tbl"><thead><tr><th>${__("Material")}</th><th>${__("Category")}</th><th>${__("Unit")}</th><th class="r">${__("On hand")}</th><th class="r">${__("Par level")}</th><th class="r">${__("To order")}</th><th class="r">${__("Last rate")}</th><th>${__("Supplier")}</th></tr></thead><tbody>
-						${f.map((r) => `<tr class="${admin ? "click" : ""}" data-mat="${esc(r.name)}"><td><b>${esc(r.item_name)}</b>${r.item_name_ar ? ` <span class="ar rp-muted">${esc(r.item_name_ar)}</span>` : ""}${r.blocked ? ` <span class="rp-badge bad" title="${esc(__("ERPNext cannot receive this into the store: it cannot be ordered"))}">${esc(r.blocked)}</span>` : ""}</td><td>${esc(r.category || "")}</td><td>${esc(r.uom || "")}</td>
+						${f.map((r) => `<tr class="${admin ? "click" : ""}" data-mat="${esc(r.name)}"><td><b>${esc(r.item_name)}</b>${r.item_name_ar ? ` <span class="ar rp-muted">${esc(r.item_name_ar)}</span>` : ""}${r.blocked ? ` <span class="rp-badge bad" title="${esc(__("This cannot be received into the store: it cannot be ordered"))}">${esc(r.blocked)}</span>` : ""}</td><td>${esc(r.category || "")}</td><td>${esc(r.uom || "")}</td>
 							<td class="r">${r.low ? `<span class="rp-badge bad">${this.num(r.on_hand, 2)}</span>` : this.num(r.on_hand, 2)}</td><td class="r">${this.num(r.par_level, 2)}</td>
 							<td class="r">${r.suggest ? `<b>${this.num(r.suggest, 2)}</b>` : "-"}</td><td class="r">${this.fmt(r.last_rate)}</td><td class="rp-muted">${esc(r.supplier_name || "")}</td></tr>`).join("")}</tbody></table>`
 					: `<div class="rp-empty">${icon("package")}${__("No materials yet")}</div>`}</div>`);
@@ -1040,7 +1040,7 @@ window.RPOSBack = {
 			xwide: true,
 			body: `<div class="rp-grid3" style="margin-bottom:12px"><div><div class="rp-label">${__("Status")}</div>${this.badge_for(d.status)}</div>
 				<div><div class="rp-label">${__("Ordered / expected")}</div>${esc(this.d(d.order_date))} · ${d.expected_date ? esc(this.d(d.expected_date)) : "-"}</div>
-				<div><div class="rp-label">${__("From request")}</div>${esc(d.material_request || "-")}${d.purchase_order ? `<br><small class="rp-muted">${__("ERPNext Purchase Order")}: ${esc(d.purchase_order)}</small>` : ""}</div></div>
+				<div><div class="rp-label">${__("From request")}</div>${esc(d.material_request || "-")}</div></div>
 				${d.notes ? `<p><b>${__("Notes")}:</b> ${esc(d.notes)}</p>` : ""}
 				${d.price_alerts ? `<p>${icon("alert")} <b>${__("Price alerts")}:</b> ${esc(d.price_alerts).replace(/\n/g, "<br>")}</p>` : ""}${d.budget_note ? `<p>${icon("alert")} <b>${__("Over budget")}:</b> ${esc(d.budget_note)}</p>` : ""}
 				<table class="rp-tbl"><thead><tr><th>${__("Material")}</th><th class="r">${__("Ordered")}</th><th class="r">${__("Received")}</th>${can_receive ? `<th class="r">${__("Receiving now")}</th>` : ""}<th class="r">${__("Rate")}</th><th class="r">${__("Amount")}</th></tr></thead><tbody>
@@ -1264,9 +1264,9 @@ window.RPOSBack = {
 	report_scan_tick() {
 		const s = this._rp_scan;
 		this.$root.find(".rp-rscan").html(!s || !s.total ? ""
-			: s.pending ? `<span class="rp-spin"></span>${__("Checking ERPNext reports... {0} of {1}", [s.total - s.pending, s.total])}`
-			: s.all ? `${__("Showing all {0} ERPNext reports.", [s.total])} <button data-rp="allerp" data-v="0">${__("Only those with data")}</button>`
-			: `${__("{0} of {1} ERPNext reports have data here.", [s.shown, s.total])} <button data-rp="allerp" data-v="1">${__("Show all")}</button> · <button data-rp="rescan">${__("Check again")}</button>`);
+			: s.pending ? `<span class="rp-spin"></span>${__("Checking standard reports... {0} of {1}", [s.total - s.pending, s.total])}`
+			: s.all ? `${__("Showing all {0} standard reports.", [s.total])} <button data-rp="allerp" data-v="0">${__("Only those with data")}</button>`
+			: `${__("{0} of {1} standard reports have data here.", [s.shown, s.total])} <button data-rp="allerp" data-v="1">${__("Show all")}</button> · <button data-rp="rescan">${__("Check again")}</button>`);
 		clearTimeout(this._rp_scan_t);
 		if (!s || !s.pending) return;
 		this._rp_scan_t = setTimeout(async () => {
@@ -1348,7 +1348,7 @@ window.RPOSBack = {
 		const q = (this._rp.q || "").trim().toLowerCase();
 		const fav = this._rp.fav || [];
 		const item = (r, sub) => `<div class="rp-ritem ${r.key === this._rp.key ? "on" : ""}" data-rk="${esc(r.key)}" role="button" tabindex="0" title="${esc(r.desc || "")}">
-			<span class="t"><b>${esc(r.title)}</b>${r.is_new ? `<i class="nw">${__("New")}</i>` : ""}${r.source === "erpnext" ? `<i class="erp">ERP</i>` : ""}${sub ? `<small>${esc(sub)}</small>` : ""}</span>
+			<span class="t"><b>${esc(r.title)}</b>${r.is_new ? `<i class="nw">${__("New")}</i>` : ""}${sub ? `<small>${esc(sub)}</small>` : ""}</span>
 			<span class="st ${fav.includes(r.key) ? "on" : ""}" data-rfav="${esc(r.key)}" role="button" tabindex="-1" aria-label="${__("Favourite")}">${icon("star")}</span></div>`;
 		const sect = (key, title, items) => {
 			if (!items.length) return "";
@@ -1828,7 +1828,7 @@ window.RPOSBack = {
 			</div></div>
 			<div class="rp-card"><div class="rp-card-h"><h3>${icon("truck")} ${__("Purchasing")}</h3></div><div class="rp-card-b">
 				${inp("s-pvat", o.purchase_tax_rate, __("Default purchase VAT %"), "number", 'min="0" step="any"')}
-				${chk("s-pr", o.post_purchase_receipt, __("Update ERPNext stock when goods are received"))}
+				${chk("s-pr", o.post_purchase_receipt, __("Update stock when goods are received"))}
 				${chk("s-pi", o.post_purchase_invoice, __("Post the supplier's Purchase Invoice (payable and input VAT) with each receipt"))}
 				${chk("s-consume", st.consume_stock_on_sale, __("Take recipe ingredients out of stock on every sale"))}
 				${"auto_86_by_stock" in st ? `${chk("s-86", st.auto_86_by_stock, __("Show a dish as sold out when the store cannot make one more plate (from its recipe)"))}

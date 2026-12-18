@@ -174,13 +174,13 @@ def _apply(row, payment: dict) -> dict:
 	row.status = new
 	if new == "Refunded" and before != "Refunded" and row.payment_entry:
 		row.needs_attention = 1
-		row.error_message = _("Refunded in Moyasar. Cancel or return the related invoice / Payment Entry {0} in ERPNext.").format(
+		row.error_message = _("Refunded in Moyasar. Cancel or return the related invoice / Payment Entry {0}.").format(
 			row.payment_entry)
 	row.save(ignore_permissions=True)
 	if new != before:
 		_publish(row)
 	if new == "Refunded" and before != "Refunded" and row.payment_entry:
-		notify(row, _("Moyasar payment {0} was refunded; reverse it in ERPNext.").format(row.name))
+		notify(row, _("Moyasar payment {0} was refunded; reverse it in the accounts.").format(row.name))
 
 	if new in PAID and not row.payment_entry:
 		_settle_row(row)
@@ -211,7 +211,7 @@ def _settle_row(row) -> None:
 		frappe.db.rollback(save_point="moyasar_settle")
 		frappe.log_error(title=f"Moyasar payment {row.name}: posting failed")
 		row.needs_attention = 1
-		row.error_message = _("Payment received but posting to ERPNext failed; it is retried automatically. {0}").format(
+		row.error_message = _("Payment received but posting to the accounts failed; it is retried automatically. {0}").format(
 			str(e)[:300])
 		row.save(ignore_permissions=True)
 		return

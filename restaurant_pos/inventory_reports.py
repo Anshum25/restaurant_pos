@@ -51,7 +51,7 @@ def _r_counts(o, f, t, fv=None):
 			 "rows": [[r.item_name, r.n, r.vq, r.uom, r.vv] for r in items]},
 		],
 		"note": _("Variance = counted minus what the system expected at the moment of the count, at the valuation rate. "
-				  "Approved counts set the stock with an ERPNext Stock Reconciliation."),
+				  "Approved counts set the stock with a Stock Reconciliation."),
 	}
 
 

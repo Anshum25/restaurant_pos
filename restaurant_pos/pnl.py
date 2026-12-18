@@ -655,7 +655,7 @@ def _r_pnl(o, f, t, fv=None):
 		}[basis],
 		_("Labor = each staff member's monthly wage (or latest Salary Slip) + GOSI + expat levy, per day. Staff without an outlet count "
 		  "in full when one outlet is shown, and once on All outlets."),
-		_("Other expenses = Expense accounts in ERPNext accounting for the outlet's cost center, without cost of goods, stock and round-off accounts.")
+		_("Other expenses = Expense accounts in accounting for the outlet's cost center, without cost of goods, stock and round-off accounts.")
 		if fv["expenses"] == "1" else _("Other expenses from accounting are left out (filter)."),
 	]
 	if fv["channel"]:

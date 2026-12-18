@@ -107,7 +107,7 @@ def list_materials(txt=None, low_only=0):
 	for r in rows:
 		it = items.get(r.item)
 		# a material ERPNext cannot receive into the store (a menu dish picked by mistake, a disabled item)
-		r.blocked = (_("Item missing in ERPNext") if not it else _("Disabled in ERPNext") if it.disabled
+		r.blocked = (_("Item missing") if not it else _("Disabled") if it.disabled
 					 else _("Not a stock item") if not it.is_stock_item else None)
 		r.on_hand = flt(stock.get(r.item))
 		r.cost = costs[r.item][0] if r.item in costs else 0.0  # current cost per unit (stock value, else last rate)
@@ -160,7 +160,7 @@ def _check_buyable(item):
 	if not it:
 		frappe.throw(_("Item {0} does not exist").format(item))
 	if it.disabled:
-		frappe.throw(_("{0} is disabled in ERPNext. Enable the item or choose another material").format(it.item_name))
+		frappe.throw(_("{0} is disabled. Enable the item or choose another material").format(it.item_name))
 	if not it.is_stock_item:
 		frappe.throw(_("{0} is not a stock item (a menu dish or a service), so it cannot be bought into the store. Choose the raw material instead").format(it.item_name))
 	if not it.is_purchase_item:
@@ -190,7 +190,7 @@ def make_stock_item(item):
 	if not it:
 		frappe.throw(_("Item {0} does not exist").format(item))
 	if it.disabled:
-		frappe.throw(_("{0} is disabled in ERPNext").format(it.item_name))
+		frappe.throw(_("{0} is disabled").format(it.item_name))
 	if it.is_fixed_asset or it.has_variants:
 		frappe.throw(_("{0} cannot be a stock item").format(it.item_name))
 	if frappe.db.exists("BOM", {"item": item, "docstatus": 1, "is_active": 1}):
@@ -206,7 +206,7 @@ def make_stock_item(item):
 			_as_system(convert)
 		except frappe.ValidationError as e:
 			frappe.clear_messages()
-			frappe.throw(_("ERPNext cannot make {0} a stock item: {1}. Create a separate material for it instead (Add material).")
+			frappe.throw(_("{0} cannot be made a stock item: {1}. Create a separate material for it instead (Add material).")
 						 .format(it.item_name, frappe.utils.strip_html(str(e))[:250]))
 	else:
 		frappe.db.set_value("Item", item, "is_purchase_item", 1)
@@ -617,7 +617,7 @@ def receive_purchase(name, items=None, supplier_invoice_no=None, close=0):
 			frappe.db.rollback(save_point="rpos_pr")
 			frappe.clear_messages()
 			frappe.log_error(title=f"Restaurant POS: Purchase Receipt for {doc.name} failed")
-			note = _("Received in POS, but ERPNext stock was not updated: {0}").format(frappe.utils.strip_html(str(e))[:300])
+			note = _("Received in POS, but stock was not updated: {0}").format(frappe.utils.strip_html(str(e))[:300])
 	delivery["stock_note"] = note
 	if doc.meta.has_field("deliveries"):
 		doc.append("deliveries", delivery)

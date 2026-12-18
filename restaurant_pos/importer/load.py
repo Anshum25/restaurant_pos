@@ -314,7 +314,7 @@ def _existing_item(code, stock):
 	if not it:
 		return None
 	if cint(it.disabled) or cint(it.has_variants) or (stock and not cint(it.is_stock_item)) or (not stock and not cint(it.is_sales_item)):
-		raise Problem(_('Code "{0}" is already used by another item in ERPNext ({1}). Use a different code').format(code, it.item_name))
+		raise Problem(_('Code "{0}" is already used by another item ({1}). Use a different code').format(code, it.item_name))
 	return it
 
 

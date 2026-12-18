@@ -262,7 +262,7 @@ window.RPOSCrm = {
 			: Number(r.days_before) ? __("{0}: {1} days before", [__(r.trigger), r.days_before]) : __("{0}: on the day", [__(r.trigger)]));
 		this.m_wrap($b, `<span class="grow"></span><button class="rp-btn primary" data-cg-new>${icon("plus")} ${__("New campaign")}</button>`,
 			`<p class="rp-muted">${__("Campaigns go out every day by themselves, only to guests who agreed to offers on that channel (guest profile). Each guest gets a campaign once per occasion; with an offer, every message carries a personal one-use voucher.")}</p>
-			${d.sms_ready ? "" : `<p class="rp-muted">${icon("alert")} ${__("SMS needs a gateway in ERPNext SMS Settings. Email uses the site's outgoing email account.")}</p>`}
+			${d.sms_ready ? "" : `<p class="rp-muted">${icon("alert")} ${__("SMS needs a gateway in SMS Settings. Email uses the site's outgoing email account.")}</p>`}
 			${d.rows.length ? `<div class="rp-scroll-x"><table class="rp-tbl"><thead><tr><th>${__("Campaign")}</th><th>${__("When")}</th><th>${__("Channel")}</th><th>${__("Offer")}</th>
 				<th class="r">${__("Sent")}</th><th class="r">${__("Failed")}</th><th class="r">${__("Redeemed")}</th><th></th></tr></thead><tbody>
 				${d.rows.map((r) => `<tr style="${r.enabled ? "" : "opacity:.6"}"><td><b>${esc(r.name)}</b>${r.enabled ? "" : ` <span class="rp-badge">${__("Off")}</span>`}${r.tag ? ` <span class="rp-badge">#${esc(r.tag)}</span>` : ""}</td>

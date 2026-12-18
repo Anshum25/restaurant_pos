@@ -94,7 +94,7 @@
   {
    "fieldname": "erp_material_request",
    "fieldtype": "Link",
-   "label": "ERPNext Material Request",
+   "label": "Material Request",
    "options": "Material Request",
    "read_only": 1,
    "no_copy": 1

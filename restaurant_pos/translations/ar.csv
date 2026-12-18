@@ -453,7 +453,7 @@ Check again,فحص مجددًا
 Check the connection and try again.,تحقق من الاتصال وحاول مرة أخرى.
 Check the file,تحقق من الملف
 Check the terms of {0}: percentages must be 0-100 and costs not negative,تحقق من شروط {0}: يجب أن تكون النسب بين 0 و100 وألا تكون التكاليف سالبة
-Checking ERPNext reports... {0} of {1},جارٍ فحص تقارير ERPNext... {0} من {1}
+Checking standard reports... {0} of {1},جارٍ فحص التقارير القياسية... {0} من {1}
 Checking the payment with Moyasar. Do not charge the guest again.,جارٍ التحقق من الدفعة لدى Moyasar. لا تخصم من الضيف مرة أخرى.
 Choices and add-ons. One line per option; repeat the group name. The lines of a group replace its options.,الخيارات والإضافات. سطر واحد لكل خيار؛ كرّر اسم المجموعة. أسطر المجموعة تستبدل خياراتها.
 Choose a category,اختر فئة
@@ -496,7 +496,7 @@ Closing stock value,قيمة المخزون الختامي
 Closing value,القيمة الختامية
 "Code ""{0}"" is already used by a dish","الرمز ""{0}"" مستخدم بالفعل لطبق"
 "Code ""{0}"" is already used by a raw material","الرمز ""{0}"" مستخدم بالفعل لمادة خام"
-"Code ""{0}"" is already used by another item in ERPNext ({1}). Use a different code","الرمز ""{0}"" مستخدم بالفعل لصنف آخر في ERPNext ({1}). استخدم رمزًا مختلفًا"
+"Code ""{0}"" is already used by another item ({1}). Use a different code","الرمز ""{0}"" مستخدم بالفعل لصنف آخر ({1}). استخدم رمزًا مختلفًا"
 "Code in your old system (SKU, PLU). Keep it: recipes and past sales can then refer to the code. Empty = a code is made from the name.",الرمز في نظامك القديم (SKU، PLU). احتفظ به: لتتمكن الوصفات والمبيعات السابقة من الإشارة إليه. فارغ = يُنشأ رمز من الاسم.
 Code in your old system. Empty = a code is made from the name.,الرمز في نظامك القديم. فارغ = يُنشأ رمز من الاسم.
 Code or exact name of the raw material.,رمز المادة الخام أو اسمها المطابق تمامًا.
@@ -580,7 +580,7 @@ Count Date is in the future,تاريخ الجرد في المستقبل
 Count the money for each payment method and enter it below.,عُدّ المبالغ لكل طريقة دفع وأدخلها أدناه.
 Counted,المعدود
 "Counted as complimentary: a discount of the whole bill, or a discount reason containing complimentary, free, house, FOC or staff meal. Add such a reason under Settings to tag partial giveaways.",تُحتسب ضيافة: خصم الفاتورة كاملة، أو سبب خصم يحتوي على complimentary أو free أو house أو FOC أو staff meal. أضف سببًا كهذا في الإعدادات لتمييز الضيافة الجزئية.
-Counted stock on the day you start. Posted to ERPNext stock and accounts as opening stock. Materials that already have stock movements in the branch's warehouse are skipped.,المخزون المجرود في يوم البدء. يُرحَّل إلى مخزون وحسابات ERPNext كمخزون افتتاحي. يتم تخطي المواد التي لها حركات مخزون سابقة في مستودع الفرع.
+Counted stock on the day you start. Posted to stock and accounts as opening stock. Materials that already have stock movements in the branch's warehouse are skipped.,المخزون المجرود في يوم البدء. يُرحَّل إلى المخزون والحسابات كمخزون افتتاحي. يتم تخطي المواد التي لها حركات مخزون سابقة في مستودع الفرع.
 Course,مرحلة التقديم
 Covers,الضيوف
 Create Sufra dishes,إنشاء أطباق سفرة
@@ -728,9 +728,9 @@ E-invoices needing action,فواتير إلكترونية تحتاج إلى إج
 E-invoices reported,الفواتير الإلكترونية المُبلّغ عنها
 E-invoicing enabled,الفوترة الإلكترونية مفعلة
 E-invoicing is live on {0}.,الفوترة الإلكترونية مفعّلة على {0}.
-"ERPNext could not run ""{0}"" with the POS filters: {1}","تعذّر على ERPNext تشغيل ""{0}"" بعوامل تصفية نقطة البيع: {1}"
-"ERPNext report on {0}, for the chosen period.",تقرير ERPNext عن {0} للفترة المختارة.
-ERPNext returned no rows for this company and period.,لم يُرجع ERPNext أي صفوف لهذه الشركة والفترة.
+"Could not run ""{0}"" with the POS filters: {1}","تعذّر تشغيل ""{0}"" بعوامل تصفية نقطة البيع: {1}"
+"Standard report on {0}, for the chosen period.",تقرير قياسي عن {0} للفترة المختارة.
+No rows for this company and period.,لا توجد صفوف لهذه الشركة والفترة.
 Each Eat App status becomes a POS status. Tick 'send' on the row used when the POS sets that status.,كل حالة في Eat App تقابلها حالة في نقطة البيع. حدد 'إرسال' على الصف المستخدم عندما تعيّن نقطة البيع تلك الحالة.
 "Each material's average purchase rate per month, compared with the first month it was bought in this period. Categories are weighted by spend.",متوسط سعر شراء كل مادة شهريًا، مقارنةً بأول شهر اشتُريت فيه خلال هذه الفترة. تُرجَّح الفئات حسب الإنفاق.
 Eat App Reservation ID,رقم حجز Eat App
@@ -1255,7 +1255,7 @@ Moyasar currency {0} does not match the expected {1}.,عملة Moyasar {0} لا 
 "Moyasar has not confirmed this payment yet. Check again, or wait: it is matched automatically.",لم يؤكد Moyasar هذه الدفعة بعد. تحقق مرة أخرى، أو انتظر: ستتم مطابقتها تلقائيًا.
 Moyasar invoices (payment links) are not available on this Moyasar account.,فواتير Moyasar (روابط الدفع) غير متاحة في حساب Moyasar هذا.
 "Moyasar is set up for company {0}, not {1}.",تم إعداد Moyasar للشركة {0}، وليس {1}.
-Moyasar payment {0} was refunded; reverse it in ERPNext.,تم استرداد دفعة Moyasar {0}؛ قم بعكسها في ERPNext.
+Moyasar payment {0} was refunded; reverse it in the accounts.,تم استرداد دفعة Moyasar {0}؛ قم بعكسها في الحسابات.
 "Moyasar payment {0}: amount mismatch, nothing was posted.",دفعة Moyasar {0}: عدم تطابق المبلغ، لم يتم ترحيل أي شيء.
 Moyasar payment {0}: the bill changed after the card was charged. Refund it.,دفعة Moyasar {0}: تغيّرت الفاتورة بعد الخصم من البطاقة. قم باستردادها.
 Moyasar rejected the Publishable Key.,رفض Moyasar المفتاح القابل للنشر (Publishable Key).
@@ -1519,7 +1519,7 @@ Organisation,المنشأة
 Other,أخرى
 Other accounting expenses,مصروفات محاسبية أخرى
 Other expenses,مصروفات أخرى
-"Other expenses = Expense accounts in ERPNext accounting for the outlet's cost center, without cost of goods, stock and round-off accounts.",المصروفات الأخرى = حسابات المصروفات في محاسبة ERPNext لمركز تكلفة الفرع، باستثناء حسابات تكلفة البضاعة والمخزون والتقريب.
+"Other expenses = Expense accounts in accounting for the outlet's cost center, without cost of goods, stock and round-off accounts.",المصروفات الأخرى = حسابات المصروفات في المحاسبة لمركز تكلفة الفرع، باستثناء حسابات تكلفة البضاعة والمخزون والتقريب.
 Other expenses from accounting are left out (filter).,تم استبعاد المصروفات الأخرى من المحاسبة (عامل التصفية).
 Our column,عمودنا
 Out,صادر
@@ -1591,7 +1591,7 @@ Payment methods are linked to accounts. Ask your accountant to add a new method;
 Payment mix,توزيع طرق الدفع
 Payment modes,طرق الدفع
 Payment posted: {0},تم ترحيل الدفعة: {0}
-Payment received but posting to ERPNext failed; it is retried automatically. {0},تم استلام الدفعة لكن فشل ترحيلها إلى ERPNext؛ ستتم إعادة المحاولة تلقائيًا. {0}
+Payment received but posting to the accounts failed; it is retried automatically. {0},تم استلام الدفعة لكن فشل ترحيلها إلى الحسابات؛ ستتم إعادة المحاولة تلقائيًا. {0}
 Payment · {0},الدفع · {0}
 Payout from {0},تحويل من {0}
 Payout posted: {0},تم ترحيل التحويل: {0}
@@ -1766,7 +1766,7 @@ Receive goods,استلام بضاعة
 Receive online orders for this outlet,استقبال الطلبات الإلكترونية لهذا الفرع
 Received,المستلم
 Received in POS,المستلم في نقطة البيع
-"Received in POS, but ERPNext stock was not updated: {0}",تم الاستلام في نقطة البيع، لكن لم يتم تحديث مخزون ERPNext: {0}
+"Received in POS, but stock was not updated: {0}",تم الاستلام في نقطة البيع، لكن لم يتم تحديث المخزون: {0}
 Received in the POS,المستلم في نقطة البيع
 Received into,استُلم في
 Recent paid bills,الفواتير المدفوعة مؤخرًا
@@ -1783,7 +1783,7 @@ Recipe usage,الاستهلاك حسب الوصفة
 Recipe: raw materials for one plate,الوصفة: المواد الخام لطبق واحد
 Recipes,الوصفات
 Record payout,تسجيل تحويل
-"Record spoiled or expired stock in ERPNext as a Stock Entry of type ""{0}"" from warehouse {1} so it shows here. Other stock issues count as normal kitchen use (see Recipe vs actual usage).","سجّل المخزون التالف أو منتهي الصلاحية في ERPNext كقيد مخزون من نوع ""{0}"" من المستودع {1} ليظهر هنا. أي صرف مخزون آخر يُحتسب استخدامًا عاديًا للمطبخ (انظر الوصفة مقابل الاستهلاك الفعلي)."
+"Record spoiled or expired stock as a Stock Entry of type ""{0}"" from warehouse {1} so it shows here. Other stock issues count as normal kitchen use (see Recipe vs actual usage).","سجّل المخزون التالف أو منتهي الصلاحية كقيد مخزون من نوع ""{0}"" من المستودع {1} ليظهر هنا. أي صرف مخزون آخر يُحتسب استخدامًا عاديًا للمطبخ (انظر الوصفة مقابل الاستهلاك الفعلي)."
 Record wastage,تسجيل هدر
 Records saved before that are kept. Uploading the same file again does not create them twice.,يُحتفظ بالسجلات التي حُفظت قبل ذلك. إعادة رفع الملف نفسه لا تُنشئها مرتين.
 Rectangle,مستطيلة
@@ -1800,7 +1800,7 @@ Refund of Restaurant Bill {0}: {1},استرداد فاتورة المطعم {0}:
 Refund qty,كمية الاسترداد
 Refund {0},استرداد {0}
 Refunded,مسترد
-Refunded in Moyasar. Cancel or return the related invoice / Payment Entry {0} in ERPNext.,تم الاسترداد في Moyasar. ألغِ أو أرجع الفاتورة / قيد الدفع {0} المرتبط في ERPNext.
+Refunded in Moyasar. Cancel or return the related invoice / Payment Entry {0}.,تم الاسترداد في Moyasar. ألغِ أو أرجع الفاتورة / قيد الدفع {0} المرتبط.
 Refunded: credit note {0},تم الاسترداد: إشعار دائن {0}
 Register (or replace) the Moyasar webhook for this site with the current secret?,تسجيل (أو استبدال) الويب هوك الخاص بـ Moyasar لهذا الموقع باستخدام السر الحالي؟
 Register Webhook,تسجيل الويب هوك
@@ -1850,7 +1850,7 @@ Restaurant POS,نقطة بيع المطعم
 Restaurant POS dashboard: food / labor cost,لوحة نقطة بيع المطعم: تكلفة الطعام / العمالة
 Restaurant POS is not set up yet,لم يتم إعداد نقطة بيع المطعم بعد
 Restaurant POS purchase {0},مشتريات نقطة بيع المطعم {0}
-Restaurant POS: ERPNext report list,نقطة بيع المطعم: قائمة تقارير ERPNext
+Restaurant POS: standard report list,نقطة بيع المطعم: قائمة التقارير القياسية
 Restaurant POS: Eat App setup skipped,نقطة بيع المطعم: تم تخطي إعداد Eat App
 Restaurant POS: QR code image,نقطة بيع المطعم: صورة رمز QR
 Restaurant POS: Saudi menu per outlet patch,نقطة بيع المطعم: تحديث القائمة السعودية لكل فرع
@@ -1896,7 +1896,7 @@ Rounding,التقريب
 Row = month of first visit · number of guests,الصف = شهر الزيارة الأولى · عدد الضيوف
 Rows,الصفوف
 Run Saudi setup,تشغيل الإعداد السعودي
-Run by ERPNext. Period and company come from the POS; every other filter uses the ERPNext default.,يُشغَّل بواسطة ERPNext. الفترة والشركة من نقطة البيع؛ وتستخدم بقية عوامل التصفية القيم الافتراضية في ERPNext.
+Standard report. Period and company come from the POS; every other filter uses its default.,تقرير قياسي. الفترة والشركة من نقطة البيع؛ وتستخدم بقية عوامل التصفية قيمها الافتراضية.
 Run compliance checks,تشغيل فحوصات الامتثال
 "Run the Saudi restaurant setup now? It adds a SAR company, menu, floors and purchasing data where missing.",تشغيل إعداد المطعم السعودي الآن؟ يضيف شركة بعملة SAR وقائمة وطوابق وبيانات مشتريات عند عدم وجودها.
 "Run the floor: staff users, floor plan, reports, material requests",إدارة الصالة: مستخدمو الموظفين، مخطط الطابق، التقارير، طلبات المواد
@@ -2050,7 +2050,7 @@ Short description.,وصف قصير.
 Show,عرض
 Show all,عرض الكل
 Show pre-paid amounts (display only),إظهار المبالغ المدفوعة مسبقًا (للعرض فقط)
-Showing all {0} ERPNext reports.,عرض كل تقارير ERPNext البالغة {0}.
+Showing all {0} standard reports.,عرض كل التقارير القياسية البالغ عددها {0}.
 Shown next to the English name.,يظهر بجانب الاسم الإنجليزي.
 Side,الجانب
 "Sign, report (B2C) and clear (B2B)",التوقيع والإبلاغ (B2C) والاعتماد (B2B)
@@ -2230,7 +2230,7 @@ The uploaded file is no longer available. Upload it again.,الملف المرف
 Their food cost,تكلفة طعامها
 Their share of sales,حصتهم من المبيعات
 "There are no refused lines, or the list has expired.",لا توجد أسطر مرفوضة، أو انتهت صلاحية القائمة.
-"This ERPNext report is not available (it may be disabled, or you may not have access).",تقرير ERPNext هذا غير متاح (قد يكون معطلًا أو ليست لديك صلاحية الوصول).
+"This report is not available (it may be disabled, or you may not have access).",هذا التقرير غير متاح (قد يكون معطلًا أو ليست لديك صلاحية الوصول).
 This KOT was cancelled,تم إلغاء تذكرة المطبخ هذه
 This VAT period is already closed ({0}),فترة ضريبة القيمة المضافة هذه مغلقة بالفعل ({0})
 This bill is already fully refunded,تم استرداد هذه الفاتورة بالكامل مسبقًا
@@ -2318,7 +2318,7 @@ Unknown report,تقرير غير معروف
 Unknown step,خطوة غير معروفة
 "Unpaid customer bills (e.g. delivery platforms, companies on credit) and unpaid supplier invoices",فواتير العملاء غير المدفوعة (مثل منصات التوصيل والشركات بالآجل) وفواتير الموردين غير المدفوعة
 Update,تحديث
-Update ERPNext stock when goods are received,تحديث مخزون ERPNext عند استلام البضاعة
+Update stock when goods are received,تحديث المخزون عند استلام البضاعة
 Update records that already exist (empty cells change nothing). Untick to only add new ones.,تحديث السجلات الموجودة مسبقًا (الخلايا الفارغة لا تغيّر شيئًا). ألغِ التحديد لإضافة السجلات الجديدة فقط.
 Updated,المحدَّثة
 Updated photo and details of {0}.,تم تحديث صورة وتفاصيل {0}.
@@ -2632,7 +2632,7 @@ without VAT,بدون ضريبة القيمة المضافة
 {0} min ago,قبل {0} دقيقة
 {0} more in the download,{0} أخرى في الملف المُنزَّل
 {0} new,{0} جديد
-{0} of {1} ERPNext reports have data here.,{0} من {1} من تقارير ERPNext تحتوي على بيانات هنا.
+{0} of {1} standard reports have data here.,{0} من {1} من التقارير القياسية تحتوي على بيانات هنا.
 "{0} of {1} Saudi staff are not documented in Qiwa, so Nitaqat counts only {2} of {3} people as Saudi.",{0} من أصل {1} موظفين سعوديين غير موثقين في Qiwa، لذا يحتسب نطاقات {2} فقط من أصل {3} أشخاص كسعوديين.
 {0} of {1} columns matched,تمت مطابقة {0} من {1} أعمدة
 "{0} older than 24 hours, not reported",{0} أقدم من 24 ساعة، لم يتم الإبلاغ عنها
@@ -2777,11 +2777,7 @@ supplier no. {0},رقم المورد {0}
 "{0} Nothing was refunded. Try again, or refund by another payment method (for example cash).",{0} لم يتم استرداد أي مبلغ. حاول مرة أخرى، أو استرد بطريقة دفع أخرى (مثل النقد).
 Material Request,طلب مواد
 Purchase Order,أمر شراء
-{0} was not created in ERPNext: {1},لم يُنشأ {0} في ERPNext: {1}
 the outlet has no warehouse,الفرع ليس له مستودع
-Not in ERPNext,غير موجود في ERPNext
-ERPNext Material Request,طلب المواد في ERPNext
-ERPNext Purchase Order,أمر الشراء في ERPNext
 optional: tap a table to choose it. Tables that seat the party come first; smaller ones are faded; booked ones are dashed and cannot be chosen,اختياري: اضغط على طاولة لاختيارها. الطاولات التي تتسع للمجموعة تظهر أولاً؛ الأصغر باهتة؛ والمحجوزة متقطعة ولا يمكن اختيارها
 {0} has {1} seats for {2} guests,{0} بها {1} مقاعد لـ {2} ضيوف
 "Saved in the POS, but its {0} for the accounts could not be made. Your administrator can see why in the Error Log.",تم الحفظ في نقطة البيع، لكن تعذّر إنشاء {0} في الحسابات. يمكن للمسؤول معرفة السبب في سجل الأخطاء.

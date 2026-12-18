@@ -196,7 +196,7 @@ ENTITIES = [
 	},
 	{
 		"key": "opening_stock", "label": "Opening stock", "icon": "clipboard", "section": "Purchasing & recipes", "unique": [("material", "branch")],
-		"help": "Counted stock on the day you start. Posted to ERPNext stock and accounts as opening stock. Materials that already have "
+		"help": "Counted stock on the day you start. Posted to stock and accounts as opening stock. Materials that already have "
 				"stock movements in the branch's warehouse are skipped.",
 		"columns": [
 			C("material", "Material", req=True, ref="materials", help="Code or exact name of the raw material.", ex=("RM-001", "RM-002"),

@@ -13,11 +13,10 @@ window.RPOSStock = {
 	purchase_deliveries_html(d) {
 		const rows = d.deliveries || [];
 		return `<div style="margin-top:14px"><div class="rp-label">${__("Deliveries")}</div>
-			<table class="rp-tbl"><thead><tr><th>${__("Received on")}</th><th>${__("Items")}</th><th class="r">${__("Amount")}</th><th>${__("Supplier invoice")}</th><th>${__("ERPNext")}</th></tr></thead><tbody>
+			<table class="rp-tbl"><thead><tr><th>${__("Received on")}</th><th>${__("Items")}</th><th class="r">${__("Amount")}</th><th>${__("Supplier invoice")}</th></tr></thead><tbody>
 			${rows.map((x) => `<tr><td>${esc(this.d(x.received_on))}</td><td>${esc(x.lines || "")}</td><td class="r">${this.fmt(x.grand_amount)}</td>
-				<td>${esc(x.supplier_invoice_no || "-")}</td>
-				<td>${x.purchase_receipt ? `${icon("check")} ${esc(x.purchase_receipt)}${x.purchase_invoice ? `<br><small class="rp-muted">${esc(x.purchase_invoice)}</small>` : ""}`
-					: `<span class="rp-muted" title="${esc(x.stock_note || "")}">${icon("alert")} ${esc((x.stock_note || __("Not posted")).slice(0, 80))}</span>`}</td></tr>`).join("")}
+				<td>${esc(x.supplier_invoice_no || "-")}${x.purchase_receipt ? ""
+					: `<br><small class="rp-muted" title="${esc(x.stock_note || "")}">${icon("alert")} ${esc((x.stock_note || __("Not posted")).slice(0, 80))}</small>`}</td></tr>`).join("")}
 			</tbody></table></div>`;
 	},
 

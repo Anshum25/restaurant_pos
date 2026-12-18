@@ -302,7 +302,7 @@ def report_list(all_erp=0):
 			out += [dict(r, hint=None, is_new=0, filters=None, source="erpnext") for r in erp_entries]
 			scan = {"pending": pending, "total": total, "shown": len(erp_entries), "all": cint(all_erp)}
 		except Exception:
-			frappe.log_error(title="Restaurant POS: ERPNext report list")
+			frappe.log_error(title="Restaurant POS: standard report list")
 	return {"reports": out, "scan": scan}
 
 

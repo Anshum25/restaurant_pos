@@ -254,7 +254,7 @@ def decide_count(name, action, note=None):
 		doc.stock_reconciliation = sr
 		msg = [_("Stock set to the counted quantities: Stock Reconciliation {0}").format(sr) if sr else _("No differences: nothing to post")]
 		if skipped:
-			msg.append(_("Not adjusted (batch or serial numbered in ERPNext, adjust them in ERPNext): {0}").format(", ".join(skipped)))
+			msg.append(_("Not adjusted (batch or serial numbered, adjust them separately): {0}").format(", ".join(skipped)))
 		doc.posting_note = ". ".join(msg)
 		doc.status = "Approved"
 	else:

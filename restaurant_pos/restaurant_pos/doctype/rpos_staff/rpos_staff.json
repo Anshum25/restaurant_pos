@@ -42,7 +42,7 @@
    "label": "POS Role",
    "options": "Admin\nManager\nCashier\nWaiter\nKitchen",
    "reqd": 1,
-   "description": "Synced from the user's ERPNext role (RPOS Waiter / Cashier / Kitchen / Manager)"
+   "description": "Synced from the user's role (RPOS Waiter / Cashier / Kitchen / Manager)"
   },
   {
    "fieldname": "pin",
@@ -70,7 +70,7 @@
   {
    "fieldname": "user",
    "fieldtype": "Link",
-   "label": "ERPNext User (login)",
+   "label": "User (login)",
    "options": "User",
    "unique": 1
   },

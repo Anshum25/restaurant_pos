@@ -170,7 +170,7 @@
    "fieldtype": "Check",
    "label": "Show pre-paid amounts (design only)",
    "default": "0",
-   "description": "TODO(EATAPP-CONFIRM) Deposits are only displayed; they are not posted to ERPNext."
+   "description": "TODO(EATAPP-CONFIRM) Deposits are only displayed; they are not posted to the accounts."
   },
   {
    "fieldname": "default_duration",

@@ -68,7 +68,7 @@
   {
    "fieldname": "asset",
    "fieldtype": "Link",
-   "label": "ERPNext Asset",
+   "label": "Asset",
    "options": "Asset"
   },
   {

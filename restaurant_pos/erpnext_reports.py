@@ -105,7 +105,7 @@ def catalog():
 			"title": _(r.report_name or r.name),
 			"group": group,
 			"group_title": _(GROUP_TITLES[group]),
-			"desc": _("ERPNext report on {0}, for the chosen period.").format(_(r.ref_doctype or r.module)),
+			"desc": _("Standard report on {0}, for the chosen period.").format(_(r.ref_doctype or r.module)),
 			"src": [r.ref_doctype] if r.ref_doctype else [r.module],
 			"ref_doctype": r.ref_doctype,
 		})
@@ -228,7 +228,7 @@ def is_erp(key):
 def _entry(key):
 	entry = next((r for r in catalog() if r["key"] == key), None)
 	if not entry:
-		frappe.throw(_("This ERPNext report is not available (it may be disabled, or you may not have access)."))
+		frappe.throw(_("This report is not available (it may be disabled, or you may not have access)."))
 	return entry
 
 
@@ -309,8 +309,8 @@ def run(key, outlet, from_date, to_date):
 	except frappe.PermissionError:
 		raise
 	except Exception as e:
-		frappe.log_error(title=f"Restaurant POS: ERPNext report {entry['name']}")
-		frappe.throw(_("ERPNext could not run \"{0}\" with the POS filters: {1}").format(entry["title"], str(e)[:200]))
+		frappe.log_error(title=f"Restaurant POS: standard report {entry['name']}")
+		frappe.throw(_("Could not run \"{0}\" with the POS filters: {1}").format(entry["title"], str(e)[:200]))
 
 	cols = [_column(c, i) for i, c in enumerate(res.get("columns") or [])]
 	raw = res.get("result") or []
@@ -349,10 +349,10 @@ def run(key, outlet, from_date, to_date):
 			{"label": _("Company"), "value": outlet.company, "type": "text"},
 			{"label": _("Period"), "value": f"{fmt_date(getdate(from_date))} - {fmt_date(getdate(to_date))}", "type": "text"},
 		],
-		"note": _("Run by ERPNext. Period and company come from the POS; every other filter uses the ERPNext default."),
+		"note": _("Standard report. Period and company come from the POS; every other filter uses its default."),
 	}
 	if note:
 		out["finding"] = frappe.utils.strip_html(str(note))[:400]
 	if not rows:
-		out["finding"] = _("ERPNext returned no rows for this company and period.")
+		out["finding"] = _("No rows for this company and period.")
 	return out

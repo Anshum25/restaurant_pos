@@ -122,7 +122,7 @@ def check_credit(customer, company, new_credit):
 			return frappe.format_value(v, {"fieldtype": "Currency"})
 
 		frappe.throw(_("{0} would go {1} over the credit limit of {2} (owes {3} already). Take another payment, "
-					   "or raise the limit on the customer in ERPNext (Customer > Credit Limit).").format(
+					   "or raise the customer's credit limit.").format(
 			customer, fmt(over), fmt(limit), fmt(outstanding)), title=_("Credit limit"))
 
 

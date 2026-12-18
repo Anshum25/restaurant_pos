@@ -89,7 +89,7 @@
   {
    "fieldname": "purchase_order",
    "fieldtype": "Link",
-   "label": "ERPNext Purchase Order",
+   "label": "Purchase Order",
    "options": "Purchase Order",
    "read_only": 1,
    "no_copy": 1
@@ -215,7 +215,7 @@
   {
    "fieldname": "purchase_receipt",
    "fieldtype": "Link",
-   "label": "ERPNext Purchase Receipt",
+   "label": "Purchase Receipt",
    "options": "Purchase Receipt",
    "read_only": 1
   },

@@ -179,7 +179,7 @@
   {
    "fieldname": "post_purchase_receipt",
    "fieldtype": "Check",
-   "label": "Update ERPNext stock on receiving",
+   "label": "Update stock on receiving",
    "default": "1"
   },
   {
@@ -462,7 +462,7 @@
    "fieldtype": "Link",
    "label": "Loyalty Program",
    "options": "Loyalty Program",
-   "description": "ERPNext Loyalty Program used for this outlet's customers (earn on every paid bill, redeem at payment)."
+   "description": "Loyalty Program used for this outlet's customers (earn on every paid bill, redeem at payment)."
   },
   {
    "fieldname": "ho_sb1",

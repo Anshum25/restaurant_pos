@@ -1114,7 +1114,7 @@ def _r_waste(o, f, t):
 			 "types": ["text", "text", "text", "float", "currency", "int"],
 			 "rows": [[r.name, r.reason, r.uom, r.qty, r.amount, len(r.entries)] for r in issued]},
 		],
-		"note": _("Record spoiled or expired stock in ERPNext as a Stock Entry of type \"{0}\" from warehouse {1} so it shows here. "
+		"note": _("Record spoiled or expired stock as a Stock Entry of type \"{0}\" from warehouse {1} so it shows here. "
 				  "Other stock issues count as normal kitchen use (see Recipe vs actual usage).").format(WASTE_ENTRY_TYPE, o.warehouse or "-"),
 	}
 

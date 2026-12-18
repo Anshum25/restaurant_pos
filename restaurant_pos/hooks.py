@@ -1,7 +1,7 @@
 app_name = "restaurant_pos"
 app_title = "Restaurant POS"
 app_publisher = "Restaurant POS contributors"
-app_description = "Restaurant management and POS for ERPNext v16: floors, orders, kitchen, purchasing, reports"
+app_description = "Restaurant management and POS: floors, orders, kitchen, purchasing, reports"
 app_email = "support@example.com"
 app_license = "mit"
 required_apps = ["erpnext"]

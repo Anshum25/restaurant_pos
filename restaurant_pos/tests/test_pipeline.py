@@ -1,11 +1,14 @@
-"""Guided flow: the state of each step follows the outlet's real records."""
+"""Workflow: the state of each step follows the outlet's real records."""
 
 import frappe
 
 from restaurant_pos import api, pipeline
 from restaurant_pos.tests import test_restaurant_pos as base
 
-STATES = {"done", "todo", "optional", "attention", "live"}
+STATES = {"done", "todo", "attention", "live"}
+# the simple flow: setup, selling, buying & stock (public/js/rpos_flow.js)
+KEYS = {"identity", "taxes", "floors", "stations", "menu", "payments", "users", "shift", "open_orders", "kitchen", "to_pay",
+		"dayend", "requests", "purchasing", "receive", "supinvoices", "stockcount"}
 
 
 class TestPipeline(base.RPOSTestCase):
@@ -15,9 +18,11 @@ class TestPipeline(base.RPOSTestCase):
 
 	def test_every_step_has_a_known_state(self):
 		steps = self._steps()
+		self.assertEqual(set(steps), KEYS)
 		self.assertEqual({r["state"] for r in steps.values()} - STATES, set())
 		self.assertEqual(steps["floors"]["state"], "done")  # the test outlet has two tables
-		self.assertEqual(steps["dishes"]["state"], "done")
+		self.assertEqual(steps["menu"]["state"], "done")  # categories and dishes
+		self.assertEqual(steps["receive"]["work"], 1)
 
 	def test_missing_company_details_and_tax_are_to_do(self):
 		old = frappe.db.get_value("RPOS Outlet", self.outlet.name, ["vat_number", "cr_number"], as_dict=True)

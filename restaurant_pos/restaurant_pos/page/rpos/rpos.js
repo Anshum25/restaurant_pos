@@ -158,7 +158,7 @@ window.RPOS_V = RPOS_V;
 // Sidebar: screen, label, icon, permission
 // Sidebar groups: [group, [[screen, label, icon, permission, badge key]]]
 const RP_NAV = [
-	[__("Start here"), [["pipeline", __("Guided flow"), "flow", "manage"]]],
+	[__("Start here"), [["pipeline", __("Workflow"), "flow", "manage"]]],
 	[__("Service"), [
 		["dashboard", __("Command center"), "grid", "manage"],
 		["hub", __("All tools"), "more", "order"],

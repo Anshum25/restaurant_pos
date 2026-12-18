@@ -3239,3 +3239,29 @@ Stages,المراحل
 Previous,السابق
 Start here,ابدأ من هنا
 "Every stage in order, with what is left to do",كل المراحل بالترتيب مع ما تبقّى
+Workflow,سير العمل
+"Setup, selling, buying and stock, step by step",الإعداد والبيع والشراء والمخزون، خطوة بخطوة
+"Do this once. When every step is ticked, the restaurant is ready to take orders.",مرة واحدة فقط. عند اكتمال كل الخطوات يصبح المطعم جاهزاً لاستقبال الطلبات.
+"Categories and dishes, with their prices",الفئات والأطباق مع أسعارها
+Selling,البيع
+"Every day, in this order. Stock, VAT and the sales invoice are posted for you when the bill is paid.",كل يوم وبهذا الترتيب. يتم ترحيل المخزون وضريبة القيمة المضافة وفاتورة المبيعات تلقائياً عند دفع الفاتورة.
+Count the cash in the drawer,عُدّ النقد في الدرج
+Take order,استلام الطلب
+"Dine-in on the floor, takeaway at the counter",الطلبات المحلية من الصالة والسفري من الكاونتر
+Kitchen ticket,تذكرة المطبخ
+Goes to the right station by itself,تذهب إلى المحطة الصحيحة تلقائياً
+Bill & payment,الفاتورة والدفع
+Print the bill and collect the money,اطبع الفاتورة واستلم المبلغ
+"Close the shift, check and close the day",أغلق الوردية ثم راجع اليوم وأقفله
+Buying & stock,الشراء والمخزون
+"When something runs short: ask for it, order it, receive it, match the invoice, then count.",عند نقص شيء: اطلبه، ثم أصدر أمر شراء، ثم استلمه، وطابق الفاتورة، ثم قم بالجرد.
+Material request,طلب مواد
+Ask for what the kitchen needs,اطلب ما يحتاجه المطبخ
+Order it from a supplier,اطلبه من مورد
+Open the order and receive what came,افتح أمر الشراء واستلم ما وصل
+Supplier invoice,فاتورة المورد
+How the day and the month went.,كيف كان أداء اليوم والشهر.
+Day-end close,إقفال نهاية اليوم
+Hide,إخفاء
+Show steps,عرض الخطوات
+"Coupons, deliveries, reservations, recipes, loyalty and the other tools are still in the menu, under All tools.",القسائم والتوصيل والحجوزات والوصفات والولاء وبقية الأدوات ما زالت في القائمة ضمن كل الأدوات.

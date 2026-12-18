@@ -1,6 +1,6 @@
 {
  "charts": [],
- "content": "[{\"id\": \"h1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Restaurant POS</b></span>\", \"col\": 12}}, {\"id\": \"s0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Open POS\", \"col\": 3}}, {\"id\": \"s2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Day End\", \"col\": 3}}, {\"id\": \"s3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Sales Analysis\", \"col\": 3}}, {\"id\": \"s4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Menu Items\", \"col\": 3}}, {\"id\": \"s5\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Tables\", \"col\": 3}}, {\"id\": \"s6\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Staff & PINs\", \"col\": 3}}, {\"id\": \"s7\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Outlet Settings\", \"col\": 3}}, {\"id\": \"sp\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"c0\", \"type\": \"card\", \"data\": {\"card_name\": \"Setup\", \"col\": 4}}, {\"id\": \"c1\", \"type\": \"card\", \"data\": {\"card_name\": \"Menu\", \"col\": 4}}, {\"id\": \"c2\", \"type\": \"card\", \"data\": {\"card_name\": \"Operations\", \"col\": 4}}, {\"id\": \"c3\", \"type\": \"card\", \"data\": {\"card_name\": \"Reports\", \"col\": 4}}]",
+ "content": "[{\"id\": \"h1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Restaurant POS</b></span>\", \"col\": 12}}, {\"id\": \"s0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Open POS\", \"col\": 3}}, {\"id\": \"s1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Order\", \"col\": 3}}, {\"id\": \"s2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Bill\", \"col\": 3}}, {\"id\": \"s3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Material Request\", \"col\": 3}}, {\"id\": \"s4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Purchase Order\", \"col\": 3}}, {\"id\": \"s5\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Day End\", \"col\": 3}}, {\"id\": \"s6\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Sales Analysis\", \"col\": 3}}, {\"id\": \"sp\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"h2\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Masters &amp; Transactions</b></span>\", \"col\": 12}}, {\"id\": \"c0\", \"type\": \"card\", \"data\": {\"card_name\": \"Setup\", \"col\": 4}}, {\"id\": \"c1\", \"type\": \"card\", \"data\": {\"card_name\": \"Menu\", \"col\": 4}}, {\"id\": \"c2\", \"type\": \"card\", \"data\": {\"card_name\": \"Selling\", \"col\": 4}}, {\"id\": \"c3\", \"type\": \"card\", \"data\": {\"card_name\": \"Buying\", \"col\": 4}}, {\"id\": \"c4\", \"type\": \"card\", \"data\": {\"card_name\": \"Stock\", \"col\": 4}}, {\"id\": \"c5\", \"type\": \"card\", \"data\": {\"card_name\": \"Reports\", \"col\": 4}}, {\"id\": \"c6\", \"type\": \"card\", \"data\": {\"card_name\": \"Settings\", \"col\": 4}}]",
  "creation": "2026-11-26 10:00:00.000000",
  "custom_blocks": [],
  "docstatus": 0,
@@ -17,7 +17,7 @@
    "label": "Setup",
    "hidden": 0,
    "is_query_report": 0,
-   "link_count": 7,
+   "link_count": 5,
    "onboard": 0
   },
   {
@@ -76,28 +76,6 @@
    "dependencies": ""
   },
   {
-   "type": "Link",
-   "label": "Settings",
-   "link_type": "DocType",
-   "link_to": "RPOS Settings",
-   "hidden": 0,
-   "is_query_report": 0,
-   "link_count": 0,
-   "onboard": 0,
-   "dependencies": ""
-  },
-  {
-   "type": "Link",
-   "label": "Discount Reason",
-   "link_type": "DocType",
-   "link_to": "RPOS Discount Reason",
-   "hidden": 0,
-   "is_query_report": 0,
-   "link_count": 0,
-   "onboard": 0,
-   "dependencies": ""
-  },
-  {
    "type": "Card Break",
    "label": "Menu",
    "hidden": 0,
@@ -140,11 +118,22 @@
   },
   {
    "type": "Card Break",
-   "label": "Operations",
+   "label": "Selling",
    "hidden": 0,
    "is_query_report": 0,
    "link_count": 5,
    "onboard": 0
+  },
+  {
+   "type": "Link",
+   "label": "Shift",
+   "link_type": "DocType",
+   "link_to": "RPOS Shift",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0,
+   "dependencies": ""
   },
   {
    "type": "Link",
@@ -181,9 +170,28 @@
   },
   {
    "type": "Link",
-   "label": "Shift",
+   "label": "Day End",
    "link_type": "DocType",
-   "link_to": "RPOS Shift",
+   "link_to": "RPOS Day End",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0,
+   "dependencies": ""
+  },
+  {
+   "type": "Card Break",
+   "label": "Buying",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 4,
+   "onboard": 0
+  },
+  {
+   "type": "Link",
+   "label": "Material Request",
+   "link_type": "DocType",
+   "link_to": "RPOS Material Request",
    "hidden": 0,
    "is_query_report": 0,
    "link_count": 0,
@@ -192,9 +200,72 @@
   },
   {
    "type": "Link",
-   "label": "Audit Log",
+   "label": "Purchase Order",
    "link_type": "DocType",
-   "link_to": "RPOS Audit Log",
+   "link_to": "RPOS Purchase",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0,
+   "dependencies": ""
+  },
+  {
+   "type": "Link",
+   "label": "Supplier Invoice",
+   "link_type": "DocType",
+   "link_to": "RPOS Supplier Invoice",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0,
+   "dependencies": ""
+  },
+  {
+   "type": "Link",
+   "label": "Supplier",
+   "link_type": "DocType",
+   "link_to": "Supplier",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0,
+   "dependencies": ""
+  },
+  {
+   "type": "Card Break",
+   "label": "Stock",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 3,
+   "onboard": 0
+  },
+  {
+   "type": "Link",
+   "label": "Raw Material",
+   "link_type": "DocType",
+   "link_to": "RPOS Raw Material",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0,
+   "dependencies": ""
+  },
+  {
+   "type": "Link",
+   "label": "Stock Count",
+   "link_type": "DocType",
+   "link_to": "RPOS Stock Count",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0,
+   "dependencies": ""
+  },
+  {
+   "type": "Link",
+   "label": "Stock Transfer",
+   "link_type": "DocType",
+   "link_to": "RPOS Stock Transfer",
    "hidden": 0,
    "is_query_report": 0,
    "link_count": 0,
@@ -211,11 +282,11 @@
   },
   {
    "type": "Link",
-   "label": "Day End",
+   "label": "Day End Report",
    "link_type": "Report",
    "link_to": "RPOS Day End",
    "hidden": 0,
-   "is_query_report": 1,
+   "is_query_report": 0,
    "link_count": 0,
    "onboard": 0,
    "dependencies": ""
@@ -226,13 +297,54 @@
    "link_type": "Report",
    "link_to": "RPOS Sales Analysis",
    "hidden": 0,
-   "is_query_report": 1,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0,
+   "dependencies": ""
+  },
+  {
+   "type": "Card Break",
+   "label": "Settings",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 3,
+   "onboard": 0
+  },
+  {
+   "type": "Link",
+   "label": "Settings",
+   "link_type": "DocType",
+   "link_to": "RPOS Settings",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0,
+   "dependencies": ""
+  },
+  {
+   "type": "Link",
+   "label": "Discount Reason",
+   "link_type": "DocType",
+   "link_to": "RPOS Discount Reason",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0,
+   "dependencies": ""
+  },
+  {
+   "type": "Link",
+   "label": "Audit Log",
+   "link_type": "DocType",
+   "link_to": "RPOS Audit Log",
+   "hidden": 0,
+   "is_query_report": 0,
    "link_count": 0,
    "onboard": 0,
    "dependencies": ""
   }
  ],
- "modified": "2026-11-26 10:00:00.000000",
+ "modified": "2026-12-18 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "Restaurant POS",
@@ -263,6 +375,38 @@
    "stats_filter": "[]"
   },
   {
+   "label": "Order",
+   "type": "DocType",
+   "link_to": "RPOS Order",
+   "color": "Blue",
+   "doc_view": "",
+   "stats_filter": "[]"
+  },
+  {
+   "label": "Bill",
+   "type": "DocType",
+   "link_to": "RPOS Bill",
+   "color": "Blue",
+   "doc_view": "",
+   "stats_filter": "[]"
+  },
+  {
+   "label": "Material Request",
+   "type": "DocType",
+   "link_to": "RPOS Material Request",
+   "color": "Cyan",
+   "doc_view": "",
+   "stats_filter": "[]"
+  },
+  {
+   "label": "Purchase Order",
+   "type": "DocType",
+   "link_to": "RPOS Purchase",
+   "color": "Cyan",
+   "doc_view": "",
+   "stats_filter": "[]"
+  },
+  {
    "label": "Day End",
    "type": "Report",
    "link_to": "RPOS Day End",
@@ -275,38 +419,6 @@
    "type": "Report",
    "link_to": "RPOS Sales Analysis",
    "color": "Green",
-   "doc_view": "",
-   "stats_filter": "[]"
-  },
-  {
-   "label": "Menu Items",
-   "type": "DocType",
-   "link_to": "RPOS Menu Item",
-   "color": "Grey",
-   "doc_view": "",
-   "stats_filter": "[]"
-  },
-  {
-   "label": "Tables",
-   "type": "DocType",
-   "link_to": "RPOS Table",
-   "color": "Grey",
-   "doc_view": "",
-   "stats_filter": "[]"
-  },
-  {
-   "label": "Staff & PINs",
-   "type": "DocType",
-   "link_to": "RPOS Staff",
-   "color": "Grey",
-   "doc_view": "",
-   "stats_filter": "[]"
-  },
-  {
-   "label": "Outlet Settings",
-   "type": "DocType",
-   "link_to": "RPOS Outlet",
-   "color": "Grey",
    "doc_view": "",
    "stats_filter": "[]"
   }

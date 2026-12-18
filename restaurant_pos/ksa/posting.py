@@ -271,6 +271,7 @@ def _refund_payment(ret, mode, b):
 	pe.paid_from_account_currency = frappe.get_cached_value("Account", account, "account_currency")
 	pe.reference_no = b.name
 	pe.reference_date = ret.posting_date
+	pe.custom_remarks = 1  # keep our text: ERPNext writes its own over it otherwise
 	pe.remarks = _("Refund of Restaurant Bill {0} - {1}").format(b.name, mode)
 	pe.insert(ignore_permissions=True)
 	pe.submit()
@@ -379,9 +380,11 @@ def purchase_invoice(doc, o):
 	"""Purchase Invoice from the Purchase Receipt of a received POS purchase: supplier payable + input VAT."""
 	from erpnext.stock.doctype.purchase_receipt.purchase_receipt import make_purchase_invoice
 
+	if not doc.get("supplier_invoice_no") or not doc.get("supplier_invoice_date"):
+		frappe.throw(_("Enter the supplier's invoice number and date"))
 	pi = make_purchase_invoice(doc.purchase_receipt)
-	pi.bill_no = doc.get("supplier_invoice_no") or None
-	pi.bill_date = getdate(doc.received_on) if doc.received_on else nowdate()
+	pi.bill_no = doc.supplier_invoice_no
+	pi.bill_date = getdate(doc.supplier_invoice_date)
 	pi.posting_date = nowdate()
 	pi.set_posting_time = 1
 	pi.remarks = _("Restaurant POS purchase {0}").format(doc.name)
@@ -439,7 +442,6 @@ def _pay_supplier(o, supplier, amount, mode, reference, day):
 		"mode_of_payment": mode, "party_type": "Supplier", "party": supplier, "paid_from": paid_from, "paid_to": paid_to,
 		"paid_amount": amount, "received_amount": amount, "source_exchange_rate": 1, "target_exchange_rate": 1,
 		"reference_no": reference or supplier, "reference_date": day,
-		"remarks": _("Supplier payment from Restaurant POS"),
 	})
 	left = amount
 	for inv in frappe.get_all("Purchase Invoice", filters={"company": o.company, "supplier": supplier, "docstatus": 1,
@@ -451,6 +453,9 @@ def _pay_supplier(o, supplier, amount, mode, reference, day):
 		pe.append("references", {"reference_doctype": "Purchase Invoice", "reference_name": inv.name,
 								 "total_amount": inv.grand_total, "outstanding_amount": inv.outstanding_amount, "allocated_amount": cut})
 		left = flt(left - cut, 2)
+	paid = ", ".join(r.reference_name for r in pe.references)
+	pe.custom_remarks = 1  # keep our text: ERPNext writes its own over it otherwise
+	pe.remarks = (_("Supplier payment from Restaurant POS") + (f": {paid}" if paid else ""))[:500]
 	pe.setup_party_account_field()
 	pe.set_missing_values()
 	pe.insert(ignore_permissions=True)

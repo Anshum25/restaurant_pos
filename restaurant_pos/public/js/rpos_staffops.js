@@ -1,6 +1,6 @@
 // Restaurant POS portal: staff and outlet operations (blueprint 5.3).
 // Service > Tasks (everyone): today's checklists, time clock, report a broken item or an incident, my shifts and leave.
-// Masters > Staff operations (managers): checklist templates, weekly roster, attendance, leave, equipment, maintenance, incidents.
+// Masters > Staff & equipment (managers): checklist templates, weekly roster, attendance, leave, equipment, maintenance, incidents.
 // Mixed into the RPOS class (page/rpos/rpos.js). Server: staffops.py, staffops_core.py. Workflows: MODULE_WORKFLOWS.md (M9).
 (function () {
 const esc = window.rp_esc;
@@ -39,11 +39,9 @@ function style_once() {
 }
 
 window.RP_NAV_EXTRA = window.RP_NAV_EXTRA || [];
-window.RP_NAV_EXTRA.push({ group: __("Service"), item: ["tasks", __("Tasks & time clock"), "check", "any"] });
+window.RP_NAV_EXTRA.push({ main: "setup", item: ["tasks", __("Tasks & time clock"), "check", "any"] });
 window.RP_MASTERS = window.RP_MASTERS || [];
 window.RP_MASTERS.push({
-	group: __("Staff operations"),
-	before: __("Bank & budgets"),
 	items: [
 		["cktemplates", "clipboard", __("Checklists"), __("Opening, closing, cleaning, hygiene tasks")],
 		["roster", "clock", __("Roster"), __("Weekly shifts per staff")],
@@ -114,7 +112,7 @@ window.RPOSStaffOps = {
 			<small class="rp-muted">${esc(__(r.kind || ""))}${r.due_at ? ` · ${__("due {0}", [hm(r.due_at)])}` : ""}${r.overdue ? ` · <b>${__("overdue")}</b>` : ""}</small>
 			${r.completed_at ? `<div><small>${esc(r.completed_by_name || "")} ${hm(r.completed_at)}${r.late ? ` · ${__("late")}` : ""} · ${Number(r.score) || 0}%${r.issues ? ` · ${__("{0} issue(s)", [r.issues])}` : ""}</small></div>` : ""}
 			${r.needs_verification && r.completed_at ? `<div><small>${r.verified_by ? `${icon("check")} ${__("verified")}` : __("waiting for manager check")}</small></div>` : ""}</div>`).join("")}</div>`
-			: `<p class="rp-muted">${__("No checklists due today.")} ${d.is_manager ? __("Set them up in Masters > Staff operations > Checklists.") : ""}</p>`);
+			: `<p class="rp-muted">${__("No checklists due today.")} ${d.is_manager ? __("Set them up in Masters > Staff & equipment > Checklists.") : ""}</p>`);
 		$w.on("click", "[data-run]", (e) => this.o9_run(e.currentTarget.dataset.run, d.is_manager));
 	},
 
@@ -189,7 +187,7 @@ window.RPOSStaffOps = {
 			<div class="rp-field"><label>${__("Photo")}</label><input type="file" class="f-ph" accept="image/*" capture="environment"></div>
 			<label class="rp-check"><input type="checkbox" class="f-oos"> ${__("Out of use: do not use it")}</label>
 			<div style="margin-top:10px"><button class="rp-btn primary" data-go>${icon("send")} ${__("Report")}</button></div>`
-			: `<p class="rp-muted">${__("No equipment registered yet. A manager adds it in Masters > Staff operations > Equipment.")}</p>`}</div>
+			: `<p class="rp-muted">${__("No equipment registered yet. A manager adds it in Masters > Staff & equipment > Equipment.")}</p>`}</div>
 			<h4>${__("Open jobs")}</h4>${open.length ? `<table class="rp-tbl"><tbody>${open.map((j) => `<tr><td><b>${esc(j.equipment_name || j.equipment)}</b><br><small>${esc(j.issue)}</small></td><td>${badge(j.priority)}</td><td>${badge(j.status)}</td><td><small>${esc(j.reported_by_name || "")} ${this.d_dt ? this.d_dt(j.reported_on) : esc(j.reported_on)}</small></td></tr>`).join("")}</tbody></table>` : `<p class="rp-muted">${__("Nothing open.")}</p>`}`);
 		$w.on("click", "[data-go]", async () => {
 			await this.call("staffops.report_issue", { equipment: $w.find(".f-e").val(), issue: $w.find(".f-i").val(), priority: $w.find(".f-pr").val(),
@@ -250,7 +248,7 @@ window.RPOSStaffOps = {
 		});
 	},
 
-	// ========================================================================= Masters > Staff operations
+	// ========================================================================= Masters > Staff & equipment
 	async master_cktemplates($b) {
 		const key = this._mkey;
 		let rows;

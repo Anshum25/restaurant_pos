@@ -138,13 +138,17 @@ window.RPOSProc = {
 		$b.on("click", "[data-rfq-new]", () => this.rfq_new([], null, reload));
 		$b.on("click", "[data-rfq]", async (e) => this.rfq_screen(await this.call("procurement.get_rfq", { name: e.currentTarget.dataset.rfq }), reload));
 	},
-	rfq_new(rows, material_request, done) {
+	async rfq_new(rows, material_request, done) {
+		const suppliers = await this.call("purchasing.list_suppliers", {}, false);
 		const m = this.modal({
 			title: __("Ask suppliers for quotes"),
 			xwide: true,
 			body: `<div class="rp-grid2"><div class="rp-field"><label>${__("Title")}</label><input class="f-title" placeholder="${__("Weekly vegetables")}"></div>
 				<div class="rp-field"><label>${__("Quotes due by")}</label>${this.date_in("f-due", frappe.datetime.add_days(this.today(), 2))}</div></div>
 				${this.material_picker_html(rows, false)}
+				<div class="rp-field" style="margin-top:10px"><label>${__("Suppliers to ask")}</label>
+				<div class="f-ask" style="display:flex;flex-wrap:wrap;gap:6px 16px;max-height:140px;overflow:auto">${suppliers.map((s) => `<label class="rp-check"><input type="checkbox" value="${esc(s.name)}"> ${esc(s.supplier_name)}</label>`).join("") || `<span class="rp-muted">${__("No suppliers yet.")}</span>`}</div>
+				<small class="rp-muted">${__("Nothing is sent from here: print the request or send it yourself. You can also add a supplier later by entering its quote.")}</small></div>
 				<div class="rp-field" style="margin-top:10px"><label>${__("Notes")}</label><textarea class="f-notes" rows="2"></textarea></div>`,
 			footer: `<button class="rp-btn primary big" data-ok>${__("Create request")}</button>`,
 		});
@@ -152,8 +156,10 @@ window.RPOSProc = {
 		m.$.on("click", "[data-ok]", async () => {
 			const items = rows.filter((r) => Number(r.qty) > 0).map((r) => ({ item: r.item, qty: r.qty }));
 			if (!items.length) return this.toast(__("Add at least one item"));
-			const doc = await this.call("procurement.create_rfq", { items, title: m.$.find(".f-title").val(), due_date: m.$.find(".f-due").val() || null, notes: m.$.find(".f-notes").val(), material_request: material_request || null });
+			const doc = await this.call("procurement.create_rfq", { items, title: m.$.find(".f-title").val(), due_date: m.$.find(".f-due").val() || null, notes: m.$.find(".f-notes").val(), material_request: material_request || null,
+				suppliers: m.$.find(".f-ask input:checked").map((i, el) => el.value).get() });
 			m.close(true);
+			this.erp_warn(doc.erp_note);
 			done && done();
 			this.rfq_screen(doc, done);
 		});
@@ -182,7 +188,8 @@ window.RPOSProc = {
 				${sups.length ? `<tr><td colspan="2"><b>${__("Total for what each quotes")}</b></td>${sups.map((s) => `<td class="r"><b>${this.fmt(d.compare.suppliers[s].total)}</b>${d.compare.suppliers[s].full ? "" : `<br><small class="rp-muted">${__("{0} of {1} items", [d.compare.suppliers[s].covered, d.items.length])}</small>`}</td>`).join("")}${open ? "<td></td>" : ""}</tr>` : ""}
 				</tbody></table></div>
 				${sups.length ? `<p style="margin-top:10px">${__("Cheapest item by item")}: <b>${this.fmt(d.compare.split_total)}</b>${d.compare.best_full ? ` · ${__("Cheapest single supplier for everything")}: <b>${esc(sname(d.compare.best_full[0]))} ${this.fmt(d.compare.best_full[1])}</b>` : ""}</p>` : `<p class="rp-muted">${__("No quotes entered yet.")}</p>`}
-				${d.purchases ? `<p>${__("Purchase orders")}: <b>${esc(d.purchases)}</b></p>` : ""}`,
+				${d.purchases ? `<p>${__("Purchase orders")}: <b>${esc(d.purchases)}</b></p>` : ""}
+				${d.erp_rfqs ? `<p class="rp-muted">${__("In ERPNext")}: ${esc([d.erp_rfqs, ...new Set((d.quotes || []).map((q) => q.supplier_quotation).filter(Boolean))].join(", "))}</p>` : ""}`,
 			footer: `${open ? `<button class="rp-btn danger" data-rc>${__("Cancel request")}</button><span class="grow"></span><button class="rp-btn" data-print>${icon("printer")} ${__("Print for suppliers")}</button>
 				<button class="rp-btn" data-q>${icon("plus")} ${__("Enter a quote")}</button>${sups.length ? `<button class="rp-btn primary big" data-award>${icon("truck")} ${__("Order")}</button>` : ""}` : ""}`,
 		});
@@ -195,8 +202,9 @@ window.RPOSProc = {
 		m.$.on("click", "[data-q]", () => this.rfq_quote_form(d, redraw));
 		m.$.on("click", "[data-rc]", async () => {
 			if (!(await this.confirm(__("Cancel request {0}?", [d.name])))) return;
-			await this.call("procurement.cancel_rfq", { name: d.name });
+			const res = await this.call("procurement.cancel_rfq", { name: d.name });
 			m.close(true);
+			this.erp_warn(res && res.erp_note);
 			done && done();
 		});
 		m.$.on("click", "[data-award]", async () => {
@@ -212,6 +220,7 @@ window.RPOSProc = {
 				const res = await this.call("procurement.award_rfq", { name: d.name, awards, budget_override: go.budget_override || null });
 				this.toast(__("Placed: {0}", [res.purchases.join(", ")]));
 				redraw(res.rfq);
+				this.erp_warn(res.erp_note);
 				done && done();
 			} catch (e) {
 				this.toast(err_text(e));
@@ -251,6 +260,7 @@ window.RPOSProc = {
 			const doc = await this.call("procurement.save_quote", { name: d.name, supplier, lines });
 			m.close(true);
 			redraw(doc);
+			this.erp_warn(doc.erp_note);
 		});
 	},
 
@@ -317,7 +327,7 @@ window.RPOSProc = {
 		const admin = this.is_admin();
 		this.m_wrap($b, "",
 			`${d.match_on ? `<p class="rp-muted">${__("Enter the supplier's invoice for each delivery. It is checked against the order price and the quantity received: when it matches, the Purchase Invoice is posted at once; when it does not, an Admin approves or rejects it. The same invoice number of a supplier is never accepted twice.")}</p>`
-				: `<p class="rp-badge warn">${__("Invoice matching is off: Purchase Invoices are copied from the receipt when goods arrive (if the outlet posts them). Turn it on in Settings.")}</p>`}
+				: `<p class="rp-badge warn">${__("Invoice matching is off: when goods arrive with the supplier's invoice number and date, the Purchase Invoice is posted at once (if the outlet posts them). Deliveries without them wait here. Turn matching on in Settings.")}</p>`}
 			<div class="rp-card"><div class="rp-card-h"><h3>${__("Deliveries waiting for an invoice")} (${d.rows.length})</h3></div>
 			${d.rows.length ? `<table class="rp-tbl"><thead><tr><th>${__("Received")}</th><th>${__("Supplier")}</th><th>${__("Order")}</th><th>${__("Lines")}</th><th class="r">${__("Total")}</th><th></th></tr></thead><tbody>
 				${d.rows.map((r) => `<tr><td>${esc(String(r.received_on || "").slice(0, 16))}</td><td>${esc(r.supplier_name || r.supplier)}</td><td>${esc(r.purchase)}<br><small class="rp-muted">${esc(r.purchase_receipt)}</small></td>
@@ -349,7 +359,7 @@ window.RPOSProc = {
 			title: __("Supplier invoice · {0}", [f.supplier_name || f.supplier]),
 			xwide: true,
 			body: `<div class="rp-grid3"><div class="rp-field"><label>${__("Invoice no")}</label><input class="f-no" value="${esc(f.invoice_no || "")}"></div>
-				<div class="rp-field"><label>${__("Invoice date")}</label>${this.date_in("f-date", this.today())}</div>
+				<div class="rp-field"><label>${__("Date on the supplier's invoice")}</label>${this.date_in("f-date", f.invoice_date || "")}</div>
 				<div class="rp-field"><label>${__("Order / delivery")}</label>${esc(f.purchase)}<br><small class="rp-muted">${esc(purchase_receipt)}</small></div></div>
 				<table class="rp-tbl"><thead><tr><th>${__("Material")}</th><th class="r">${__("Received")}</th><th class="r">${__("Order rate")}</th><th class="r">${__("Invoiced qty")}</th><th class="r">${__("Invoiced rate")}</th><th class="r">${__("Amount")}</th></tr></thead><tbody>
 				${f.lines.map((l, i) => `<tr data-il="${i}"><td><b>${esc(l.item_name)}</b></td><td class="r">${this.num(l.received_qty, 2)}</td><td class="r">${this.fmt(l.ordered_rate)}</td>
@@ -381,6 +391,8 @@ window.RPOSProc = {
 				return { item: l.item, invoiced_qty: $r.find(".i-q").val(), invoiced_rate: $r.find(".i-r").val() };
 			});
 			const val = (c) => (m.$.find(c).val() === "" ? null : m.$.find(c).val());
+			if (!(m.$.find(".f-no").val() || "").trim()) return this.toast(__("Enter the supplier's invoice number"));
+			if (!val(".f-date")) return this.toast(__("Enter the date on the supplier's invoice"));
 			try {
 				const res = await this.call("procurement.enter_invoice", { purchase_receipt, invoice_no: m.$.find(".f-no").val(), invoice_date: m.$.find(".f-date").val() || null, lines,
 					net_amount: val(".f-net"), tax_amount: val(".f-tax") || m.$.find(".f-tax").attr("placeholder"), grand_amount: val(".f-gt"), not_duplicate: m.$.find(".f-nd").is(":checked") ? 1 : 0 });

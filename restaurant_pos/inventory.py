@@ -239,9 +239,13 @@ def _post_reconciliation(doc, o):
 	if not sr.expense_account:
 		frappe.throw(_("Set the Stock Adjustment Account on company {0} first").format(o.company))
 	sr.cost_center = o.cost_center or frappe.get_cached_value("Company", o.company, "cost_center")
-	sr.remarks = _("Stock count {0}").format(doc.name)
+	ref = sr.meta.has_field("rpos_stock_count")  # Stock Reconciliation has no remarks: install.ensure_erp_fields adds this
+	if ref:
+		sr.rpos_stock_count = doc.name
 	sr.insert(ignore_permissions=True)
 	sr.submit()
+	if not ref:
+		sr.add_comment("Comment", _("Stock count {0}").format(doc.name))
 	return sr.name, skipped
 
 

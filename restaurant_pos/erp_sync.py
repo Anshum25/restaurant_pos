@@ -7,6 +7,9 @@
     RPOS Purchase          placed    ->  Purchase Order, submitted, its rows tied to the Material Request
                            received  ->  Purchase Receipt (and Purchase Invoice) against that Purchase Order
                            closed short / cancelled  ->  Purchase Order closed / cancelled
+    RPOS Quotation Request asked     ->  Request for Quotation, submitted (no email is sent from here)
+                           quote     ->  Supplier Quotation, submitted, against that request
+                           ordered   ->  the Purchase Order rows are tied to the chosen Supplier Quotation
 
 So ERPNext's own Material Request, Purchase Order and buying reports show the POS purchasing as it happens, with
 their ordered / received / billed status kept by ERPNext itself.
@@ -23,6 +26,7 @@ from restaurant_pos.api import _as_system
 
 MR_FIELD = "erp_material_request"  # on RPOS Material Request
 PO_FIELD = "purchase_order"  # on RPOS Purchase
+RFQ_FIELD = "erp_rfqs"  # on RPOS Quotation Request: names, comma separated
 
 
 def _guard(label, doc, fn, *args):
@@ -92,8 +96,8 @@ def _mr_new(doc, o):
 	mr.schedule_date = _schedule(doc.required_by)
 	mr.set_warehouse = o.warehouse
 	_mr_rows(mr, doc, o, approved=False)
-	if doc.meta.has_field("notes") and doc.notes and mr.meta.has_field("remarks"):
-		mr.remarks = doc.notes
+	if doc.meta.has_field("notes") and doc.notes:
+		mr.terms = doc.notes  # Material Request has no remarks field
 	mr.insert(ignore_permissions=True)
 	return mr.name
 
@@ -149,7 +153,7 @@ def mr_dropped(doc):
 
 
 # --------------------------------------------------------------------------- Purchase Order
-def _po_new(doc, o, erp_mr):
+def _po_new(doc, o, erp_mr, quotes=None):
 	po = frappe.new_doc("Purchase Order")
 	po.company = o.company
 	po.supplier = doc.supplier
@@ -172,6 +176,9 @@ def _po_new(doc, o, erp_mr):
 			row["material_request"] = erp_mr
 			row["material_request_item"] = m.name
 			mr_rows.remove(m)
+		q = (quotes or {}).get(it.item)
+		if q:  # the supplier quotation this price comes from
+			row["supplier_quotation"], row["supplier_quotation_item"] = q
 		po.append("items", row)
 	from restaurant_pos.ksa.posting import purchase_taxes
 
@@ -190,7 +197,8 @@ def po_placed(doc, o, pos_mr=None):
 	if not _ready(doc, PO_FIELD):
 		return None
 	erp_mr = pos_mr.get(MR_FIELD) if pos_mr is not None and pos_mr.meta.has_field(MR_FIELD) else None
-	name, note = _guard("Purchase Order", doc, _po_new, doc, o, erp_mr)
+	# set by procurement.award_rfq: {item: (Supplier Quotation, its row)}
+	name, note = _guard("Purchase Order", doc, _po_new, doc, o, erp_mr, frappe.flags.rpos_award_quotes)
 	if name:
 		frappe.db.set_value(doc.doctype, doc.name, PO_FIELD, name, update_modified=False)
 		doc.set(PO_FIELD, name)
@@ -245,3 +253,191 @@ def po_cancelled(doc):
 		return None
 	_ok, note = _guard("Purchase Order", doc, _po_cancel, po)
 	return note
+
+
+# --------------------------------------------------------------------------- Request for Quotation / Supplier Quotation
+def _rfq_names(doc):
+	return [x.strip() for x in (doc.get(RFQ_FIELD) or "").split(",") if x.strip()]
+
+
+def _rfq_new(doc, o, suppliers):
+	rfq = frappe.new_doc("Request for Quotation")
+	rfq.company = o.company
+	rfq.transaction_date = nowdate()
+	rfq.schedule_date = _schedule(doc.due_date)
+	if doc.notes:
+		rfq.terms = doc.notes
+	for s in suppliers:
+		# ERPNext would email the supplier and open a portal login on submit: the restaurant sends its requests itself
+		rfq.append("suppliers", {"supplier": s, "send_email": 0})
+	mr_rows, erp_mr = [], None
+	if doc.material_request:
+		erp_mr = frappe.db.get_value("RPOS Material Request", doc.material_request, MR_FIELD)
+		if erp_mr and frappe.db.get_value("Material Request", erp_mr, "docstatus") == 1:
+			mr_rows = frappe.get_all("Material Request Item", filters={"parent": erp_mr}, fields=["name", "item_code", "uom"], order_by="idx")
+	for it in doc.items:
+		uom = _uom(it.item)
+		row = {"item_code": it.item, "qty": flt(it.qty), "uom": uom, "stock_uom": uom, "conversion_factor": 1,
+			   "schedule_date": rfq.schedule_date, "warehouse": o.warehouse}
+		if o.get("cost_center"):
+			row["cost_center"] = o.cost_center
+		m = next((r for r in mr_rows if r.item_code == it.item and r.uom == uom), None)
+		if m:
+			row["material_request"], row["material_request_item"] = erp_mr, m.name
+			mr_rows.remove(m)
+		rfq.append("items", row)
+	rfq.insert(ignore_permissions=True)
+	rfq.submit()
+	return rfq.name
+
+
+def rfq_asked(doc, o, suppliers):
+	"""Suppliers asked for prices: one submitted Request for Quotation. A supplier added later gets its own, because
+	a submitted request cannot take more suppliers."""
+	if not _ready(doc, RFQ_FIELD) or not suppliers:
+		return None
+	if not o.warehouse:
+		return _("Saved in the POS, but its Request for Quotation for the accounts needs a warehouse on the outlet (Settings).")
+	name, note = _guard("Request for Quotation", doc, _rfq_new, doc, o, suppliers)
+	if name:
+		doc.set(RFQ_FIELD, ", ".join([*_rfq_names(doc), name]))
+		frappe.db.set_value(doc.doctype, doc.name, RFQ_FIELD, doc.get(RFQ_FIELD), update_modified=False)
+	return note
+
+
+def _rfq_of(doc, supplier):
+	names = _rfq_names(doc)
+	return frappe.db.get_value("Request for Quotation Supplier", {"parent": ["in", names], "supplier": supplier, "docstatus": 1},
+							   "parent") if names else None
+
+
+def _cancel(doctype, name):
+	if name and frappe.db.get_value(doctype, name, "docstatus") == 1:
+		frappe.get_doc(doctype, name).cancel()
+
+
+def _sq_new(doc, o, supplier, rows, rfq, old):
+	for name in old:
+		_cancel("Supplier Quotation", name)  # the supplier's earlier prices
+	if not rows:
+		return None
+	sq = frappe.new_doc("Supplier Quotation")
+	sq.company = o.company
+	sq.supplier = supplier
+	sq.transaction_date = nowdate()
+	dates = [q.valid_until for q in rows]
+	if all(dates):
+		sq.valid_till = max(getdate(x) for x in dates)
+	if o.get("cost_center"):
+		sq.cost_center = o.cost_center
+	currency = _currency_setup(sq, o.company)
+	asked = {r.item_code: r for r in frappe.get_all("Request for Quotation Item", filters={"parent": rfq},
+			 fields=["name", "item_code", "material_request", "material_request_item"])} if rfq else {}
+	items = {i.item: i for i in doc.items}
+	for q in rows:
+		row = {"item_code": q.item, "qty": flt(items[q.item].qty), "rate": flt(q.rate), "uom": _uom(q.item), "conversion_factor": 1,
+			   "warehouse": o.warehouse, "lead_time_days": q.delivery_days or 0}
+		if o.get("cost_center"):
+			row["cost_center"] = o.cost_center
+		a = asked.get(q.item)
+		if a:
+			row.update({"request_for_quotation": rfq, "request_for_quotation_item": a.name,
+						"material_request": a.material_request, "material_request_item": a.material_request_item})
+		sq.append("items", row)
+	from restaurant_pos.ksa.posting import purchase_taxes
+
+	purchase_taxes(sq, o, o.get("purchase_tax_rate"))
+	sq.set_missing_values()
+	_fix_currency(sq, currency)
+	notes = [f"{items[q.item].item_name or q.item}: {q.note}" for q in rows if q.note]
+	if notes:
+		sq.terms = "<br>".join(frappe.utils.escape_html(n) for n in notes)
+	sq.insert(ignore_permissions=True)
+	sq.submit()
+	return sq.name
+
+
+def quote_saved(doc, o, supplier, old=()):
+	"""One supplier's prices: a submitted Supplier Quotation. Prices entered again replace the one made before (`old`)."""
+	if not _ready(doc, RFQ_FIELD):
+		return None
+	today = getdate(nowdate())
+	rows = [q for q in doc.quotes if q.supplier == supplier and q.available and flt(q.rate) > 0
+			and not (q.valid_until and getdate(q.valid_until) < today)]
+	if not rows and not old:
+		return None
+	rfq = _rfq_of(doc, supplier)
+	if rows and not rfq:
+		note = rfq_asked(doc, o, [supplier])
+		if note:
+			return note
+		rfq = _rfq_of(doc, supplier)
+	name, note = _guard("Supplier Quotation", doc, _sq_new, doc, o, supplier, rows, rfq, old)
+	quoted = {q.name for q in rows}
+	if note:
+		# nothing changed in ERPNext: the earlier quotation, if any, is still the one on record there
+		name = next(iter(old), None)
+	for q in doc.quotes:
+		if q.supplier == supplier:
+			q.supplier_quotation = name if (note or q.name in quoted) else None
+			frappe.db.set_value(q.doctype, q.name, "supplier_quotation", q.supplier_quotation, update_modified=False)
+	return note
+
+
+def quote_link(quote, qty):
+	"""(Supplier Quotation, row) an order row can be tied to, or None when it no longer matches what was quoted."""
+	sq = quote.get("supplier_quotation")
+	if not sq or frappe.db.get_value("Supplier Quotation", sq, "docstatus") != 1:
+		return None
+	r = frappe.db.get_value("Supplier Quotation Item", {"parent": sq, "item_code": quote.item}, ["name", "rate", "qty"], as_dict=True)
+	if not r or abs(flt(r.rate) - flt(quote.rate)) >= 0.005 or flt(qty) > flt(r.qty):
+		return None
+	return sq, r.name
+
+
+def _rfq_drop(quotations, requests):
+	for name in quotations:
+		_cancel("Supplier Quotation", name)
+	for name in requests:
+		_cancel("Request for Quotation", name)
+
+
+def rfq_cancelled(doc):
+	"""The request is dropped: its quotations, then the requests to the suppliers, are cancelled."""
+	if not _ready(doc, RFQ_FIELD) or not _rfq_names(doc):
+		return None
+	_ok, note = _guard("Request for Quotation", doc, _rfq_drop, sorted({q.supplier_quotation for q in doc.quotes if q.supplier_quotation}),
+					   _rfq_names(doc))
+	return note
+
+
+# --------------------------------------------------------------------------- supplier / customer contact
+def set_contact(doc, field, mobile, email):
+	"""ERPNext keeps a party's mobile and email on its primary Contact and copies them back on every save, so a change
+	has to be made on the Contact. `field`: supplier_primary_contact or customer_primary_contact. Call before saving.
+	A value that was not changed here is left alone: the Contact may have been corrected in ERPNext since."""
+	name = doc.get(field)
+	if not name or not frappe.db.exists("Contact", name):
+		return
+	saved = frappe.db.get_value(doc.doctype, doc.name, ["mobile_no", "email_id"], as_dict=True)
+	c = frappe.get_doc("Contact", name)
+	changed = False
+	for value, before, table, key, flag in ((mobile, saved.mobile_no, "phone_nos", "phone", "is_primary_mobile_no"),
+											(email, saved.email_id, "email_ids", "email_id", "is_primary")):
+		if (value or "") == (before or ""):
+			continue
+		changed = True
+		rows = c.get(table)
+		old = next((r for r in rows if r.get(flag)), None)
+		same = next((r for r in rows if r.get(key) == value), None) if value else None
+		if same:
+			for r in rows:
+				r.set(flag, 1 if r is same else 0)
+		elif value and old:
+			old.set(key, value)
+		elif value:
+			c.append(table, {key: value, flag: 1})
+		elif old:
+			c.remove(old)
+	if changed:
+		c.save(ignore_permissions=True)

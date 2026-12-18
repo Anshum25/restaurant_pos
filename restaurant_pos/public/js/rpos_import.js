@@ -8,9 +8,14 @@ const API = "importer.api.";
 const MODULE_OF = { dishes: "dishes", categories: "categories", modifiers: "modifiers", stations: "stations", floors: "tables", reasons: "reasons", branches: "branches", users: "staff", suppliers: "suppliers", materials: "materials" };
 
 window.RPOSImport = {
-	// "Import" button above a list in Masters
+	// "Import" button above a list: in Masters, on the Menu and in Purchasing
 	import_button(key) {
-		return this.is_admin() && MODULE_OF[key] ? `<button class="rp-btn sm" data-imp-open="${MODULE_OF[key]}">${icon("upload")} ${__("Import")}</button>` : "";
+		return this.is_admin() && MODULE_OF[key] ? `<button class="rp-btn sm" data-a="import_open" data-m="${MODULE_OF[key]}">${icon("upload")} ${__("Import")}</button>` : "";
+	},
+	a_import_open(d) {
+		this._imp_open = d.m;
+		this._flow = null;
+		this.go_masters("import");
 	},
 	import_download(method, args) {
 		const a = document.createElement("a");

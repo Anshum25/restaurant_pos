@@ -6,8 +6,6 @@ const icon = window.rp_icon;
 const NOT_READY = () => `<p class="rp-muted">${__("Run bench migrate to finish installing delivery management.")}</p>`;
 window.RP_MASTERS = window.RP_MASTERS || [];
 window.RP_MASTERS.push({
-	group: __("Delivery"),
-	before: __("Customers"),
 	items: [["dzones", "map", __("Delivery zones"), __("Areas, charges, minimum order, promise")]],
 });
 window.RP_SETTINGS = window.RP_SETTINGS || [];

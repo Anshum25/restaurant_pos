@@ -12,7 +12,8 @@ Overrides    An outlet allowed to (RPOS Outlet > allow_menu_override) changes a 
              locally; a price change within Settings > override_max_percent is live at once, above it waits for an
              Admin. The POS, server pricing and the delivery platforms' menu all use the outlet price.
 Transfers    Inter-outlet or central-kitchen supply: Requested -> Approved -> Dispatched (Stock Entry, sending outlet ->
-             goods-in-transit warehouse) -> Received (transit -> receiving outlet); short or damaged quantities are
+             goods-in-transit warehouse, "Add to Transit") -> Received (transit -> receiving outlet, against the
+             sending entry, so ERPNext shows it In Transit until it arrives); short or damaged quantities are
              written off from transit (Material Issue) and logged as Transfer Variance. Same company only.
 Procurement  Admin sees approved material requests of every outlet as one list per item and supplier, orders them in
              one go (one purchase order per request, delivered to its outlet), sends a combined RFQ, or has the central
@@ -387,18 +388,46 @@ def _transit(o):
 	return wh
 
 
-def _se(company, purpose, lines, s_wh=None, t_wh=None, remark="", cost_center=None):
+def _is_transit(warehouse):
+	# ERPNext accepts "Add to Transit" only into a warehouse of type Transit
+	return frappe.db.get_value("Warehouse", warehouse, "warehouse_type") == "Transit"
+
+
+def _sent_rows(se_out, items):
+	"""{transfer line idx: row of the sending Stock Entry}, when that entry was posted with Add to Transit."""
+	if not se_out or not frappe.db.exists("Stock Entry", {"name": se_out, "docstatus": 1, "add_to_transit": 1}):
+		return {}
+	rows = frappe.get_all("Stock Entry Detail", filters={"parent": se_out}, fields=["name", "item_code"], order_by="idx")
+	sent = [it for it in items if flt(it.qty_sent) > 0]  # _se writes one row per line sent, in this order
+	if len(rows) != len(sent) or any(r.item_code != it.item for r, it in zip(rows, sent)):
+		return {}
+	return {it.idx: r.name for r, it in zip(rows, sent)}
+
+
+def _close_transit(se_out):
+	"""Everything sent is accounted for (arrived, or written off): what was lost must not stay "In Transit"."""
+	for r in frappe.get_all("Stock Entry Detail", filters={"parent": se_out}, fields=["name", "transfer_qty"]):
+		frappe.db.set_value("Stock Entry Detail", r.name, "transferred_qty", r.transfer_qty, update_modified=False)
+	frappe.db.set_value("Stock Entry", se_out, "per_transferred", 100, update_modified=False)
+
+
+def _se(company, purpose, lines, s_wh=None, t_wh=None, remark="", cost_center=None, to_transit=False, sent_by=None):
+	"""lines [(item, qty)] or, against the sending entry `sent_by`, [(item, qty, its row there)]."""
 	se = frappe.new_doc("Stock Entry")
 	se.stock_entry_type = purpose
 	se.purpose = purpose
 	se.company = company
 	se.posting_date = nowdate()
 	se.remarks = remark[:1000]
-	for code, qty in lines:
+	se.add_to_transit = 1 if to_transit else 0
+	if sent_by:
+		se.outgoing_stock_entry = sent_by
+	for code, qty, *row in lines:
 		if flt(qty) <= 0:
 			continue
+		link = {"against_stock_entry": sent_by, "ste_detail": row[0]} if sent_by and row and row[0] else {}
 		se.append("items", {"item_code": code, "qty": flt(qty), "s_warehouse": s_wh, "t_warehouse": t_wh, "cost_center": cost_center,
-							"uom": frappe.get_cached_value("Item", code, "stock_uom"), "conversion_factor": 1})
+							"uom": frappe.get_cached_value("Item", code, "stock_uom"), "conversion_factor": 1, **link})
 	if not se.items:
 		return None
 	se.insert(ignore_permissions=True)
@@ -501,7 +530,7 @@ def dispatch_transfer(name, lines=None):
 	a = frappe.get_doc("RPOS Outlet", doc.from_outlet)
 	transit = _as_system(_transit, a)
 	se = _as_system(_se, a.company, "Material Transfer", [(it.item, it.qty_sent) for it in doc.items], a.warehouse, transit,
-					f"Stock transfer {doc.name} to {doc.to_outlet}", a.cost_center)
+					f"Stock transfer {doc.name} to {doc.to_outlet}", a.cost_center, to_transit=_is_transit(transit))
 	if not se:
 		frappe.throw(_("Nothing to send"))
 	rates = {d.item_code: flt(d.valuation_rate or d.basic_rate) for d in se.items}
@@ -541,12 +570,18 @@ def receive_transfer(name, lines=None, note=None):
 		frappe.throw(_("Say why some stock is short or damaged"))
 	a, b = frappe.get_doc("RPOS Outlet", doc.from_outlet), frappe.get_doc("RPOS Outlet", doc.to_outlet)
 	transit = _as_system(_transit, a)
-	se_in = _as_system(_se, b.company, "Material Transfer", [(x["item"], x["qty_received"]) for x in r["lines"]], transit, b.warehouse,
-					   f"Stock transfer {doc.name} from {doc.from_outlet}", b.cost_center)
+	sent = _sent_rows(doc.stock_entry_out, doc.items)
+	if sent:  # take it from where it was sent to, even if the outlet's transit warehouse was changed since
+		transit = frappe.db.get_value("Stock Entry Detail", {"parent": doc.stock_entry_out}, "t_warehouse")
+	se_in = _as_system(_se, b.company, "Material Transfer",
+					   [(x["item"], x["qty_received"], sent.get(it.idx)) for it, x in zip(doc.items, r["lines"])], transit, b.warehouse,
+					   f"Stock transfer {doc.name} from {doc.from_outlet}", b.cost_center, sent_by=doc.stock_entry_out if sent else None)
 	se_loss = None
 	if r["variance_value"] > 0 or any(x["variance_qty"] > 0 for x in r["lines"]):
 		se_loss = _as_system(_se, a.company, "Material Issue", [(x["item"], x["variance_qty"]) for x in r["lines"]], transit, None,
 							 f"Transfer {doc.name} short / damaged: {note}", a.cost_center)
+	if sent and se_loss:
+		_close_transit(doc.stock_entry_out)
 	for it, x in zip(doc.items, r["lines"]):
 		it.qty_received, it.variance_qty, it.note = x["qty_received"], x["variance_qty"], x.get("note")
 	doc.update({"status": r["status"], "received_by": staff.name, "received_on": now_datetime(), "stock_entry_in": se_in.name if se_in else None,

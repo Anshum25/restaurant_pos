@@ -5,7 +5,18 @@ ERPNext, who approves, and what happens when something goes wrong. Modules M1–
 of every blueprint point is in [BLUEPRINT_GAP_ANALYSIS.md](BLUEPRINT_GAP_ANALYSIS.md).
 
 Roles, as they appear in the POS: **Waiter**, **Cashier**, **Kitchen**, **Manager**, **Admin**.
-"Masters" means the Masters screen of the POS (`/app/rpos`).
+"Masters" means the Masters screen of the POS (`/app/rpos`). It has nine main menus, named after ERPNext's
+modules: **Company**, **Menu**, **Selling**, **Customers**, **Buying**, **Stock**, **Staff & equipment**, **Accounts** and **Head office** (only for
+several branches). The sub-menus of a menu are tabs on its page, in the order the work is done; the bar on top (Previous / Next) leads from one to
+the next.
+
+The sidebar has nine entries: **Home** (Workflow, Command center), **Tables** (Floors & tables, Reservations), **Orders** (Live orders, Point of
+sale, Deliveries, Order register), **Kitchen** (Kitchen display, Item on / off), **Accounts** (Bills, Cash book, Due payments, Day end), **Buying &
+stock** (Requests, Purchasing, Stock count, What to order), **Menu**, **Reports** and **Setup** (Masters, Settings, Tasks & time clock). The screens
+of an entry are tabs on top of its page; each user sees only what their role may open. Quick search (Ctrl K) finds every screen by name.
+
+What the sidebar already opens is not repeated in Masters: **dishes** are under *Menu*, **floors and tables** under *Floors & tables > Edit floor*,
+**suppliers** and **raw materials** under *Purchasing*. Previous / Next passes through these screens at the right point.
 
 ---
 
@@ -33,7 +44,7 @@ Screen: **Guided flow**, first in the menu, for Managers and Admins. It opens by
 
 Settings (Settings > POS rules): *Quality check when receiving goods*, *Blind stock counts*, *Stock count variance a
 Manager can approve*, *Warn about expiry (days ahead)*.
-Per raw material (Masters > Raw materials): *Shelf life (days)*, *Days of life required on arrival*,
+Per raw material (Purchasing > Materials & stock): *Shelf life (days)*, *Days of life required on arrival*,
 *Check the temperature on arrival* + *Highest temperature allowed*.
 
 ### 3.1 Receiving goods with a quality check
@@ -128,7 +139,7 @@ Reports: Guest value & churn risk, Feedback & complaints, Coupons & campaigns.
 | Schedules | Admin | Dish or category: days + from/to (overnight allowed) | Outside its hours a dish is greyed on the POS and refused by the server. |
 | Channel prices | Admin | Dish: per channel (Dine-in, Takeaway, Delivery, QR, Online) a fixed price, a mark-up %, or *not sold here* | Priced on the server for POS, QR and platform menu pushes. |
 | Combos | Admin | Dish *is combo* + its dishes | One bill line; a kitchen ticket line at each dish's station; stock from the dishes' recipes. |
-| Prepared items | Admin / Manager | Raw material *Prepared* + batch recipe; Masters > Raw materials > **Make batch** | ERPNext Manufacture Stock Entry; the batch becomes a lot (M3). |
+| Prepared items | Admin / Manager | Raw material *Prepared* + batch recipe; Purchasing > Materials & stock > **Make batch** | ERPNext Manufacture Stock Entry; the batch becomes a lot (M3). |
 | Yield | Admin | Raw material usable yield % | The recipe editor takes the net quantity; the BOM stores the gross. |
 | Stock-based sold out | Admin (setting) | *Hide dishes when stock runs out* | Plates left are worked out from the recipe and the store; 0 greys the dish. |
 
@@ -139,9 +150,9 @@ Reports: Guest value & churn risk, Feedback & complaints, Coupons & campaigns.
 | Step | Who | Screen | What happens |
 |---|---|---|---|
 | 1 | Admin | Masters > Approvals & budgets | Approval rules per document (request / order / invoice), category and outlet: up to an amount a Manager approves, above it only an Admin. Monthly purchase budgets per category. |
-| 2 | Any buyer | Masters > **Quotations** | Items and quantities sent to several suppliers; each supplier's quote (price, lead time) is entered; the comparison shows the cheapest and fastest per line. **Award** turns the chosen lines into purchase orders. |
+| 2 | Any buyer | Masters > **Quotations** | Items and quantities sent to several suppliers; each supplier's quote (price, lead time) is entered; the comparison shows the cheapest and fastest per line. **Award** turns the chosen lines into purchase orders. In ERPNext: a Request for Quotation per request, a Supplier Quotation per supplier's prices, and the Purchase Order tied to the chosen quotation. No email is sent to suppliers. |
 | 3 | Any buyer | Purchasing > order / **Templates** | Repeat orders start from an order template (Masters > Order templates, or *Save as template* on an order). Before saving, the order is checked: approval limit, budget (blocked unless an Admin overrides with a reason) and price anomaly against recent prices. |
-| 4 | Manager | Purchasing > receive | Receiving with quality check, lots and expiry (M3 3.1). |
+| 4 | Manager | Purchasing > receive | Receiving with quality check, lots and expiry (M3 3.1). The Purchase Invoice is posted only with the supplier's invoice number and date; without them the goods still go into stock and the delivery waits under Supplier invoices. |
 | 5 | Manager | Masters > **Supplier invoices** | The supplier invoice is entered against the receipt. A duplicate number / amount from the same supplier is refused. Lines are matched to order and receipt (3-way) within the tolerances; a mismatch holds the invoice for an Admin to approve or reject. |
 | 6 | Manager | Reports | Supplier performance (on time, fill rate, QC passed, invoices matched, score); Pending orders & purchase trend. |
 
@@ -212,7 +223,7 @@ stops, price difference accepted without review.
 | 2 | Waiter / Cashier | red bar "No connection" > **Open offline till** (opens by itself when the POS is loaded offline) | Takeaway or dine-in (table, guests), dishes with portions and add-ons, notes. **Send to kitchen** prints the kitchen ticket on the till's printer. |
 | 3 | Cashier | offline till > **Pay** | Only the allowed modes; a card needs the approval code from a stand-alone terminal. A **provisional receipt** is printed (not a tax invoice; the number is `OFF-<till>-<n>`). |
 | 4 | System | — | Every ticket is kept on the till. When the server answers again, waiting tickets are sent (`offline.sync`); each is replayed once (by its ticket id) as a normal order → kitchen ticket (already marked served) → bill → payment → tax invoice. Server prices win: a higher server total is closed with an "Offline price difference" discount, extra cash collected is noted. |
-| 5 | Manager | Masters > Offline billing > **Offline tickets** | Tickets with a difference above the tolerance, or whose table had another order, show *Needs review*; failed ones (e.g. waiter without cashier rights, table missing) can be **sent again** after fixing the cause, or marked **Resolved** with what was done. |
+| 5 | Manager | Masters > Selling > **Offline tickets** | Tickets with a difference above the tolerance, or whose table had another order, show *Needs review*; failed ones (e.g. waiter without cashier rights, table missing) can be **sent again** after fixing the cause, or marked **Resolved** with what was done. |
 
 Limits: only orders started offline can be worked on offline (orders opened before the outage are on the server);
 no service charge, coupons or loyalty offline; the offline till stops after the set number of hours.

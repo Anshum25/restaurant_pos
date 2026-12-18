@@ -129,7 +129,7 @@ Everything below posts automatically when the action happens in the POS. Please 
 | Item voided after the kitchen | Stock Entry (Material Issue) from the dish recipe at stock value | 5110 Food Wastage | Stock (branch store) |
 | Wastage (spoiled, expired) | Stock Entry (Material Issue) | 5110 Food Wastage | Stock |
 | Goods received | Purchase Receipt | Stock | Stock Received But Not Billed |
-| Supplier invoice | Purchase Invoice (with supplier invoice no.) | Stock Received But Not Billed; 1410 Input VAT | Supplier (Creditors) |
+| Supplier invoice | Purchase Invoice (supplier invoice no. and date required) | Stock Received But Not Billed; 1410 Input VAT | Supplier (Creditors) |
 | Supplier payment | Payment Entry, oldest invoices first | Supplier | Bank / Cash |
 | Platform payout | Journal Entry | 1111 Bank (amount received); 5210 Commission; 1410 Input VAT on commission | Platform receivable |
 | Month-end GOSI and EOSB | Journal Entry | 5310 GOSI Expense; 5320 End of Service Expense | 2340 GOSI Payable; 2510 EOSB Provision |

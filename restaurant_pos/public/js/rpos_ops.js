@@ -519,6 +519,10 @@ window.RPOSOps = {
 			}
 			rows(__("Go to"), screens.filter((x) => hit(x[1])).slice(0, 8).map((x) =>
 				`<button class="rp-list-row qs-r" data-qn="${x[0]}">${icon(x[2])}<span class="grow"><b>${esc(x[1])}</b></span>${icon("chevron")}</button>`));
+			if (q && this.can("manage")) {
+				rows(__("Master data"), this.masters_nav().flatMap(([g, items]) => items.filter((x) => hit(x[2])).map((x) =>
+					`<button class="rp-list-row qs-r" data-qm="${x[0]}">${icon(x[1])}<span class="grow"><b>${esc(x[2])}</b> <small>${esc(g)}</small></span>${icon("chevron")}</button>`)).slice(0, 8));
+			}
 			if (q) {
 				rows(__("Dishes"), (this.boot.items || []).filter((i) => hit(i.item_name) || hit(i.item_name_ar)).slice(0, 8).map((i) =>
 					`<button class="rp-list-row qs-r" data-qd="${esc(i.name)}">${i.image ? `<img class="thumb" src="${esc(i.image)}" alt="" style="width:40px;height:30px;border-radius:6px;object-fit:cover">` : icon("book")}
@@ -549,6 +553,7 @@ window.RPOSOps = {
 		});
 		m.$.on("click", "[data-qo]", (e) => (m.close(true), this.keep_cart().then(() => this.load_order(e.currentTarget.dataset.qo))));
 		m.$.on("click", "[data-qn]", (e) => (m.close(true), this.a_nav({ s: e.currentTarget.dataset.qn })));
+		m.$.on("click", "[data-qm]", (e) => (m.close(true), this.a_nav({ s: "masters", k: e.currentTarget.dataset.qm })));
 		m.$.on("click", "[data-qd]", (e) => {
 			m.close(true);
 			if (this.screen === "order") this.a_add({ i: e.currentTarget.dataset.qd });
@@ -747,88 +752,96 @@ window.RPOSOps = {
 		show(cards.some((c) => c.i === this._set_sec) ? this._set_sec : 0);
 	},
 
-	// ================================================================== masters (second sidebar + inline lists)
-	masters_nav() {
-		const admin = this.is_admin();
-		return this.masters_extend([
-			[__("Menu"), [
-				["dishes", "book", __("Dishes"), __("Items, prices, photos")],
-				["categories", "layers", __("Categories"), __("Groups, order, colours")],
-				["modifiers", "sliders", __("Modifiers"), __("Rice choice, spice, sides")],
-				["stations", "monitor", __("Kitchen stations"), __("Where dishes are cooked")],
-			]],
-			[__("Floor & service"), [
-				["floors", "layout", __("Floors & tables"), __("Floor plans and seats")],
-				["reasons", "percent", __("Discount reasons"), __("Picked on discounts")],
-				["payments", "card", __("Payment methods"), __("Cash, Mada, cards")],
-				["cardpay", "check", __("Card payments"), __("Terminal batch, payment links")],
-				["qr", "grid", __("Table QR codes"), __("QR menu and ordering from the table")],
-			]],
-			[__("Customers"), [
-				["customers", "star", __("Customers & loyalty"), __("Profiles, history, points")],
-				["coupons", "gift", __("Coupons & vouchers"), __("Codes guests give at payment")],
-				["campaigns", "send", __("Campaigns"), __("Birthday, anniversary, win-back offers")],
-				["feedback", "star", __("Feedback & complaints"), __("Ratings and complaints to resolve")],
-			]],
-			[__("Organisation"), [
-				admin ? ["branches", "home", __("Branches"), __("Restaurants / outlets")] : null,
-				["users", "users", __("Users"), __("Admin, Manager, Staff")],
-			].filter(Boolean)],
-			[__("Purchasing"), [
-				["suppliers", "truck", __("Suppliers"), __("Who you buy from")],
-				["materials", "package", __("Raw materials"), __("Stock items and par levels")],
-				["wastage", "trash", __("Wastage"), __("Spoiled or expired stock")],
-				["stockuse", "package", __("Ingredient stock"), __("Recipe stock used by sales")],
-				["lots", "clock", __("Lots & expiry"), __("What expires soon, write off")],
-				["issues", "users", __("Staff meals & comps"), __("Food out of stock without a sale")],
-				["proccontrols", "check", __("Approvals & budgets"), __("Who approves what, monthly budgets")],
-				["quotes", "send", __("Quotations"), __("Ask suppliers, compare, order")],
-				["templates", "clipboard", __("Order templates"), __("Repeat orders in one tap")],
-				["supinvoices", "receipt", __("Supplier invoices"), __("Match invoice, order and delivery")],
-			]],
-			...(admin ? [[__("Accounts"), [
-				["opening", "clipboard", __("Opening balance"), __("Every balance on day one")],
-				["monthend", "clock", __("Month-end"), __("GOSI, end of service, VAT, Zakat, payouts")],
-				["platforms", "truck", __("Platform statements"), __("Commission check, order replay, Grubtech test")],
-			]]] : []),
-			...(admin ? [[__("Setup"), [["import", "upload", __("Import data"), __("Excel / CSV templates")]]]] : []),
-		]);
+	// ================================================================== masters (main menus on the left, their sub-menus as tabs)
+	// Only what the main sidebar does not already open: dishes (Menu), floors & tables, suppliers and raw materials
+	// (Purchasing) are not listed here. Menus follow ERPNext's modules; the tabs of a menu are in the order of work.
+	// "@..." in a chain is a sidebar screen: not a tab here, but a step of Previous / Next (see master_stages, rpos_flow.js).
+	master_groups() {
+		return [
+			["company", "home", __("Company"), __("Branches, staff logins, printers"), ["branches", "users", "printers", "import", "mdchanges"]],
+			["menu", "book", __("Menu"), __("What dishes are built from"), ["stations", "categories", "modifiers", "@dishes"]],
+			["selling", "bag", __("Selling"), __("Payment, discounts, delivery areas"), ["@floors", "qr", "payments", "reasons", "dzones", "offline"]],
+			["customers", "star", __("Customers"), __("Loyalty, offers, feedback"), ["customers", "coupons", "campaigns", "feedback"]],
+			["buying", "truck", __("Buying"), __("Approvals, quotations, invoices"), ["proccontrols", "@suppliers", "templates", "@requests", "quotes", "@orders", "supinvoices"]],
+			["stock", "package", __("Stock"), __("Expiry, wastage, staff meals"), ["@materials", "stockuse", "lots", "wastage", "issues", "@stockcount"]],
+			["staff", "users", __("Staff & equipment"), __("Roster, attendance, maintenance"), ["cktemplates", "roster", "attendance", "leave", "equipment", "maintenance", "incidents"]],
+			["accounts", "receipt", __("Accounts"), __("Opening balance to month-end"), ["opening", "obudgets", "cardpay", "platforms", "bank", "@dayend", "monthend"]],
+			["outlets", "layers", __("Head office"), __("Only for several branches"), ["hierarchy", "publications", "omenu", "centralbuy", "transfers"]],
+		];
 	},
-	// Screens added by other files: window.RP_MASTERS.push({ group, items: (ctx) => [[key, icon, title, desc] | null], before? })
-	// Each key opens this["master_" + key]($body). A group that already exists gets the items added to its end.
-	masters_extend(nav) {
-		(window.RP_MASTERS || []).forEach((g) => {
-			const items = (typeof g.items === "function" ? g.items(this) : g.items).filter(Boolean);
-			if (!items.length) return;
-			const have = nav.find(([name]) => name === g.group);
-			if (have) return have[1].push(...items);
-			const at = g.before ? nav.findIndex(([name]) => name === g.before) : -1;
-			nav.splice(at < 0 ? nav.length : at, 0, [g.group, items]);
-		});
-		return nav;
+	// every master this user may open: [[key, icon, title, description]]
+	// Other files add theirs with window.RP_MASTERS.push({ items: [...] | (ctx) => [... | null] }). Each key opens
+	// this["master_" + key]($body); name it in a chain of master_groups, otherwise it is listed under "Other".
+	master_items() {
+		const admin = this.is_admin();
+		return [
+			["categories", "layers", __("Categories"), __("Groups, order, colours")],
+			["modifiers", "sliders", __("Modifiers"), __("Rice choice, spice, sides")],
+			["stations", "monitor", __("Kitchen stations"), __("Where dishes are cooked")],
+			["reasons", "percent", __("Discount reasons"), __("Picked on discounts")],
+			["payments", "card", __("Payment methods"), __("Cash, Mada, cards")],
+			["cardpay", "check", __("Card payments"), __("Terminal batch, payment links")],
+			["qr", "grid", __("Table QR codes"), __("QR menu and ordering from the table")],
+			["customers", "star", __("Customers & loyalty"), __("Profiles, history, points")],
+			["coupons", "gift", __("Coupons & vouchers"), __("Codes guests give at payment")],
+			["campaigns", "send", __("Campaigns"), __("Birthday, anniversary, win-back offers")],
+			["feedback", "star", __("Feedback & complaints"), __("Ratings and complaints to resolve")],
+			admin && ["branches", "home", __("Branches"), __("Restaurants / outlets")],
+			["users", "users", __("Users"), __("Admin, Manager, Staff")],
+			["wastage", "trash", __("Wastage"), __("Spoiled or expired stock")],
+			["stockuse", "package", __("Ingredient stock"), __("Recipe stock used by sales")],
+			["lots", "clock", __("Lots & expiry"), __("What expires soon, write off")],
+			["issues", "users", __("Staff meals & comps"), __("Food out of stock without a sale")],
+			["proccontrols", "check", __("Approvals & budgets"), __("Who approves what, monthly budgets")],
+			["quotes", "send", __("Quotations"), __("Ask suppliers, compare, order")],
+			["templates", "clipboard", __("Order templates"), __("Repeat orders in one tap")],
+			["supinvoices", "receipt", __("Supplier invoices"), __("Match invoice, order and delivery")],
+			admin && ["opening", "clipboard", __("Opening balance"), __("Every balance on day one")],
+			admin && ["monthend", "clock", __("Month-end"), __("GOSI, end of service, VAT, Zakat, payouts")],
+			admin && ["platforms", "truck", __("Platform statements"), __("Commission check, order replay, Grubtech test")],
+			admin && ["import", "upload", __("Import data"), __("Excel / CSV templates")],
+			...(window.RP_MASTERS || []).flatMap((g) => (typeof g.items === "function" ? g.items(this) : g.items)),
+		].filter(Boolean);
+	},
+	// the main menus on the Masters screen: [[title, its tabs, key, icon, description]]
+	masters_nav() {
+		const items = this.master_items();
+		const groups = this.master_groups();
+		const placed = new Set(groups.flatMap((g) => g[4]));
+		groups.push(["other", "more", __("Other"), "", items.map((x) => x[0]).filter((k) => !placed.has(k))]);
+		return groups.map(([key, ic, title, desc, chain]) => [title, chain.map((k) => items.find((x) => x[0] === k)).filter(Boolean), key, ic, desc])
+			.filter(([, list]) => list.length);
 	},
 	async go_masters(key) {
-		const $c = this.shell("masters", __("Masters"), __("Master data for {0}", [this.boot.outlet.outlet_name]));
 		const nav = this.masters_nav();
+		const keys = nav.flatMap(([, items]) => items).map((x) => x[0]);
+		const open = [key, this._mkey].find((k) => keys.includes(k)) || keys[0];
+		if (!this._flow) this.flow_master(open); // before shell(), which draws the step bar
+		const $c = this.shell("masters", __("Masters"), __("Master data for {0}", [this.boot.outlet.outlet_name]));
 		$c.html(`<div class="rp-msplit"><aside class="rp-msub">
 			<div class="rp-msub-h"><span class="ic">${icon("grid")}</span><span><b>${__("Master data")}</b><small>${__("Configuration & staff")}</small></span></div>
-			${nav.map(([g, items]) => `<div class="rp-msub-g">${esc(g)}</div>${items.map(([k, ic, t, d]) => `<button class="rp-msub-i" data-mk="${k}"><span class="ic">${icon(ic)}</span>
-				<span class="grow"><b>${t}</b><small>${esc(d)}</small></span><span class="cnt" data-cnt="${k}"></span>${icon("chevron", "chev")}</button>`).join("")}`).join("")}
+			${nav.map(([g, , gk, gic, gd]) => `<button class="rp-msub-i" data-mg="${gk}"><span class="ic">${icon(gic)}</span>
+				<span class="grow"><b>${esc(g)}</b><small>${esc(gd)}</small></span>${icon("chevron", "chev")}</button>`).join("")}
 			</aside><section class="rp-mpane"></section></div>`);
-		$c.on("click", "[data-mk]", (e) => {
-			if (this.flow_end) this.flow_end();
-			this.open_master(e.currentTarget.dataset.mk);
+		const go = (k) => {
+			this.flow_master(k);
+			this.open_master(k);
+		};
+		// a menu opens on the tab used last in it
+		$c.on("click", "[data-mg]", (e) => {
+			const menu = nav.find((x) => x[2] === e.currentTarget.dataset.mg);
+			const last = (this._mtab || {})[menu[2]];
+			go(menu[1].some((x) => x[0] === last) ? last : menu[1][0][0]);
 		});
-		this.open_master(key || this._mkey || "dishes");
+		$c.on("click", "[data-mk]", (e) => go(e.currentTarget.dataset.mk));
+		this.open_master(open);
 		this.masters_counts();
 	},
 	masters_counts() {
-		const $c = this.$root;
 		this.call("backoffice.get_masters_summary", {}, false).then((r) => {
 			const n = r.counts;
-			const map = { dishes: n.dishes, categories: n.categories, modifiers: n.modifiers, stations: n.stations, floors: n.tables,
-				reasons: n.reasons, payments: n.payments, branches: n.branches, users: n.users, suppliers: n.suppliers, materials: n.materials };
-			Object.entries(map).forEach(([k, v]) => $c.find(`[data-cnt="${k}"]`).text(v));
+			this._mcnt = { categories: n.categories, modifiers: n.modifiers, stations: n.stations, reasons: n.reasons, payments: n.payments, branches: n.branches, users: n.users };
+			Object.entries(this._mcnt).forEach(([k, v]) => this.$root.find(`[data-cnt="${k}"]`).text(v));
 		});
 	},
 	back_to(key, fallback) {
@@ -836,31 +849,30 @@ window.RPOSOps = {
 		else fallback();
 	},
 	open_master(key) {
+		const menu = this.masters_nav().find(([, items]) => items.some((x) => x[0] === key));
+		if (!menu) return;
+		const [title, tabs, mk] = menu;
 		this._mkey = key;
-		const item = this.masters_nav().flatMap(([, items]) => items).find((x) => x[0] === key);
-		if (!item) return;
-		this.$root.find(".rp-msub-i").each((i, el) => { el.classList.toggle("on", el.dataset.mk === key); });
+		this._mtab = { ...this._mtab, [mk]: key };
+		const item = tabs.find((x) => x[0] === key);
+		const cnt = this._mcnt || {};
+		this.$root.find(".rp-msub-i").each((i, el) => { el.classList.toggle("on", el.dataset.mg === mk); });
 		// a fresh element every time, so handlers from the previous list never stack up
 		const $pane = this.$root.find(".rp-mpane");
-		$pane.html(`<div class="rp-mpane-h"><b>${item[2]}</b><small>${esc(item[3])}</small><span class="grow"></span>${this.import_button(key)}</div>`);
-		$pane.find("[data-imp-open]").on("click", (e) => {
-			this._imp_open = e.currentTarget.dataset.impOpen;
-			this.open_master("import");
-		});
+		$pane.html(`<div class="rp-mpane-h"><b>${esc(title)}</b><small>${esc(item[3])}</small><span class="grow"></span>${this.import_button(key)}</div>
+			<div class="rp-mtabs" role="tablist">${tabs.map(([k, , t, d]) => `<button role="tab" aria-selected="${k === key}" data-mk="${k}" title="${esc(d)}">${t}<span class="cnt" data-cnt="${k}">${cnt[k] ?? ""}</span></button>`).join("")}</div>`);
+		const tab = $pane.find('[aria-selected="true"]')[0];
+		if (tab) tab.parentNode.scrollLeft = tab.offsetLeft - tab.parentNode.offsetLeft - 40; // a phone shows only some of the tabs
 		const $body = $(`<div class="rp-mpane-b"></div>`).appendTo($pane);
 		const fn = {
-			dishes: () => this.go_menu($body),
 			users: () => this.go_users($body),
 			categories: () => this.master_categories($body),
 			modifiers: () => this.master_modifiers($body),
 			stations: () => this.master_stations($body),
-			floors: () => this.master_floors($body),
 			reasons: () => this.master_reasons($body),
 			payments: () => this.master_payments($body),
 			cardpay: () => this.master_cardpay($body),
 			branches: () => this.master_branches($body),
-			suppliers: () => this.master_suppliers($body),
-			materials: () => this.master_materials($body),
 			opening: () => this.master_opening($body),
 			monthend: () => this.master_monthend($body),
 			wastage: () => this.master_wastage($body),
@@ -943,25 +955,6 @@ window.RPOSOps = {
 			this.open_master("stations");
 		});
 	},
-	async master_floors($b) {
-		const tables = await this.call("get_tables", {}, false);
-		const floors = this.boot.floors || [];
-		this.m_wrap($b, `<span class="grow"></span><button class="rp-btn" data-newf>${icon("layers")} ${__("New floor")}</button><button class="rp-btn primary" data-plan>${icon("move")} ${__("Open floor editor")}</button>`,
-			`<table class="rp-tbl"><thead><tr><th>${__("Floor")}</th><th>${__("Section")}</th><th class="r">${__("Tables")}</th><th class="r">${__("Seats")}</th><th>${__("Tables on this floor")}</th><th></th></tr></thead><tbody>
-			${floors.map((f) => {
-				const t = tables.filter((x) => x.floor === f.name);
-				return `<tr><td><b>${esc(f.floor_name)}</b>${f.floor_name_ar ? ` <span class="ar rp-muted">${esc(f.floor_name_ar)}</span>` : ""}</td><td class="rp-muted">${esc(f.section || "")}</td>
-					<td class="r">${t.length}</td><td class="r">${t.reduce((s, x) => s + (x.capacity || 0), 0)}</td>
-					<td class="rp-muted">${t.slice(0, 18).map((x) => esc(x.table_name)).join(", ")}${t.length > 18 ? " ..." : ""}</td>
-					<td class="r"><button class="rp-btn sm" data-ef="${esc(f.name)}">${icon("edit")}</button> <button class="rp-btn sm" data-lay="${esc(f.name)}">${icon("move")} ${__("Layout")}</button></td></tr>`;
-			}).join("") || `<tr><td colspan="6" class="rp-empty">${__("No floors yet")}</td></tr>`}</tbody></table>`);
-		$b.on("click", "[data-newf]", () => this.floor_form(null));
-		$b.on("click", "[data-ef]", (e) => this.floor_form(floors.find((f) => f.name === e.currentTarget.dataset.ef)));
-		$b.on("click", "[data-plan], [data-lay]", (e) => {
-			if (e.currentTarget.dataset.lay) this.floor = e.currentTarget.dataset.lay;
-			this.go_tables().then(() => this.a_edit_layout());
-		});
-	},
 	async master_reasons($b) {
 		const rows = await this.call("backoffice.list_reasons", {}, false);
 		const admin = this.is_admin();
@@ -991,41 +984,6 @@ window.RPOSOps = {
 				<td>${r.disabled ? `<span class="rp-badge">${__("Closed")}</span>` : `<span class="rp-badge ok">${__("Open")}</span>`}${r.name === res.default ? ` <span class="rp-badge info">${__("Default")}</span>` : ""}</td></tr>`).join("")}</tbody></table>`);
 		$b.on("click", "[data-new]", () => this.branch_form({}, res.companies));
 		$b.on("click", "tr[data-b]", (e) => this.branch_form(res.rows.find((r) => r.name === e.currentTarget.dataset.b), res.companies));
-	},
-	async master_suppliers($b) {
-		const rows = await this.call("purchasing.list_suppliers", {}, false);
-		const admin = this.is_admin();
-		this.m_wrap($b, `<div class="rp-searchbox" style="width:260px">${icon("search")}<input class="rp-input m-q" placeholder="${__("Search suppliers")}"></div><span class="grow"></span>${admin ? `<button class="rp-btn primary" data-new>${icon("plus")} ${__("Add supplier")}</button>` : ""}`, `<div class="m-list"></div>`);
-		const draw = (q = "") => $b.find(".m-list").html(`<table class="rp-tbl"><thead><tr><th>${__("Supplier")}</th><th>${__("Group")}</th><th>${__("Mobile")}</th><th>${__("Email")}</th><th>${__("VAT number")}</th></tr></thead><tbody>
-			${rows.filter((r) => !q || r.supplier_name.toLowerCase().includes(q.toLowerCase())).map((r) => `<tr class="${admin ? "click" : ""}" data-sup="${esc(r.name)}"><td><b>${esc(r.supplier_name)}</b></td><td>${esc(r.supplier_group || "")}</td><td>${esc(r.mobile_no || "")}</td><td>${esc(r.email_id || "")}</td><td>${esc(r.tax_id || "")}</td></tr>`).join("")}</tbody></table>`);
-		draw();
-		$b.on("input", ".m-q", (e) => draw(e.target.value));
-		$b.on("click", "[data-new]", () => this.supplier_form({}));
-		if (admin) $b.on("click", "tr[data-sup]", (e) => this.supplier_form(rows.find((r) => r.name === e.currentTarget.dataset.sup)));
-	},
-	async master_materials($b) {
-		const rows = await this.call("purchasing.list_materials", {}, false);
-		const admin = this.is_admin();
-		this.m_wrap($b, `<div class="rp-searchbox" style="width:260px">${icon("search")}<input class="rp-input m-q" placeholder="${__("Search materials")}"></div><span class="grow"></span>${admin ? `<button class="rp-btn primary" data-new>${icon("plus")} ${__("Add material")}</button>` : ""}`, `<div class="m-list"></div>`);
-		const draw = (q = "") => $b.find(".m-list").html(`<table class="rp-tbl"><thead><tr><th>${__("Material")}</th><th>${__("Category")}</th><th>${__("Unit")}</th><th class="r">${__("On hand")}</th><th class="r">${__("Par level")}</th><th class="r">${__("Last rate")}</th><th>${__("Supplier")}</th><th></th></tr></thead><tbody>
-			${rows.filter((r) => !q || `${r.item_name} ${r.item_name_ar || ""} ${r.category || ""}`.toLowerCase().includes(q.toLowerCase())).map((r) => `<tr class="${admin ? "click" : ""}" data-mat="${esc(r.name)}"><td><b>${esc(r.item_name)}</b>${r.item_name_ar ? ` <span class="ar rp-muted">${esc(r.item_name_ar)}</span>` : ""}
-					${r.is_prepared ? ` <span class="rp-badge warn">${__("Prepared")}</span>` : ""}${Number(r.yield_percent) > 0 && Number(r.yield_percent) < 100 ? ` <small class="rp-muted">${__("{0}% usable", [this.num(r.yield_percent, 0)])}</small>` : ""}</td>
-				<td>${esc(r.category || "")}</td><td>${esc(r.uom || "")}</td><td class="r">${r.low ? `<span class="rp-badge bad">${this.num(r.on_hand, 2)}</span>` : this.num(r.on_hand, 2)}</td><td class="r">${this.num(r.par_level, 2)}</td><td class="r">${this.fmt(r.last_rate)}</td><td class="rp-muted">${esc(r.supplier_name || "")}</td>
-				<td class="r">${r.is_prepared ? `<button class="rp-btn sm" data-batch="${esc(r.name)}">${icon("plus")} ${__("Make batch")}</button>` : ""}</td></tr>`).join("")}</tbody></table>`);
-		draw();
-		$b.on("input", ".m-q", (e) => draw(e.target.value));
-		// cook a batch of a prepared item: Manufacture Stock Entry (ingredients out, prepared item in), menu_rules.produce
-		$b.on("click", "[data-batch]", async (e) => {
-			e.stopPropagation();
-			const r = rows.find((x) => x.name === e.currentTarget.dataset.batch);
-			const n = await this.text_prompt(__("How many batches of {0} were made? One batch = {1} {2}", [r.item_name, this.num(r.batch_qty, 3), r.uom || ""]), "1");
-			if (!n || !(Number(n) > 0)) return;
-			const res = await this.call("menu_rules.produce", { material: r.name, batches: Number(n) });
-			this.toast(__("{0} {1} of {2} added to stock ({3})", [this.num(res.qty, 3), r.uom || "", r.item_name, res.stock_entry]));
-			this.open_master("materials");
-		});
-		$b.on("click", "[data-new]", () => this.material_form({}));
-		if (admin) $b.on("click", "tr[data-mat]", (e) => this.material_form(rows.find((r) => r.name === e.currentTarget.dataset.mat)));
 	},
 	modifier_form(g) {
 		const opts = g.options.map((o) => ({ ...o }));

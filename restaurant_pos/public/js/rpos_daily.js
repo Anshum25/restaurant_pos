@@ -1,4 +1,4 @@
-// Restaurant POS portal: daily operations. Tools hub, live orders, deliveries, item on/off, order register, cash book,
+// Restaurant POS portal: daily operations. Live orders, deliveries, item on/off, order register, cash book,
 // due payments, day end, stock count and purchase suggestions. Mixed into the RPOS class (see page/rpos/rpos.js).
 // Server side: restaurant_pos/operations.py and restaurant_pos/stock_ops.py.
 (function () {
@@ -14,13 +14,6 @@ function style_once() {
 	const st = document.createElement("style");
 	st.id = "rp-daily-css";
 	st.textContent = `
-		.rp-hub { display: grid; gap: 22px; }
-		.rp-hub h3 { margin: 0 0 10px; font-size: 14px; color: var(--text-2); }
-		.rp-hubrow { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
-		.rp-hubrow button { display: flex; gap: 12px; align-items: center; text-align: start; padding: 14px; border-radius: var(--radius-md); border: 1px solid var(--border-cream); background: var(--surface); color: var(--text); }
-		.rp-hubrow button:hover { background: var(--state-hover); border-color: var(--border-red); }
-		.rp-hubrow .ic { display: grid; place-items: center; flex: 0 0 38px; block-size: 38px; border-radius: var(--radius-sm); background: var(--surface-cream); color: var(--icon-strong); }
-		.rp-hubrow b { display: block; font-size: 14px; } .rp-hubrow small { color: var(--text-3); }
 		.rp-live { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; align-items: start; }
 		.rp-lcard { display: flex; flex-direction: column; border-radius: var(--radius-md); background: var(--surface); border: 1px solid var(--border-strong); border-block-start: 4px solid var(--st-new-dot); overflow: hidden; }
 		.rp-lcard.Preparing { border-block-start-color: var(--st-cook-dot); } .rp-lcard.Ready { border-block-start-color: var(--st-ready-dot); }
@@ -94,42 +87,6 @@ window.RPOSDaily = {
 	// "12 min", "3 h", "5 days"
 	age(mins) {
 		return mins < 120 ? `${mins} ${__("min")}` : mins < 2880 ? `${Math.floor(mins / 60)} ${__("h")}` : __("{0} days", [Math.floor(mins / 1440)]);
-	},
-
-	// ================================================================== tools hub
-	go_hub() {
-		const $b = this.daily_shell("hub", __("All tools"));
-		const groups = [
-			[__("Start here"), [["pipeline", "flow", __("Workflow"), __("Setup, selling, buying and stock, step by step"), "manage"]]],
-			[__("Serve guests"), [
-				["live", "flame", __("Live orders"), __("What is open and how far it is"), "order"],
-				["floor", "layout", __("Floors & tables"), __("Seat, move and merge"), "order"],
-				["pos", "bag", __("New takeaway"), __("Counter order"), "order"],
-				["reservations", "clock", __("Reservations"), __("Bookings and arrivals"), "order"],
-				["deliveries", "truck", __("Deliveries"), __("Riders and drop-offs"), "order"],
-				["itemswitch", "slash", __("Item on / off"), __("Pause dishes for a few hours"), "kitchen"],
-			]],
-			[__("Handle money"), [
-				["orders", "list", __("Order register"), __("Search and export every order"), "pay"],
-				["bills", "receipt", __("Bills"), __("Reprint and refund"), "pay"],
-				["cashbook", "package", __("Cash book"), __("Expenses, withdrawals, top-ups"), "pay"],
-				["dues", "user", __("Due payments"), __("Collect bills on account"), "pay"],
-				["dayend", "lock", __("Day end"), __("Check, close and review days"), "manage"],
-			]],
-			[__("Run the back office"), [
-				["stockcount", "layers", __("Stock count"), __("Count, compare, approve"), "manage"],
-				["reorder", "refresh", __("What to order"), __("Suggestions from real usage"), "manage"],
-				["purchasing", "bag", __("Purchasing"), __("Orders and receiving"), "manage"],
-				["requests", "clipboard", __("Requests"), __("Material requests"), "manage"],
-				["menu", "book", __("Menu"), __("Dishes, recipes and prices"), "manage"],
-				["tasks", "check", __("Tasks & time clock"), __("Checklists, clock in and out"), "any"],
-				["reports", "chart", __("Reports"), __("Sales, stock, tax and audit"), "manage"],
-			]],
-		];
-		$b.html(`<div class="rp-hub">${groups.map(([g, list]) => {
-			const vis = list.filter((x) => this.can(x[4]));
-			return vis.length ? `<section><h3>${g}</h3><div class="rp-hubrow">${vis.map(([s, ic, t, d]) => `<button data-a="nav" data-s="${s}"><span class="ic">${icon(ic)}</span><span><b>${t}</b><small>${d}</small></span></button>`).join("")}</div></section>` : "";
-		}).join("")}</div>`);
 	},
 
 	// ================================================================== live orders

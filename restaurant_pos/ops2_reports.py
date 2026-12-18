@@ -372,7 +372,7 @@ def _r_outlet_rollup(o, f, t, fv=None):
 			 "rows": [[names.get(r["outlet"]), *((meta.get(r["outlet"]) or {}).get(k) or "" for k in ("brand", "region", "area_zone")),
 					   *line("", dict(r, outlets=1))[2:]] for r in sorted(rows, key=lambda r: -r["sales"])]},
 		],
-		"note": _("Group outlets under Masters > Head office. The outlet filter of every report also offers a brand, region or zone. "
+		"note": _("Group outlets under Masters > Brands, regions & zones. The outlet filter of every report also offers a brand, region or zone. "
 				  "Voids from the audit log; purchases are orders placed in the period."),
 	}
 

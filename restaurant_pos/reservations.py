@@ -58,7 +58,7 @@ def _pe(o, customer, amount, mode, payment_type, reference, remark):
 		"paid_from": debtors if payment_type == "Receive" else acc, "paid_to": acc if payment_type == "Receive" else debtors,
 		"paid_from_account_currency": cur, "paid_to_account_currency": cur, "paid_amount": flt(amount, 2), "received_amount": flt(amount, 2),
 		"source_exchange_rate": 1, "target_exchange_rate": 1, "reference_no": (reference or remark)[:140], "reference_date": nowdate(),
-		"remarks": remark[:500], "cost_center": o.cost_center,
+		"custom_remarks": 1, "remarks": remark[:500], "cost_center": o.cost_center,
 	})
 	pe.insert(ignore_permissions=True)
 	pe.submit()

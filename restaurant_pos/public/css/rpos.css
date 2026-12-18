@@ -623,6 +623,18 @@ body.rp-resizing * { cursor: col-resize !important; }
 .rp-msub-i.on .ic { background: var(--rp-brand); color: #fff; }
 .rp-msub-i.on b { color: var(--rp-brand-2); }
 .rp-msub-i.on .chev { opacity: 1; color: var(--rp-brand); }
+/* Masters: the sub-menus of a main menu */
+.rp-mtabs { display: flex; flex: none; gap: 4px; margin-top: 8px; padding-inline: 20px; border-bottom: 1px solid var(--rp-line); overflow-x: auto; scrollbar-width: none; }
+.rp-mtabs::-webkit-scrollbar { display: none; }
+.rp-mtabs button { flex: none; min-height: 44px; padding: 8px 12px; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--rp-ink-2); font-weight: 500; white-space: nowrap; }
+.rp-mtabs button:hover { color: var(--rp-ink); }
+.rp-mtabs button:focus-visible { outline: 2px solid var(--rp-brand); outline-offset: -2px; }
+.rp-mtabs button:is([aria-selected="true"], [aria-current]) { border-bottom-color: var(--action, var(--rp-brand)); color: var(--text-red, var(--rp-brand-2)); font-weight: 600; }
+/* the screens of a sidebar entry, under the top bar */
+.rp-ntabs { margin-top: 0; padding-inline: 12px; background: var(--surface, var(--rp-surface)); }
+.rp-ntabs:empty { display: none; }
+.rp-mtabs .cnt { margin-inline-start: 6px; font-size: 12px; color: var(--rp-muted); }
+.rp-putools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .rp-mpane { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .rp-mpane-h { display: flex; align-items: baseline; gap: 10px; padding: 14px 20px 0; }
 .rp-mpane-h b { font-size: 18px; }
@@ -1179,6 +1191,7 @@ body.rp-resizing * { cursor: col-resize !important; }
 .rpos.rp-phone .rp-msub { flex: none; display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; padding: 8px 12px; border-inline-end: 0; border-bottom: 1px solid var(--rp-line); scrollbar-width: none; }
 .rpos.rp-phone .rp-msub::-webkit-scrollbar { display: none; }
 .rpos.rp-phone .rp-msub-h, .rpos.rp-phone .rp-msub-g, .rpos.rp-phone .rp-msub-i small, .rpos.rp-phone .rp-msub-i .chev { display: none; }
+.rpos.rp-phone .rp-mtabs { padding-inline: 12px; }
 .rpos.rp-phone .rp-msub-i { flex: none; width: auto; margin: 0; padding-block: 6px; padding-inline: 6px 12px; gap: 8px; border: 1px solid var(--rp-line); border-radius: 999px; white-space: nowrap; }
 .rpos.rp-phone .rp-msub-i .ic { width: 30px; height: 30px; border-radius: 50%; }
 .rpos.rp-phone .rp-msub-i .ic .rp-ic { width: 16px; height: 16px; }

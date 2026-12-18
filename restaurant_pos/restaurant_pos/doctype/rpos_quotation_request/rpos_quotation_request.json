@@ -20,7 +20,8 @@
   "quotes",
   "sb_n",
   "notes",
-  "purchases"
+  "purchases",
+  "erp_rfqs"
  ],
  "fields": [
   {
@@ -103,13 +104,20 @@
    "fieldtype": "Small Text",
    "label": "Purchase orders",
    "read_only": 1
+  },
+  {
+   "fieldname": "erp_rfqs",
+   "fieldtype": "Small Text",
+   "label": "ERPNext Request for Quotation",
+   "read_only": 1,
+   "no_copy": 1
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 0,
  "istable": 0,
  "links": [],
- "modified": "2026-12-17 18:00:00.000000",
+ "modified": "2026-12-18 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Quotation Request",

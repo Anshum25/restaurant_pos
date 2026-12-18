@@ -75,6 +75,17 @@ def _selling(o):
 	}
 
 
+def _uninvoiced(o):
+	"""Deliveries in stock whose Purchase Invoice waits for the supplier's invoice (one that does not match included)."""
+	mismatch = _n("RPOS Supplier Invoice", outlet=o.name, status="Mismatch")
+	if not (cint(o.get("post_purchase_invoice")) or cint(_settings().get("invoice_match"))):
+		return mismatch
+	waiting = frappe.db.sql("""select count(*) from `tabRPOS Purchase Delivery` d join `tabRPOS Purchase` p on p.name=d.parent
+		where d.parenttype='RPOS Purchase' and p.outlet=%s and p.status != 'Cancelled' and ifnull(d.purchase_receipt, '') != ''
+		and ifnull(d.purchase_invoice, '') = ''""", o.name)[0][0]
+	return max(mismatch, waiting)
+
+
 def _buying(o):
 	open_po = ["in", ["Ordered", "Partly Received"]]
 	return {
@@ -82,7 +93,7 @@ def _buying(o):
 		"purchasing": _live(_n("RPOS Purchase", outlet=o.name, status=open_po)),
 		# ordered goods that should have arrived by today
 		"receive": _wait(_n("RPOS Purchase", outlet=o.name, status=open_po, expected_date=["<=", nowdate()])),
-		"supinvoices": _wait(_n("RPOS Supplier Invoice", outlet=o.name, status="Mismatch")),
+		"supinvoices": _wait(_uninvoiced(o)),
 		"stockcount": _wait(_n("RPOS Stock Count", outlet=o.name, status="Pending Approval")),
 	}
 

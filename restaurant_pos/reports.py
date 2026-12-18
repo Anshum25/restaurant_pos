@@ -53,7 +53,7 @@ REPORTS = {
 	"checklists": ("Checklist completion", MANAGER, "kitchen", None),
 	"attendance": ("Attendance, lateness & roster", MANAGER, "kitchen", None),
 	"maintenance": ("Maintenance & incidents", MANAGER, "kitchen", None),
-	"outlet_rollup": ("Outlets by brand, region & zone", ADMIN, "sales", "Group outlets in Masters > Head office"),
+	"outlet_rollup": ("Outlets by brand, region & zone", ADMIN, "sales", "Group outlets in Masters > Brands, regions & zones"),
 	"transfers": ("Stock transfers & central kitchen", MANAGER, "inventory", None),
 	"master_changes": ("Master-data change history", ADMIN, "audit", None),
 	"platform_reconciliation": ("Platform commission check", ADMIN, "online", "Import statements in Masters > Month-end"),

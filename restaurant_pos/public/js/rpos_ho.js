@@ -12,8 +12,6 @@ const badge = (s) => (s ? `<span class="rp-badge ${BADGE[s] || ""}">${esc(__(s))
 
 window.RP_MASTERS = window.RP_MASTERS || [];
 window.RP_MASTERS.push({
-	group: __("Head office"),
-	before: __("Staff operations"),
 	items: (ctx) => [
 		ctx.is_admin() ? ["hierarchy", "layers", __("Brands, regions & zones"), __("Group outlets, central kitchen")] : null,
 		ctx.is_admin() ? ["publications", "send", __("Menu publishing"), __("Send the central menu to outlets")] : null,

@@ -792,6 +792,9 @@ def _customers(ctx, rec):
 			doc.update(extra)
 			if mobile and not cur.mobile_no:
 				doc.mobile_no = mobile
+			from restaurant_pos.erp_sync import set_contact
+
+			set_contact(doc, "customer_primary_contact", doc.mobile_no, doc.email_id)
 			doc.save(ignore_permissions=True)
 		else:
 			name = _new_customer(label, h.get("customer_type", "Individual"), mobile, h.get("email"), h.get("vat_number"))

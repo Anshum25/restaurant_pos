@@ -31,6 +31,10 @@ def before_install():
 
 def after_install():
 	ensure_roles()
+	try:
+		ensure_erp_fields()
+	except Exception:
+		frappe.log_error(title="Restaurant POS: ERPNext reference fields skipped")
 	frappe.db.savepoint("rpos_auto_setup")
 	try:
 		auto_setup()
@@ -48,9 +52,22 @@ def after_install():
 def after_migrate():
 	ensure_roles()
 	try:
+		ensure_erp_fields()
+	except Exception:
+		frappe.log_error(title="Restaurant POS: ERPNext reference fields skipped")
+	try:
 		ensure_eatapp()
 	except Exception:
 		frappe.log_error(title="Restaurant POS: Eat App setup skipped")
+
+
+def ensure_erp_fields():
+	"""Reference back to the POS on ERPNext documents that have no field for it (safe to run repeatedly)."""
+	from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+
+	create_custom_fields({"Stock Reconciliation": [{
+		"fieldname": "rpos_stock_count", "label": "POS Stock Count", "fieldtype": "Data",
+		"insert_after": "purpose", "read_only": 1, "no_copy": 1, "in_standard_filter": 1}]}, update=True)
 
 
 def ensure_eatapp():

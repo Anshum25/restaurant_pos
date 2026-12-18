@@ -1124,6 +1124,7 @@ window.RPOSBack = {
 			const key = e.currentTarget.dataset.rk;
 			this.$root.find(".rp-reports").removeClass("rail-open");
 			if (key === this._rp.key) return;
+			if (this.flow_end) this.flow_end();
 			this._rp.key = key;
 			const r = (this._rp_list || []).find((x) => x.key === key);
 			if (r) this._rp.dept = r.group;

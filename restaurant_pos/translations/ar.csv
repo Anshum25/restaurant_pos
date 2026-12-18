@@ -3117,3 +3117,125 @@ Tasks & time clock,المهام وتسجيل الدوام
 To hand in,المطلوب تسليمه
 expense above {0},مصروف أعلى من {0}
 {0} handed in for {1} deliveries,تم تسليم {0} عن {1} توصيلات
+Set up once,الإعداد لمرة واحدة
+Head office,المكتب الرئيسي
+"Who you are and the rules everyone works by: company details, outlets, policies and opening balances.",من أنت والقواعد التي يعمل بها الجميع: بيانات الشركة والفروع والسياسات والأرصدة الافتتاحية.
+Company details,بيانات الشركة
+"Name, address, VAT and CR numbers on every receipt",الاسم والعنوان والرقم الضريبي والسجل التجاري على كل إيصال
+Every restaurant you run,كل مطعم تديره
+"Brands, regions & zones",العلامات والمناطق والنطاقات
+Only if you run several outlets,فقط إذا كنت تدير عدة فروع
+"Shifts, discounts and manager approvals",الورديات والخصومات وموافقات المدير
+Purchase approvals & budgets,موافقات الشراء والميزانيات
+Who may approve how much,من يوافق وعلى أي مبلغ
+Opening balances,الأرصدة الافتتاحية
+What you had and owed on day one,ما كان لديك وما عليك في اليوم الأول
+Outlet setup,إعداد الفرع
+"The place and the people: where guests sit, where food is cooked, who works and how guests pay.",المكان والأشخاص: أين يجلس الضيوف وأين يُطهى الطعام ومن يعمل وكيف يدفع الضيوف.
+Staff and permissions,الموظفون والصلاحيات
+A login and a role for each person,حساب دخول ودور لكل شخص
+Printers & display,الطابعات والشاشات
+"Kitchen, bar and receipt printers",طابعات المطبخ والمشروبات والإيصالات
+Roster,جدول الدوام
+Weekly shifts per staff,الورديات الأسبوعية لكل موظف
+Checklists,قوائم المهام
+"Opening, closing, cleaning, hygiene tasks",مهام الفتح والإغلاق والتنظيف والنظافة الصحية
+Menu and pricing,القائمة والأسعار
+"What you sell and what it costs you. With recipes, every sale takes its ingredients out of stock.",ما تبيعه وما يكلفك. مع الوصفات، تخصم كل عملية بيع مكوناتها من المخزون.
+Groups on the order screen,المجموعات في شاشة الطلب
+"Dishes, variants & combos",الأطباق والأحجام والوجبات المجمّعة
+"Names, photos, prices per channel",الأسماء والصور والأسعار لكل قناة
+Open a dish to add its ingredients,افتح طبقًا لإضافة مكوناته
+VAT on sales,ضريبة القيمة المضافة على المبيعات
+Run Saudi setup to add the 15% VAT,شغّل الإعداد السعودي لإضافة ضريبة 15%
+Outlet menu & prices,قائمة الفرع وأسعاره
+A different price or dish in one outlet,سعر أو طبق مختلف في فرع واحد
+Every order,كل طلب
+Order acquisition,استقبال الطلبات
+"Where orders come from: tables, counter, QR code, kiosk, website and delivery apps. They all reach the same kitchen.",من أين تأتي الطلبات: الطاولات والكاونتر ورمز QR وجهاز الخدمة الذاتية والموقع وتطبيقات التوصيل. كلها تصل إلى المطبخ نفسه.
+Seat guests and take dine-in orders,أجلس الضيوف وخذ الطلبات المحلية
+Takeaway and delivery orders,طلبات السفري والتوصيل
+From the delivery apps and the website,من تطبيقات التوصيل والموقع
+Table QR codes,رموز QR للطاولات
+QR menu and ordering from the table,قائمة QR والطلب من الطاولة
+Connect delivery apps,ربط تطبيقات التوصيل
+"HungerStation, Jahez, Keeta",هنقرستيشن، جاهز، كيتا
+POS processing,معالجة الطلب في نقطة البيع
+"Check the order, give only the discounts you allow and send it to the kitchen. Prices and VAT are worked out for you.",راجع الطلب وامنح الخصومات المسموح بها فقط وأرسله إلى المطبخ. تُحسب الأسعار والضريبة تلقائيًا.
+Orders on hold,طلبات معلّقة
+Finish or cancel them,أكملها أو ألغها
+Coupons & vouchers,الكوبونات والقسائم
+Codes guests give at payment,رموز يقدمها الضيوف عند الدفع
+Kitchen execution,تنفيذ المطبخ
+Tickets go to the right station by themselves. Watch what is late.,تصل التذاكر إلى المحطة الصحيحة تلقائيًا. راقب المتأخر منها.
+Tickets being cooked,تذاكر قيد التحضير
+Ticket printing,طباعة التذاكر
+Which station prints where,أي محطة تطبع وأين
+Kitchen ticket times,أوقات تذاكر المطبخ
+How long dishes really take,المدة الفعلية لتحضير الأطباق
+Fulfilment,التسليم
+"Serve the table, hand over the takeaway bag or send the rider.",قدّم للطاولة أو سلّم الطلب السفري أو أرسل المندوب.
+Ready to serve,جاهز للتقديم
+Cooked and waiting to be taken out,مطهو وبانتظار التقديم
+Delivery zones,مناطق التوصيل
+"Areas, charges, minimum order, promise",المناطق والرسوم والحد الأدنى ووقت التوصيل
+Money and stock,المال والمخزون
+Financial settlement,التسوية المالية
+"Open the shift, collect the money, then close the day. The invoice is made when the bill is paid.",افتح الوردية وحصّل المبالغ ثم أغلق اليوم. تصدر الفاتورة عند دفع الحساب.
+Cashier shift,وردية الكاشير
+"Open in the morning, count and close at night",افتحها صباحًا وعُدّ النقد وأغلقها ليلًا
+Bills to collect,فواتير للتحصيل
+Printed but not paid yet,مطبوعة ولم تُدفع بعد
+Card payments,مدفوعات البطاقات
+"Terminal batch, payment links",دفعة الجهاز وروابط الدفع
+Inventory and procurement,المخزون والمشتريات
+"Sales take ingredients out by recipe. Count, record waste, order what is short and receive it.",تخصم المبيعات المكونات حسب الوصفة. اجرد وسجّل الهدر واطلب الناقص واستلمه.
+Ingredient stock,مخزون المكونات
+Sales whose ingredients were not taken out,مبيعات لم تُخصم مكوناتها
+Material requests to approve,طلبات مواد بانتظار الموافقة
+"Sales and purchases post by themselves. Your part is to match what came in and went out, then close the month.",تُرحَّل المبيعات والمشتريات تلقائيًا. دورك مطابقة الداخل والخارج ثم إغلاق الشهر.
+Supplier invoices,فواتير الموردين
+"Match invoice, order and delivery",مطابقة الفاتورة والطلب والتوريد
+Bank reconciliation,التسوية البنكية
+"Statement, matching, unmatched",الكشف والمطابقة وغير المطابق
+Platform statements,كشوف المنصات
+Check the delivery apps' commission,تحقق من عمولة تطبيقات التوصيل
+The figures to declare,الأرقام المطلوب إقرارها
+Grow,النمو
+Customer retention,الحفاظ على العملاء
+"Know your guests, answer complaints and bring them back.",اعرف ضيوفك وعالج شكاواهم وأعدهم إليك.
+Customers & loyalty,العملاء والولاء
+"Profiles, history, points",الملفات والسجل والنقاط
+Feedback & complaints,التقييمات والشكاوى
+Ratings and complaints to resolve,تقييمات وشكاوى بحاجة إلى حل
+Campaigns,الحملات
+"Birthday, anniversary, win-back offers",عروض الميلاد والذكرى واستعادة العملاء
+Guest retention,عودة الضيوف
+How many guests come back,كم ضيفًا يعود
+Business intelligence,ذكاء الأعمال
+"Read the numbers, then go back to the stage that needs work.",اقرأ الأرقام ثم عد إلى المرحلة التي تحتاج إلى عمل.
+Today at a glance,اليوم في لمحة
+Sales summary,ملخص المبيعات
+"By day, hour, order type and payment",حسب اليوم والساعة ونوع الطلب والدفع
+Profit & loss,الأرباح والخسائر
+What is left after every cost,ما يتبقى بعد كل التكاليف
+Which dishes earn and which do not,أي الأطباق مربح وأيها لا
+Staff performance,أداء الموظفين
+Sales per person,المبيعات لكل موظف
+Day-end close & head-office summary,إغلاق اليوم وملخص المكتب الرئيسي
+Closed days and their open points,الأيام المغلقة ونقاطها المفتوحة
+Guided flow,المسار الموجّه
+{0} of {1},{0} من {1}
+{0} now,{0} الآن
+To do,مطلوب
+Optional,اختياري
+All clear,لا شيء معلّق
+Your restaurant is set up,مطعمك جاهز
+Setup: {0} of {1} done,الإعداد: اكتمل {0} من {1}
+Nothing is waiting. Pick any stage to open its screens.,لا شيء بانتظارك. اختر أي مرحلة لفتح شاشاتها.
+Do this now,نفّذ الآن
+Continue setup,متابعة الإعداد
+Stages,المراحل
+Previous,السابق
+Start here,ابدأ من هنا
+"Every stage in order, with what is left to do",كل المراحل بالترتيب مع ما تبقّى

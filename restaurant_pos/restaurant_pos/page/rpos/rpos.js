@@ -27,9 +27,9 @@ frappe.pages["rpos"].on_page_load = function (wrapper) {
 	const rp_build = window._version_number;
 	window._version_number = `${rp_build}-${frappe.boot.rpos_asset_v || moment().format("YYYYMMDDHH")}`;
 	frappe.require(
-		["/assets/restaurant_pos/css/rpos.css", ...RP_THEME_CSS, "/assets/restaurant_pos/js/rpos_menu_rules.js", "/assets/restaurant_pos/js/rpos_back.js", "/assets/restaurant_pos/js/rpos_ops.js", "/assets/restaurant_pos/js/rpos_import.js", "/assets/restaurant_pos/js/rpos_opening.js", "/assets/restaurant_pos/js/rpos_eatapp.js", "/assets/restaurant_pos/js/rpos_moyasar.js", "/assets/restaurant_pos/js/rpos_ksa.js", "/assets/restaurant_pos/js/rpos_stock.js", "/assets/restaurant_pos/js/rpos_cash.js", "/assets/restaurant_pos/js/rpos_guest.js", "/assets/restaurant_pos/js/rpos_crm.js", "/assets/restaurant_pos/js/rpos_daily.js", "/assets/restaurant_pos/js/rpos_inv.js", "/assets/restaurant_pos/js/rpos_proc.js", "/assets/restaurant_pos/js/rpos_fin.js", "/assets/restaurant_pos/js/rpos_dlv.js", "/assets/restaurant_pos/js/rpos_staffops.js", "/assets/restaurant_pos/js/rpos_ho.js", "/assets/restaurant_pos/js/rpos_kds.js", "/assets/restaurant_pos/js/rpos_offline.js", "/assets/restaurant_pos/js/rpos-fx.js"],
+		["/assets/restaurant_pos/css/rpos.css", ...RP_THEME_CSS, "/assets/restaurant_pos/js/rpos_menu_rules.js", "/assets/restaurant_pos/js/rpos_back.js", "/assets/restaurant_pos/js/rpos_ops.js", "/assets/restaurant_pos/js/rpos_import.js", "/assets/restaurant_pos/js/rpos_opening.js", "/assets/restaurant_pos/js/rpos_eatapp.js", "/assets/restaurant_pos/js/rpos_moyasar.js", "/assets/restaurant_pos/js/rpos_ksa.js", "/assets/restaurant_pos/js/rpos_stock.js", "/assets/restaurant_pos/js/rpos_cash.js", "/assets/restaurant_pos/js/rpos_guest.js", "/assets/restaurant_pos/js/rpos_crm.js", "/assets/restaurant_pos/js/rpos_daily.js", "/assets/restaurant_pos/js/rpos_inv.js", "/assets/restaurant_pos/js/rpos_proc.js", "/assets/restaurant_pos/js/rpos_fin.js", "/assets/restaurant_pos/js/rpos_dlv.js", "/assets/restaurant_pos/js/rpos_staffops.js", "/assets/restaurant_pos/js/rpos_ho.js", "/assets/restaurant_pos/js/rpos_kds.js", "/assets/restaurant_pos/js/rpos_flow.js", "/assets/restaurant_pos/js/rpos_offline.js", "/assets/restaurant_pos/js/rpos-fx.js"],
 		() => {
-			Object.assign(RPOS.prototype, window.RPOSBack || {}, window.RPOSOps || {}, window.RPOSImport || {}, window.RPOSOpening || {}, window.RPOSEatApp || {}, window.RPOSMoyasar || {}, window.RPOSKsa || {}, window.RPOSStock || {}, window.RPOSCash || {}, window.RPOSGuest || {}, window.RPOSCrm || {}, window.RPOSDaily || {}, window.RPOSInv || {}, window.RPOSProc || {}, window.RPOSFin || {}, window.RPOSDlv || {}, window.RPOSStaffOps || {}, window.RPOSHO || {}, window.RPOSKds || {}, window.RPOSOffline || {});
+			Object.assign(RPOS.prototype, window.RPOSBack || {}, window.RPOSOps || {}, window.RPOSImport || {}, window.RPOSOpening || {}, window.RPOSEatApp || {}, window.RPOSMoyasar || {}, window.RPOSKsa || {}, window.RPOSStock || {}, window.RPOSCash || {}, window.RPOSGuest || {}, window.RPOSCrm || {}, window.RPOSDaily || {}, window.RPOSInv || {}, window.RPOSProc || {}, window.RPOSFin || {}, window.RPOSDlv || {}, window.RPOSStaffOps || {}, window.RPOSHO || {}, window.RPOSKds || {}, window.RPOSFlow || {}, window.RPOSOffline || {});
 			wrapper.rpos = new RPOS(wrapper);
 		}
 	);
@@ -145,6 +145,7 @@ const RP_ICONS = {
 	layers: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
 	grid: '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>',
 	chevron: '<polyline points="9 18 15 12 9 6"/>',
+	flow: '<circle cx="5" cy="5" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M7.5 5H15a3.5 3.5 0 0 1 0 7H9a3.5 3.5 0 0 0 0 7h7.5"/>',
 	moon: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
 };
 const icon = (n, cls = "") => `<svg class="rp-ic rp-i-${n} ${cls}" viewBox="0 0 24 24" aria-hidden="true">${RP_ICONS[n] || ""}</svg>`;
@@ -157,6 +158,7 @@ window.RPOS_V = RPOS_V;
 // Sidebar: screen, label, icon, permission
 // Sidebar groups: [group, [[screen, label, icon, permission, badge key]]]
 const RP_NAV = [
+	[__("Start here"), [["pipeline", __("Guided flow"), "flow", "manage"]]],
 	[__("Service"), [
 		["dashboard", __("Command center"), "grid", "manage"],
 		["hub", __("All tools"), "more", "order"],
@@ -501,6 +503,11 @@ class RPOS {
 		return (rules[what] || []).includes(this.role());
 	}
 	home() {
+		if (this._after_setup && this.can("manage")) {
+			// the outlet was just created: the guided flow shows what to set up next
+			this._after_setup = false;
+			return this.go_pipeline();
+		}
 		if (this.can("manage")) return this.go_dashboard();
 		return this.can("order") ? this.go_tables() : this.go_kitchen();
 	}
@@ -646,6 +653,7 @@ class RPOS {
 			item_group: $("#rs-group").val(),
 		});
 		this.toast(__("Setup complete"));
+		this._after_setup = true;
 		this.$root.css("grid-template-columns", "");
 		this.load_boot();
 	}
@@ -662,7 +670,7 @@ class RPOS {
 		const page_icon = { dashboard: "grid", floor: "layout", order: "bag", kitchen: "monitor", bills: "receipt", menu: "book", requests: "clipboard",
 			purchasing: "truck", reports: "chart", masters: "layers", users: "users", settings: "sliders", reservations: "clock",
 			hub: "more", live: "flame", deliveries: "truck", itemswitch: "slash", orders: "list", cashbook: "package", dues: "user", dayend: "lock",
-			stockcount: "layers", reorder: "refresh" }[screen] || "grid";
+			stockcount: "layers", reorder: "refresh", pipeline: "flow" }[screen] || "grid";
 		this.$root.html(`<nav class="rp-side"></nav><div class="rp-side-bg" data-a="close_nav"></div><div class="rp-main">
 			${counter ? this.counter_head(title, acts) : `<header class="rp-head">
 				<div class="rp-head-l"><button class="rp-btn ghost icon rp-burger" data-a="collapse" title="${__("Menu")}">${icon("list")}</button>
@@ -676,11 +684,12 @@ class RPOS {
 					<span class="rp-today rp-prayer"></span>
 				</div>
 			</header>`}
-			<div class="rp-prayerbar"></div><section class="rp-content"></section></div>`);
+			<div class="rp-prayerbar"></div><div class="rp-flowbar"></div><section class="rp-content"></section></div>`);
 		this.render_side();
 		this.render_head_status();
 		this.render_head_prayer();
 		this.render_prayer_bar && this.render_prayer_bar();
+		this.render_flow_bar && this.render_flow_bar();
 		if (!this._prayer_timer && this.render_prayer_bar) this._prayer_timer = setInterval(() => this.render_prayer_bar(), 30000);
 		return this.$root.find(".rp-content");
 	}
@@ -787,6 +796,7 @@ class RPOS {
 		}
 	}
 	async a_nav(d) {
+		if (!d.flow) this._flow = null; // left the guided flow: no step bar on the next screen
 		this.$root.removeClass("rp-navopen");
 		if (this.screen === "order" && this.dirty && (this.cart.length || this.order.name)) await this.save(false);
 		const go = {

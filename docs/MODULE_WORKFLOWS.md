@@ -9,6 +9,26 @@ Roles, as they appear in the POS: **Waiter**, **Cashier**, **Kitchen**, **Manage
 
 ---
 
+## Guided flow (the 12-stage pipeline)
+
+Screen: **Guided flow**, first in the menu, for Managers and Admins. It opens by itself after the first-time setup.
+
+| Phase | Stages |
+|---|---|
+| Set up once | 1 Head office, 2 Outlet setup, 3 Menu and pricing |
+| Every order | 4 Order acquisition, 5 POS processing, 6 Kitchen execution, 7 Fulfilment |
+| Money and stock | 8 Financial settlement, 9 Inventory and procurement, 10 Accounting |
+| Grow | 11 Customer retention, 12 Business intelligence |
+
+- The stages can be opened in any order. Each lists its steps, and every step opens the real screen.
+- *To do* = needed before opening (counted in the setup progress). *Optional* = the restaurant works without it.
+  *Waiting* / *late* = work for somebody now.
+- A bar on the opened screen leads to the next step, the previous one, or back to the flow. It disappears when the
+  user picks something else from the menu.
+- A step the user's role may not open is not shown.
+
+---
+
 ## M3 Inventory control
 
 Settings (Settings > POS rules): *Quality check when receiving goods*, *Blind stock counts*, *Stock count variance a

@@ -815,7 +815,10 @@ window.RPOSOps = {
 			${nav.map(([g, items]) => `<div class="rp-msub-g">${esc(g)}</div>${items.map(([k, ic, t, d]) => `<button class="rp-msub-i" data-mk="${k}"><span class="ic">${icon(ic)}</span>
 				<span class="grow"><b>${t}</b><small>${esc(d)}</small></span><span class="cnt" data-cnt="${k}"></span>${icon("chevron", "chev")}</button>`).join("")}`).join("")}
 			</aside><section class="rp-mpane"></section></div>`);
-		$c.on("click", "[data-mk]", (e) => this.open_master(e.currentTarget.dataset.mk));
+		$c.on("click", "[data-mk]", (e) => {
+			if (this.flow_end) this.flow_end();
+			this.open_master(e.currentTarget.dataset.mk);
+		});
 		this.open_master(key || this._mkey || "dishes");
 		this.masters_counts();
 	},

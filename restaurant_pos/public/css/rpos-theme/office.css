@@ -1,0 +1,75 @@
+/* Back office: folding sidebar groups, office top bar, tools page and reports catalogue.
+   Logical properties only, so Arabic (RTL) mirrors on its own. */
+
+/* ---------------------------------------------------------------- sidebar tree */
+.rp-side { overflow: hidden; }
+.rp-navtree { flex: 1 1 auto; min-block-size: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; margin-inline: -4px; padding-inline: 4px; scrollbar-width: thin; }
+.rp-side .rp-nav { flex: none; }
+.rp-side .rp-nav .t { flex: 1; min-inline-size: 0; text-align: start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rp-navgh .chev { inline-size: 14px !important; block-size: 14px !important; color: var(--text-3); transition: transform 0.18s ease; }
+.rp-navg.open .rp-navgh .chev { transform: rotate(90deg); }
+.rp-navgh .rp-dotn { margin-inline-start: 0 !important; }
+.rp-navg.here > .rp-navgh { color: var(--text-red); }
+.rp-navsub { display: none; flex-direction: column; gap: 1px; margin-block: 2px 4px; margin-inline-start: 18px; padding-inline-start: 8px; border-inline-start: 1px solid var(--border); }
+.rp-navg.open .rp-navsub { display: flex; }
+.rp-side .rp-nav.sub { padding-block: 6px; font-size: 13px; }
+.rp-side .rp-nav.sub .rp-ic { inline-size: 16px; block-size: 16px; }
+.rp-ntag { flex: none; padding: 1px 6px; border-radius: 6px; background: var(--action); color: #fff; font-size: 9.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; line-height: 15px; }
+.rp-nav.on .rp-ntag { background: var(--surface); color: var(--text-red); }
+.rp-qlh { display: flex; align-items: center; justify-content: space-between; margin-block-start: 8px; border-block-start: 1px solid var(--border); }
+.rp-qladd { display: inline-flex; align-items: center; gap: 3px; border: 0; background: transparent; color: var(--text-red); font-size: 12px; font-weight: 600; padding: 2px 4px; border-radius: 6px; }
+.rp-qladd .rp-ic { inline-size: 13px; block-size: 13px; }
+.rp-qladd:hover { background: var(--state-hover); }
+.rp-qlpick { display: grid; gap: 2px; max-block-size: 60vh; overflow-y: auto; }
+.rp-qlpick .qs-g { margin-block: 10px 2px; font-size: 12px; font-weight: 700; color: var(--text-3); }
+.rp-qlpick .rp-check { display: flex; align-items: center; gap: 8px; padding: 6px 4px; }
+
+/* icons-only sidebar: groups become single icons, their lists stay folded */
+.rpos.rp-collapsed:not(.rp-counter):not(.rp-phone) .rp-navsub,
+.rpos.rp-collapsed:not(.rp-counter):not(.rp-phone) .rp-navgh .chev,
+.rpos.rp-collapsed:not(.rp-counter):not(.rp-phone) .rp-ntag,
+.rpos.rp-collapsed:not(.rp-counter):not(.rp-phone) .rp-qladd { display: none !important; }
+.rpos.rp-collapsed:not(.rp-counter):not(.rp-phone) .rp-qlh { block-size: 10px; padding: 0; font-size: 0; }
+.rpos.rp-collapsed:not(.rp-counter):not(.rp-phone) .rp-navg.here > .rp-navgh { background: var(--surface-red-soft); }
+
+/* ---------------------------------------------------------------- office top bar */
+.rp-ohead .rp-billbtn { gap: 6px; }
+.rp-ohead .rp-bell { position: relative; }
+.rp-ohead .rp-bell .n { position: absolute; inset-block-start: 2px; inset-inline-end: 2px; min-inline-size: 16px; block-size: 16px; padding: 0 4px; border-radius: 8px; background: var(--action); color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; }
+.rp-ohead .rp-bell .n:empty { display: none; }
+@media (max-width: 1280px) { .rp-ohead .rp-billbtn span { display: none; } }
+
+/* ---------------------------------------------------------------- tools page */
+.rp-hubwrap { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 22px; align-items: start; }
+.rp-hubrecent { position: sticky; inset-block-start: 0; padding: 14px; border-radius: var(--radius-md); border: 1px solid var(--border-cream); background: var(--surface); }
+.rp-hubrecent h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 14px; color: var(--text-2); }
+.rp-hubrecent .rp-list-row { inline-size: 100%; }
+@media (max-width: 1100px) { .rp-hubwrap { grid-template-columns: 1fr; } .rp-hubrecent { position: static; order: -1; } }
+
+/* ---------------------------------------------------------------- reports catalogue */
+.rp-rlist { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 18px; align-items: start; }
+.rp-rlcats { position: sticky; inset-block-start: 0; display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: var(--radius-md); border: 1px solid var(--border-cream); background: var(--surface); }
+.rp-rlcats button { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-2); text-align: start; font-weight: 500; }
+.rp-rlcats button .grow { flex: 1; }
+.rp-rlcats button small { color: var(--text-3); font-weight: 600; }
+.rp-rlcats button:hover { background: var(--state-hover); }
+.rp-rlcats button.on { background: var(--surface-red-soft); color: var(--text-red); font-weight: 600; }
+.rp-rlist .rp-toolbar { margin-block-end: 14px; }
+.rp-rlist .rp-searchbox { display: flex; align-items: center; gap: 8px; max-inline-size: 420px; flex: 1; }
+.rp-rlgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.rp-rlcard { display: flex; flex-direction: column; gap: 6px; padding: 14px; border-radius: var(--radius-md); border: 1px solid var(--border-cream); background: var(--surface); cursor: pointer; }
+.rp-rlcard:hover, .rp-rlcard:focus-visible { border-color: var(--border-red); background: var(--state-hover); }
+.rp-rlcard .h { display: flex; align-items: flex-start; gap: 8px; }
+.rp-rlcard .h b { flex: 1; font-size: 14px; }
+.rp-rlcard p { margin: 0; color: var(--text-2); font-size: 12.5px; line-height: 1.45; flex: 1; }
+.rp-rlcard small { color: var(--text-3); font-size: 11.5px; }
+.rp-rlcard .star { display: grid; place-items: center; inline-size: 28px; block-size: 28px; margin: -4px; border: 0; border-radius: 50%; background: transparent; color: var(--text-3); }
+.rp-rlcard .star:hover { background: var(--surface-cream); }
+.rp-rlcard .star.on { color: #e0a100; }
+.rp-rlcard .star.on .rp-ic { fill: currentColor; }
+@media (max-width: 900px) {
+	.rp-rlist { grid-template-columns: 1fr; }
+	.rp-rlcats { position: static; flex-direction: row; overflow-x: auto; }
+	.rp-rlcats button { flex: none; white-space: nowrap; }
+}
+.rp-side .rp-nav { inline-size: 100%; min-inline-size: 0; }

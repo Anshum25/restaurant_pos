@@ -987,6 +987,7 @@ window.RPOSBack = {
 				<div class="rp-scroll rp-pad rp-rscroll" style="flex:1"><div class="rp-rbody"></div></div></section></div>`);
 		this.report_nav();
 		this.report_filters();
+		this.render_side(); // the asked-for report may not be open to this role: mark the one shown
 		// pick a report
 		$c.on("click", "[data-rk]", (e) => {
 			const key = e.currentTarget.dataset.rk;
@@ -997,6 +998,7 @@ window.RPOSBack = {
 			if (r) this._rp.dept = r.group;
 			this._rp.recent = [key, ...this._rp.recent.filter((k) => k !== key)].slice(0, 8);
 			this.rp_pref("rpos_rrecent", this._rp.recent, true);
+			this.render_side();
 			this.report_nav();
 			this.report_filters();
 			this.load_report();

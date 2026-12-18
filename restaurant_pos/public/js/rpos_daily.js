@@ -97,44 +97,116 @@ window.RPOSDaily = {
 	},
 
 	// ================================================================== tools hub
+	// the tools page: every operation as a tile, grouped like a POS back office, with the pages used last on the side
 	go_hub() {
 		const $b = this.daily_shell("hub", __("All tools"));
+		const T = (s, ic, t, d, p, k) => ({ s, ic, t, d, p, k });
 		const groups = [
-			[__("Serve guests"), [
-				["live", "flame", __("Live orders"), __("What is open and how far it is"), "order"],
-				["floor", "layout", __("Floors & tables"), __("Seat, move and merge"), "order"],
-				["pos", "bag", __("New takeaway"), __("Counter order"), "order"],
-				["reservations", "clock", __("Reservations"), __("Bookings and arrivals"), "order"],
-				["deliveries", "truck", __("Deliveries"), __("Riders and drop-offs"), "order"],
-				["itemswitch", "slash", __("Item on / off"), __("Pause dishes for a few hours"), "kitchen"],
+			[__("Orders & billing"), [
+				T("pos", "bag", __("New order"), __("Billing screen for takeaway"), "order"),
+				T("live", "flame", __("Live orders"), __("What is open and how far it is"), "order"),
+				T("orders", "list", __("All orders"), __("Search and export every order"), "pay"),
+				T("online", "truck", __("Online orders"), __("Accept or reject aggregator orders"), "order"),
+				T("kitchen", "monitor", __("KOT"), __("Kitchen tickets and their status"), "kitchen"),
+				T("floor", "layout", __("Floors & tables"), __("Seat, move and merge"), "order"),
+				T("reservations", "clock", __("Reservations"), __("Bookings and arrivals"), "order"),
+				T("deliveries", "truck", __("Deliveries"), __("Riders and drop-offs"), "order"),
+				T("bills", "receipt", __("Bills"), __("Reprint, modify and refund"), "pay"),
 			]],
-			[__("Handle money"), [
-				["orders", "list", __("Order register"), __("Search and export every order"), "pay"],
-				["bills", "receipt", __("Bills"), __("Reprint and refund"), "pay"],
-				["cashbook", "package", __("Cash book"), __("Expenses, withdrawals, top-ups"), "pay"],
-				["dues", "user", __("Due payments"), __("Collect bills on account"), "pay"],
-				["dayend", "lock", __("Day end"), __("Check, close and review days"), "manage"],
+			[__("Payments & finance"), [
+				T("dues", "user", __("Due payment settlement"), __("Collect bills on account"), "pay"),
+				T("cashbook", "package", __("Expenses & withdrawals"), __("Cash book, top-ups, payouts"), "pay"),
+				T("dayend", "lock", __("Day end"), __("Check, close and review days"), "manage"),
+				T("masters", "card", __("Payment methods"), __("Cash, Mada, cards, wallets"), "manage", "payments"),
+				T("masters", "check", __("Card payments"), __("Terminal batch, payment links"), "manage", "cardpay"),
+				T("reports", "chart", __("Profit & loss"), __("Sales, costs and margin"), "admin", "pnl"),
 			]],
-			[__("Customers (CRM)"), [
-				["customers", "user", __("Customers & loyalty"), __("Profiles, history, points"), "manage"],
-				["coupons", "gift", __("Coupons & vouchers"), __("Codes guests give at payment"), "manage"],
-				["campaigns", "send", __("Campaigns"), __("Birthday, anniversary, win-back offers"), "manage"],
-				["feedback", "star", __("Feedback & complaints"), __("Ratings and complaints to resolve"), "manage"],
+			[__("Menu & inventory"), [
+				T("menu", "book", __("Menu"), __("Dishes, recipes and prices"), "manage"),
+				T("itemswitch", "slash", __("Item on / off"), __("Pause dishes for a few hours"), "kitchen"),
+				T("invhome", "package", __("Inventory dashboard"), __("Closing, low stock, what to buy"), "manage"),
+				T("stockcount", "layers", __("Available stock"), __("Count, compare, approve"), "manage"),
+				T("reorder", "refresh", __("Smart purchase orders"), __("Suggestions from real usage"), "manage"),
+				T("purchasing", "bag", __("Purchases"), __("Orders and receiving"), "manage"),
+				T("requests", "clipboard", __("Requests"), __("Material requests"), "manage"),
+				T("reports", "percent", __("Recipe costing"), __("Cost and margin of each dish"), "admin", "recipe_cost"),
 			]],
-			[__("Run the back office"), [
-				["stockcount", "layers", __("Stock count"), __("Count, compare, approve"), "manage"],
-				["reorder", "refresh", __("What to order"), __("Suggestions from real usage"), "manage"],
-				["purchasing", "bag", __("Purchasing"), __("Orders and receiving"), "manage"],
-				["requests", "clipboard", __("Requests"), __("Material requests"), "manage"],
-				["menu", "book", __("Menu"), __("Dishes, recipes and prices"), "manage"],
-				["reports", "chart", __("Reports"), __("Sales, stock, tax and audit"), "manage"],
-				["masters", "layers", __("Masters"), __("Configuration & staff"), "manage"],
+			[__("Customers & marketing"), [
+				T("customers", "user", __("Customers & loyalty"), __("Profiles, history, points"), "manage"),
+				T("coupons", "gift", __("Coupons & vouchers"), __("Codes guests give at payment"), "manage"),
+				T("campaigns", "send", __("Campaigns"), __("Birthday, anniversary, win-back offers"), "manage"),
+				T("feedback", "star", __("Feedback & complaints"), __("Ratings and complaints to resolve"), "manage"),
+			]],
+			[__("Reports & management"), [
+				T("home", "home", __("Dashboard"), __("Sales, items, leakage, today"), "manage"),
+				T("reportlist", "chart", __("All reports"), __("Sales, stock, tax and audit"), "manage"),
+				T("masters", "layers", __("Masters"), __("Configuration & staff"), "manage"),
+				T("masters", "users", __("Users & staff"), __("Admin, Manager, Staff"), "manage", "users"),
+				T("settings", "sliders", __("Settings"), __("Outlet, printing, taxes"), "admin"),
 			]],
 		];
-		$b.html(`<div class="rp-hub">${groups.map(([g, list]) => {
-			const vis = list.filter((x) => this.can(x[4]));
-			return vis.length ? `<section><h3>${g}</h3><div class="rp-hubrow">${vis.map(([s, ic, t, d]) => `<button data-a="nav" data-s="${s}"><span class="ic">${icon(ic)}</span><span><b>${t}</b><small>${d}</small></span></button>`).join("")}</div></section>` : "";
-		}).join("")}</div>`);
+		const all = groups.flatMap(([, l]) => l);
+		const tile = (x) => `<button data-a="nav" data-s="${x.s}" ${x.k ? `data-k="${x.k}"` : ""}><span class="ic">${icon(x.ic)}</span><span><b>${x.t}</b><small>${x.d}</small></span></button>`;
+		const recent = this.nav_pref("rpos_navrecent", []).map((id) => all.find((x) => (x.k ? `${x.s}:${x.k}` : x.s) === id)).filter((x) => x && this.can(x.p)).slice(0, 6);
+		$b.html(`<div class="rp-hubwrap"><div class="rp-hub">${groups.map(([g, list]) => {
+			const vis = list.filter((x) => this.can(x.p));
+			return vis.length ? `<section><h3>${g}</h3><div class="rp-hubrow">${vis.map(tile).join("")}</div></section>` : "";
+		}).join("")}</div>
+		<aside class="rp-hubrecent"><h3>${icon("clock")} ${__("Recently used")}</h3>
+			${recent.length ? recent.map((x) => `<button class="rp-list-row" data-a="nav" data-s="${x.s}" ${x.k ? `data-k="${x.k}"` : ""}>${icon(x.ic)}<span class="grow"><b>${x.t}</b></span>${icon("chevron")}</button>`).join("")
+				: `<p class="rp-muted">${__("Pages you open show up here.")}</p>`}</aside></div>`);
+	},
+
+	// ================================================================== reports catalogue
+	// every report as a card, grouped on the left; the star keeps it under Favourites (same list as the report screen)
+	async go_reportlist() {
+		const $b = this.daily_shell("reportlist", __("Reports"));
+		this._rl = this._rl || { cat: "fav", q: "" };
+		const res = await this.call("reports.report_list", {}, false);
+		if (this.screen !== "reportlist") return;
+		const list = (res && res.reports) || [];
+		const fav = () => this.nav_pref("rpos_rfav", []);
+		const cats = [];
+		list.forEach((r) => cats.some((c) => c.key === r.group) || cats.push({ key: r.group, title: r.group_title }));
+		if (this._rl.cat === "fav" && !fav().some((k) => list.some((r) => r.key === k))) this._rl.cat = "all";
+		const draw = () => {
+			const f = fav();
+			const q = this._rl.q.toLowerCase().trim();
+			const n = (c) => (c === "fav" ? list.filter((r) => f.includes(r.key)).length : c === "all" ? list.length : list.filter((r) => r.group === c).length);
+			// a search looks through every report, whatever category is picked
+			const rows = q ? list.filter((r) => `${r.title} ${r.desc || ""} ${r.group_title}`.toLowerCase().includes(q))
+				: list.filter((r) => (this._rl.cat === "fav" ? f.includes(r.key) : this._rl.cat === "all" || r.group === this._rl.cat));
+			$b.find(".rp-rlcats").html([["fav", __("Favourite"), "star"], ["all", __("All restaurant"), "grid"], ...cats.map((c) => [c.key, c.title, "chart"])]
+				.map(([k, t, ic]) => `<button class="${this._rl.cat === k && !q ? "on" : ""}" data-rc="${esc(k)}">${icon(ic)}<span class="grow">${esc(t)}</span><small>${n(k)}</small></button>`).join(""));
+			$b.find(".rp-rlgrid").html(rows.length ? rows.map((r) => `<div class="rp-rlcard" data-open="${esc(r.key)}" tabindex="0" role="button">
+				<div class="h"><b>${esc(r.title)}</b>${r.is_new ? `<span class="rp-ntag">${__("New")}</span>` : ""}
+					<button class="star ${f.includes(r.key) ? "on" : ""}" data-star="${esc(r.key)}" title="${__("Favourite")}" aria-pressed="${f.includes(r.key)}">${icon("star")}</button></div>
+				<p>${esc(r.desc || r.hint || "")}</p><small>${esc(r.group_title)}${r.source === "erpnext" ? " · ERPNext" : ""}</small></div>`).join("")
+				: empty("star", this._rl.cat === "fav" ? __("Star a report to keep it here") : __("No report matches")));
+		};
+		$b.html(`<div class="rp-rlist"><aside class="rp-rlcats"></aside><section>
+			<div class="rp-toolbar"><label class="rp-searchbox">${icon("search")}<input class="rp-input rl-q" type="search" placeholder="${__("Search reports")}" value="${esc(this._rl.q)}"></label></div>
+			<div class="rp-rlgrid"></div></section></div>`);
+		draw();
+		$b.on("input", ".rl-q", (e) => ((this._rl.q = e.target.value), draw()));
+		$b.on("click", "[data-rc]", (e) => {
+			this._rl.cat = e.currentTarget.dataset.rc;
+			this._rl.q = "";
+			$b.find(".rl-q").val("");
+			draw();
+		});
+		$b.on("click", "[data-star]", (e) => {
+			e.stopPropagation();
+			const k = e.currentTarget.dataset.star;
+			const f = fav();
+			this.nav_save("rpos_rfav", f.includes(k) ? f.filter((x) => x !== k) : [k, ...f]);
+			draw();
+		});
+		$b.on("click keydown", "[data-open]", (e) => {
+			if (e.type === "keydown" && (e.key !== "Enter" || e.target !== e.currentTarget)) return;
+			if ($(e.target).closest("[data-star]").length) return;
+			this.a_nav({ s: "reports", k: e.currentTarget.dataset.open });
+		});
 	},
 
 	// ================================================================== live orders

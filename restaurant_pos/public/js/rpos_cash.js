@@ -66,9 +66,9 @@ window.RPOSCash = {
 			body: `<div class="rp-kpis"><div class="rp-kpi"><small>${__("Opened")}</small><b style="font-size:15px">${this.d_dt(s.opening_time)}</b></div>
 				<div class="rp-kpi"><small>${__("Bills")}</small><b>${s.bill_count}</b></div>
 				${s.blind ? "" : `<div class="rp-kpi"><small>${__("Sales")}</small><b>${this.fmt(s.total_sales)}</b></div>
-				<div class="rp-kpi"><small>${__("Refunds paid out")}</small><b>${this.fmt(s.refunds)}</b></div>
-				${Number(s.cash_movements) ? `<div class="rp-kpi"><small>${__("Cash in / out")}</small><b>${this.fmt(s.cash_movements)}</b></div>` : ""}`}
-				<div class="rp-kpi"><small>${__("Opening cash")}</small><b>${this.fmt(s.opening_cash)}</b></div></div>
+				<div class="rp-kpi"><small>${__("Refunds paid out")}</small><b>${this.fmt(s.refunds)}</b></div>`}
+				<div class="rp-kpi"><small>${__("Opening cash")}</small><b>${this.fmt(s.opening_cash)}</b></div>
+				${s.cash_in || s.cash_out ? `<div class="rp-kpi"><small>${__("Cash in")} / ${__("Cash out")}</small><b>${this.fmt(s.cash_in)} / ${this.fmt(s.cash_out)}</b></div>` : ""}</div>
 				<p class="rp-muted">${s.blind ? __("Count the money for each payment method. The expected amounts are shown after the shift is closed.")
 					: __("Count the money for each payment method and enter it below.")}</p>
 				${cash && denoms.length ? `<div class="rp-label">${__("Cash drawer: count notes and coins")} · ${esc(cash.mode_of_payment)}</div>
@@ -80,16 +80,7 @@ window.RPOSCash = {
 				${auto.length ? `<p class="rp-muted" style="margin-block-start:10px">${__("Not counted (taken as recorded): {0}",
 					[auto.map((e) => esc(e.mode_of_payment) + (s.blind ? "" : ` ${this.fmt(e.expected_amount)}`)).join(", ")])}</p>` : ""}
 				<input class="rp-notes" placeholder="${__("Notes (optional)")}">`,
-			footer: `${this.cash_move_form ? `<button class="rp-btn" data-petty="Expense">${icon("receipt")} ${__("Expense")}</button>
-				<button class="rp-btn" data-petty="Pay In">${icon("plus")} ${__("Pay in")}</button><button class="rp-btn" data-petty="Pay Out">${icon("send")} ${__("Pay out")}</button>
-				<button class="rp-btn" data-petty="Bank Deposit">${icon("home")} ${__("Deposit")}</button>` : ""}
-				<button class="rp-btn primary big" data-close>${__("Close shift")}</button>`,
-		});
-		// petty cash from the drawer (rpos_fin.js): the expected cash is worked out again afterwards
-		m.$.on("click", "[data-petty]", (e) => {
-			const type = e.currentTarget.dataset.petty;
-			m.close(true);
-			this.cash_move_form(type, () => this.a_shift());
+			footer: `<button class="rp-btn primary big" data-close>${__("Close shift")}</button>`,
 		});
 		// the denominations fill the cash line; typing the cash line by hand clears the note count
 		m.$.on("input", "[data-den]", (e) => {
@@ -147,6 +138,8 @@ window.RPOSCash = {
 			<table><tr><td>${__("Shift")}</td><td class="r">${esc(s.name)}</td></tr><tr><td>${__("Opened")}</td><td class="r">${esc(s.opening_time)}</td></tr>
 			<tr><td>${__("Closed")}</td><td class="r">${esc(s.closing_time)}</td></tr><tr><td>${__("Bills")}</td><td class="r">${s.bill_count}</td></tr>
 			<tr><td>${__("Opening cash")}</td><td class="r">${fmt(s.opening_cash)}</td></tr>
+			${Number(s.cash_in) ? `<tr><td>${__("Cash in")}</td><td class="r">${fmt(s.cash_in)}</td></tr>` : ""}
+			${Number(s.cash_out) ? `<tr><td>${__("Cash out")}</td><td class="r">${fmt(s.cash_out)}</td></tr>` : ""}
 			${Number(s.cash_refunds) ? `<tr><td>${__("Cash refunds")}</td><td class="r">${fmt(s.cash_refunds)}</td></tr>` : ""}
 			<tr class="big"><td>${__("Sales")}</td><td class="r">${fmt(s.total_sales)}</td></tr></table><hr>
 			<table><tr><td></td><td class="r">${__("Exp")}</td><td class="r">${__("Count")}</td><td class="r">${__("Diff")}</td></tr>

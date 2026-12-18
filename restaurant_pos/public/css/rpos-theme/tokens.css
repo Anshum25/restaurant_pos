@@ -15,13 +15,14 @@ body[data-route="rpos"] :is(.modal, .modal-backdrop, #freeze) {
 	--amber-100: #fff1cc; --amber-300: #ffd266; --amber-400: #ffc23d; --amber-500: #f7ae1b; --amber-600: #de950a; --amber-700: #a86a05;
 	--amber-rgb: 247 174 27;
 
-	/* Cream / beige (surfaces) */
-	--cream-25: #fffcf7; --cream-50: #fff8ee; --cream-100: #fff2e2; --cream-200: #fbe7cf; --cream-300: #f3d7b6; --cream-400: #e6c29a;
+	/* Light surfaces (names kept from the cream theme: they are used everywhere) */
+	--cream-25: #fcfcfd; --cream-50: #f5f6f8; --cream-100: #eef0f4; --cream-200: #e3e7ed; --cream-300: #d5dae2; --cream-400: #b8c0cc;
 
-	/* Espresso neutrals (warm, never grey-blue) */
-	--esp-0: #ffffff; --esp-50: #f7f2ee; --esp-100: #efe7e1; --esp-200: #e2d6ce; --esp-300: #cbbbb1;
-	--esp-400: #a28f86; --esp-500: #7a6660; --esp-600: #5c4a44; --esp-700: #43342f; --esp-800: #33241f; --esp-900: #241815;
-	--esp-rgb: 36 24 21;
+	/* Neutrals */
+	--esp-0: #ffffff; --esp-50: #f5f6f8; --esp-100: #eceef2; --esp-200: #dfe3e9; --esp-300: #c3cad4;
+	--esp-400: #939dab; --esp-500: #667080; --esp-600: #4a5361; --esp-700: #363e4a; --esp-800: #262c35; --esp-900: #171b21;
+	--esp-rgb: 23 27 33;
+	--tbl-head: #eef3fa; /* table header band */
 	--white-rgb: 255 255 255; /* highlights and overlays on red and dark fills */
 
 	/* Semantic */
@@ -48,7 +49,7 @@ body[data-route="rpos"] :is(.modal, .modal-backdrop, #freeze) {
 	--surface-amber: var(--amber-100); /* prayer bar, "pre" chips, warnings */
 	--border-red-soft: var(--red-200);
 	--icon-strong: var(--esp-700);  /* icons in cream tiles */
-	--decor-zone: rgb(255 248 238 / 0.5); /* floor plan: zone fill */
+	--decor-zone: rgb(245 246 248 / 0.6); /* floor plan: zone fill */
 	--decor-wall: var(--esp-200);   /* floor plan: walls, screens */
 	--tbl-busy: #1e40af;   /* solid fill: occupied table (white text on it) */
 	--tbl-billed: #92400e; /* solid fill: billed table */
@@ -102,8 +103,8 @@ body[data-route="rpos"] :is(.modal, .modal-backdrop, #freeze) {
 	--shadow-red-lg: 0 18px 34px -10px rgb(var(--red-rgb) / 0.6);
 	--shadow-edge: 0 1px 0 var(--border); /* hairline under bars */
 
-	--glass-bg: rgba(255, 250, 243, 0.72);
-	--glass-bg-strong: rgba(255, 250, 243, 0.88);
+	--glass-bg: rgba(255, 255, 255, 0.78);
+	--glass-bg-strong: rgba(255, 255, 255, 0.92);
 	--glass-border: rgba(255, 255, 255, 0.7);
 	--glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.85);
 	--glass-blur: saturate(160%) blur(16px);
@@ -165,6 +166,7 @@ html[lang="ar"] .rpos {
    Dormant until a toggle is approved (decision D5): set data-theme="dark" on .rpos to preview. */
 .rpos[data-theme="dark"],
 body[data-route="rpos"]:has(.rpos[data-theme="dark"]) :is(.modal, .modal-backdrop, #freeze) {
+	--tbl-head: #2a1e1a;
 	--canvas: #17100e;
 	--canvas-warm: #17100e;
 	--surface: #211714;

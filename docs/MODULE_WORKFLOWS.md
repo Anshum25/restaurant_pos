@@ -53,7 +53,7 @@ Report: **Lots & expiry** (today's lots, value expired, what was written off as 
 
 | Step | Who | Screen | What happens |
 |---|---|---|---|
-| 1 | Manager | Masters > **Stock count** > *Start a count* | Choose all raw materials or one category, blind or not. The system quantity and valuation rate of each stock material in the outlet warehouse are recorded. Only one count per outlet can be open. |
+| 1 | Manager | **Stock count** > *Full stock counts* > *Start a count* | Choose all raw materials or one category, blind or not. The system quantity and valuation rate of each stock material in the outlet warehouse are recorded. Only one count per outlet can be open. |
 | 2 | Kitchen / Manager | same > open the count | Enter the counted quantity (search box for long lists). An empty line means "not counted" and keeps its system quantity. **Save** as you go: several people and several sessions are fine. A **blind** count hides the system quantity from everyone but Admins until it is submitted. |
 | 3 | Kitchen / Manager | **Submit for approval** | The system quantities are taken **again at this moment** (sales kept consuming stock during counting). Variance = counted - system, valued at the valuation rate, giving shortage, excess, net and total (shortage + excess). The count is stamped *Counted at* now and becomes **Pending Approval**. |
 | 4 | Manager or Admin | same, **Approve and adjust stock** / **Reject** | **Admin** can always approve. A **Manager** can approve only a count someone else submitted, and only when the total variance is within the setting's limit (0 = Admin only). Rejecting needs a reason and changes nothing in stock. |
@@ -127,20 +127,20 @@ Reports: Guest value & churn risk, Feedback & complaints, Coupons & campaigns.
 
 ## M5 Finance, day-end and budgets (blueprint 6, 7)
 
-- **Petty cash** (Masters > Petty cash): expense paid from the drawer, pay-in, pay-out, bank deposit. Above the PIN limit a Manager PIN is needed. Each movement is posted to the GL; a failed posting can be retried; a wrong one is reversed, never deleted.
+- **Cash book** (Cash book screen): expense, withdrawal and top-up as before, plus *Expense with VAT* (the VAT is claimed back) and *Bank deposit*. A cashier's expense above the limit in Settings needs a Manager PIN. *Expense with VAT* and *Bank deposit* are posted to the GL at once; a failed posting is retried with *Post again*; a wrong entry is cancelled by an Admin with a reason, never deleted.
 - **Bank reconciliation** (Masters > Bank reconciliation): the bank statement (CSV) is imported; lines are matched automatically to deposits, card settlements, aggregator payouts and payments (`finance_core.match_bank`). What is left sits in the unmatched queue: match by hand, book to an account, or ignore with a reason.
 - **Budgets**: monthly budget per outlet for sales, food cost, labour, other expenses and petty cash; the Budget vs actual report compares.
-- **Day close** (Manager, Masters > Day-end close): the checks run again (shifts closed, cash counted, card batches, aggregator orders, stock counts / issues, supplier invoices, unsent postings). Exceptions block the close unless an authorised user overrides with a reason; the override is stored with user and time. A closed day can be reopened by an Admin with a reason. The head-office summary of all outlets is emailed daily (`send_consolidated`).
+- **Day end** (Day end screen): one checklist. The money and stock checks (card batches, aggregator orders, supplier invoices, unsent postings, expired lots, bank lines) are rows in it, each with a *Look* button. Closing with open points needs a reason, stored with user and time. A closed day can be reopened with a reason. The head-office summary of all outlets is emailed daily (`send_consolidated`).
 
 ## M6 Delivery (blueprint 4.4)
 
 | Step | Who | Screen | What happens |
 |---|---|---|---|
-| 1 | Manager | Masters > Delivery zones / Riders | Zones by locality or distance: fee, free above, minimum order, estimated minutes. Riders: own staff or partner, on shift. |
+| 1 | Manager | Masters > Delivery zones; Deliveries > Riders | Zones by locality or distance: fee, free above, minimum order, estimated minutes. Riders: own staff or partner, on shift. |
 | 2 | Cashier | Order (Delivery) | The address is checked against the zones; out of area is refused, the zone's fee is added. |
-| 3 | Cashier / Manager | Delivery board | The order is assigned to a rider (or partner). The rider gets a signed link to their page. |
+| 3 | Cashier / Manager | Deliveries | The order is assigned to a rider (or partner). The link button gives the rider's signed page, to copy or send by WhatsApp. |
 | 4 | Rider | Rider page | Picked up → Delivered (proof: code from the guest, photo or name) or Failed / Returned with a reason. Cash collected is recorded. |
-| 5 | Cashier | Delivery board | The rider hands in the cash; it is recorded against the shift. |
+| 5 | Cashier | Deliveries | The rider hands in the cash; it is recorded against the shift. |
 | 6 | Manager | Reports > Deliveries | Minutes order to door, on time, failed / returned, rider workload and cash, zones, complaints. |
 
 ## M8 Reservations (blueprint 5.2)

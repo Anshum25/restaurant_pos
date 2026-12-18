@@ -111,7 +111,7 @@ and reconcile, retry queue, RPOS Channel Log). Own website `/order` and kiosk `/
 |---|---|---|
 | Address, locality, contact | ✅ (`customers.save_address`) | |
 | Delivery charges and serviceability | ✅ M6 — RPOS Delivery Zone: area / radius, fee, free above, minimum order, ETA (`delivery.check_address`) | M6 |
-| Assign in-house rider / partner | ✅ M6 — RPOS Rider (own or partner), on-shift, assignment board (`delivery.assign`) | M6 |
+| Assign in-house rider / partner | ✅ M6 — RPOS Rider (own or partner), on-shift, Deliveries screen (`operations.assign_rider`) | M6 |
 | Track assignment, pickup, dispatch, delivery | ✅ M6 — status Assigned → Picked up → Delivered / Failed / Returned with times; rider page by signed link (`rider_view`) | M6 |
 | Proof of delivery | ✅ M6 — delivered with OTP / photo / name, cash handed in by the rider (`set_status`, `hand_in_cash`) | M6 |
 | Delivery time, failed deliveries, rider workload, complaints | ✅ M6 — Deliveries report: minutes order to door, on time, failed / returned, rider workload and cash, zones, complaints | M6 |

@@ -56,14 +56,14 @@ window.RPOSProc = {
 		const doc_label = { "Material Request": __("Material requests"), "Purchase Order": __("Purchase orders") };
 		const st = d.settings || {};
 		this.m_wrap($b, admin ? `<button class="rp-btn" data-rule-new>${icon("plus")} ${__("Approval rule")}</button><button class="rp-btn primary" data-bud-new>${icon("plus")} ${__("Budget")}</button>` : "",
-			`<div class="rp-card"><h4>${__("Approval rules")}</h4>
+			`<div class="rp-card"><div class="rp-card-h"><h3>${__("Approval rules")}</h3></div>
 			<p class="rp-muted">${__("An Admin approves anything. A Manager approves a material request, or places a purchase order, when every category in it is within the Manager limit below, and never their own request. No rule = only an Admin. An order made from an approved request needs no second approval.")}</p>
 			${d.rules.length ? `<table class="rp-tbl"><thead><tr><th>${__("Applies to")}</th><th>${__("Category")}</th><th class="r">${__("Manager may approve up to")}</th><th>${__("Outlet")}</th><th>${__("Enabled")}</th><th></th></tr></thead><tbody>
 				${d.rules.map((r) => `<tr><td>${doc_label[r.document] || esc(r.document)}</td><td>${esc(r.category || __("All purchases"))}</td><td class="r"><b>${this.fmt(r.up_to)}</b></td>
 					<td>${esc(r.outlet || __("All outlets"))}</td><td>${r.enabled ? icon("check") : "-"}</td>
 					<td class="r">${admin ? `<button class="rp-btn sm" data-rule="${esc(r.name)}">${icon("edit")}</button> <button class="rp-btn sm ghost" data-rule-del="${esc(r.name)}">${icon("trash")}</button>` : ""}</td></tr>`).join("")}</tbody></table>`
 				: `<p class="rp-muted">${__("No rules: only an Admin approves requests and places orders.")}</p>`}</div>
-			<div class="rp-card" style="margin-top:14px"><h4>${__("Monthly purchase budgets")}</h4>
+			<div class="rp-card" style="margin-top:14px"><div class="rp-card-h"><h3>${__("Monthly purchase budgets")}</h3></div>
 			<p class="rp-muted">${__("What this outlet may order in a month, for all purchases or one category. A Manager cannot place an order that goes over; an Admin can, with a reason that is logged.")}</p>
 			${d.budgets.length ? `<table class="rp-tbl"><thead><tr><th>${__("Month")}</th><th>${__("Category")}</th><th class="r">${__("Budget")}</th><th class="r">${__("Ordered")}</th><th class="r">${__("Left")}</th><th></th></tr></thead><tbody>
 				${d.budgets.map((b) => `<tr><td>${esc(String(b.month).slice(0, 7))}</td><td>${esc(b.category || __("All purchases"))}</td><td class="r">${this.fmt(b.amount)}</td><td class="r">${this.fmt(b.spent)}</td>
@@ -175,7 +175,7 @@ window.RPOSProc = {
 					${sups.map((s) => {
 						const q = quote(s, i.item);
 						const valid = (c.offers || []).some((o) => o[0] === s);
-						return `<td class="r" style="${c.best === s ? "font-weight:700;color:var(--rp-green, #1f7a4d)" : ""}">${q ? (valid ? `${this.fmt(q.rate)}${q.delivery_days ? `<br><small class="rp-muted">${__("{0} days", [q.delivery_days])}</small>` : ""}` : `<span class="rp-muted" title="${esc(__("Cannot supply or expired"))}">—</span>`) : ""}${q && q.awarded ? ` ${icon("check")}` : ""}</td>`;
+						return `<td class="r" style="${c.best === s ? "font-weight:700;color:var(--rp-green)" : ""}">${q ? (valid ? `${this.fmt(q.rate)}${q.delivery_days ? `<br><small class="rp-muted">${__("{0} days", [q.delivery_days])}</small>` : ""}` : `<span class="rp-muted" title="${esc(__("Cannot supply or expired"))}">—</span>`) : ""}${q && q.awarded ? ` ${icon("check")}` : ""}</td>`;
 					}).join("")}
 					${open && sups.length ? `<td><select class="rp-input aw" data-aw="${esc(i.item)}" style="min-width:140px"><option value="">${__("Skip")}</option>${(c.offers || []).map((o) => `<option value="${esc(o[0])}" ${o[0] === c.best ? "selected" : ""}>${esc(sname(o[0]))} · ${this.fmt(o[1])}</option>`).join("")}</select></td>` : ""}</tr>`;
 				}).join("")}
@@ -318,13 +318,13 @@ window.RPOSProc = {
 		this.m_wrap($b, "",
 			`${d.match_on ? `<p class="rp-muted">${__("Enter the supplier's invoice for each delivery. It is checked against the order price and the quantity received: when it matches, the Purchase Invoice is posted at once; when it does not, an Admin approves or rejects it. The same invoice number of a supplier is never accepted twice.")}</p>`
 				: `<p class="rp-badge warn">${__("Invoice matching is off: Purchase Invoices are copied from the receipt when goods arrive (if the outlet posts them). Turn it on in Settings.")}</p>`}
-			<div class="rp-card"><h4>${__("Deliveries waiting for an invoice")} (${d.rows.length})</h4>
+			<div class="rp-card"><div class="rp-card-h"><h3>${__("Deliveries waiting for an invoice")} (${d.rows.length})</h3></div>
 			${d.rows.length ? `<table class="rp-tbl"><thead><tr><th>${__("Received")}</th><th>${__("Supplier")}</th><th>${__("Order")}</th><th>${__("Lines")}</th><th class="r">${__("Total")}</th><th></th></tr></thead><tbody>
 				${d.rows.map((r) => `<tr><td>${esc(String(r.received_on || "").slice(0, 16))}</td><td>${esc(r.supplier_name || r.supplier)}</td><td>${esc(r.purchase)}<br><small class="rp-muted">${esc(r.purchase_receipt)}</small></td>
 					<td><small>${esc(r.lines || "")}</small></td><td class="r">${this.fmt(r.grand_amount)}</td>
 					<td class="r"><button class="rp-btn sm primary" data-inv="${esc(r.purchase_receipt)}">${icon("receipt")} ${__("Enter invoice")}</button></td></tr>`).join("")}</tbody></table>`
 				: `<p class="rp-muted">${__("Nothing waiting.")}</p>`}</div>
-			<div class="rp-card" style="margin-top:14px"><h4>${__("Supplier invoices")}</h4>
+			<div class="rp-card" style="margin-top:14px"><div class="rp-card-h"><h3>${__("Supplier invoices")}</h3></div>
 			${d.invoices.length ? `<table class="rp-tbl"><thead><tr><th>${__("Entry")}</th><th>${__("Supplier")}</th><th>${__("Invoice no")}</th><th>${__("Date")}</th><th class="r">${__("Total")}</th><th class="r">${__("Over-billed")}</th><th>${__("Status")}</th><th></th></tr></thead><tbody>
 				${d.invoices.map((r) => `<tr><td><b>${esc(r.name)}</b><br><small class="rp-muted">${esc(r.purchase)}</small></td><td>${esc(r.supplier)}</td><td>${esc(r.invoice_no)}</td><td>${r.invoice_date ? esc(this.d(r.invoice_date)) : ""}</td>
 					<td class="r">${this.fmt(r.grand_amount)}</td><td class="r">${Number(r.difference) ? `<b style="color:var(--rp-red)">${this.fmt(r.difference)}</b>` : "-"}</td>

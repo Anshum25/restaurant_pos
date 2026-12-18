@@ -356,7 +356,9 @@ window.RPOSOps = {
 				${card(__("Low stock"), __("Below 60% of par level"), `<div class="rp-card-b">${m.low_stock.map((x) => `<div class="rp-lowrow"><div><span>${esc(x.name)}</span><b>${format_number(x.on_hand, null, 1)} / ${format_number(x.par, null, 0)} ${esc(x.uom || "")}</b></div><i><em style="width:${Math.min(100, x.pct)}%"></em></i></div>`).join("") || empty(__("Stock is above par"))}</div>`,
 					m.low_stock.length && this.can("manage") ? `<div class="acts"><button class="rp-btn sm" data-a="nav" data-s="requests">${__("Request")}</button></div>` : "")}
 			</div>
+			<div class="rp-controls"></div>
 			${card(__("Coming up on the Saudi calendar"), __("Plan menus, staff and stock ahead"), `<div class="rp-events">${d.events.map((e) => `<div class="rp-dec"><span class="ic info">${icon("clock")}</span><div class="grow"><b>${esc(e.title)} · ${esc(this.d(e.date))}</b><small>${esc(e.impact || "")} · ${esc(e.action)}</small></div><span class="rp-badge">${e.days} d</span></div>`).join("") || `<div class="rp-empty">${__("Nothing in the next 120 days")}</div>`}</div>`)}`);
+		this.load_controls && this.load_controls();
 	},
 	nice_max(v) {
 		if (!(v > 0)) return 100;
@@ -545,7 +547,7 @@ window.RPOSOps = {
 			if (!this.tables.find((x) => x.name === t.name)) this.tables.push(t);
 			this.a_table({ t: t.name });
 		});
-		m.$.on("click", "[data-qo]", (e) => (m.close(true), this.load_order(e.currentTarget.dataset.qo)));
+		m.$.on("click", "[data-qo]", (e) => (m.close(true), this.keep_cart().then(() => this.load_order(e.currentTarget.dataset.qo))));
 		m.$.on("click", "[data-qn]", (e) => (m.close(true), this.a_nav({ s: e.currentTarget.dataset.qn })));
 		m.$.on("click", "[data-qd]", (e) => {
 			m.close(true);
@@ -777,7 +779,6 @@ window.RPOSOps = {
 				["materials", "package", __("Raw materials"), __("Stock items and par levels")],
 				["wastage", "trash", __("Wastage"), __("Spoiled or expired stock")],
 				["stockuse", "package", __("Ingredient stock"), __("Recipe stock used by sales")],
-				["stockcount", "clipboard", __("Stock count"), __("Count the store, approve variances")],
 				["lots", "clock", __("Lots & expiry"), __("What expires soon, write off")],
 				["issues", "users", __("Staff meals & comps"), __("Food out of stock without a sale")],
 				["proccontrols", "check", __("Approvals & budgets"), __("Who approves what, monthly budgets")],
@@ -867,7 +868,6 @@ window.RPOSOps = {
 			feedback: () => this.master_feedback && this.master_feedback($body),
 			platforms: () => this.master_platforms && this.master_platforms($body),
 			stockuse: () => this.master_stockuse($body),
-			stockcount: () => this.master_stockcount && this.master_stockcount($body),
 			lots: () => this.master_lots && this.master_lots($body),
 			issues: () => this.master_issues && this.master_issues($body),
 			proccontrols: () => this.master_proccontrols && this.master_proccontrols($body),

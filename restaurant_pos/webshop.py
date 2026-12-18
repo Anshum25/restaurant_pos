@@ -5,7 +5,7 @@ Website  /order?o=<outlet>: the outlet's menu at its Online channel prices (menu
          The guest gives a name and mobile (a Customer is found by mobile or made), takeaway or delivery (address
          priced by the delivery zones, delivery.py), as soon as possible or a later time within the hours and lead
          time in Settings. The order lands on the POS like a guest QR order: staff accept it (or it goes straight to
-         the kitchen when acceptance is off), the token display and delivery board take it from there.
+         the kitchen when acceptance is off), the token display and Deliveries screen take it from there.
          Payment: at pickup / on delivery, or a Moyasar payment link the cashier sends once the order is accepted
          (Settings > Website payment). The guest follows the order at /order?track=<order>&k=<key>.
 Kiosk    /kiosk?o=<outlet>&k=<signature> on a touch screen in the restaurant: takeaway or eat-in, then "pay at the

@@ -139,50 +139,21 @@ def delete_zone(name):
 
 
 # =========================================================================== riders
-@frappe.whitelist()
-def list_riders(include_disabled=0):
-	_staff(None, CASHIER)
+def cash_with_riders(outlet):
+	"""{rider: cash collected at the door and not handed in yet}."""
 	if not schema_ready():
-		return []
-	o = _outlet()
-	f = {"outlet": o.name}
-	if not cint(include_disabled):
-		f["enabled"] = 1
-	riders = frappe.get_all("RPOS Rider", filters=f, fields=["name", "rider_name", "phone", "enabled", "rider_type", "partner", "vehicle",
-															 "on_shift", "staff"], order_by="rider_name asc")
-	load = dict(frappe.db.sql("""select rider, count(*) from `tabRPOS Delivery Assignment` where outlet=%s and status in %s
-		and ifnull(rider, '')!='' group by rider""", (o.name, ("Assigned", "Picked Up", "Out for Delivery", "Failed"))))
-	today = dict(frappe.db.sql("""select rider, count(*) from `tabRPOS Delivery Assignment` where outlet=%s and status='Delivered'
-		and date(delivered_at)=%s group by rider""", (o.name, nowdate())))
-	cash = dict(frappe.db.sql("""select rider, sum(cash_collected) from `tabRPOS Delivery Assignment` where outlet=%s and status='Delivered'
-		and cash_handed_in=0 and cash_collected > 0 group by rider""", o.name))
-	for r in riders:
-		r.open, r.delivered_today, r.cash_to_hand_in = cint(load.get(r.name)), cint(today.get(r.name)), flt(cash.get(r.name))
-	return riders
+		return {}
+	return dict(frappe.db.sql("""select rider, sum(cash_collected) from `tabRPOS Delivery Assignment` where outlet=%s and status='Delivered'
+		and cash_handed_in=0 and cash_collected > 0 and ifnull(rider, '')!='' group by rider""", outlet))
 
 
-@frappe.whitelist(methods=["POST"])
-def save_rider(rider_name, phone=None, rider_type="In-house", partner=None, vehicle=None, enabled=1, on_shift=1, staff=None, name=None):
-	_staff(None, MANAGER)
-	_need_schema()
-	if not (rider_name or "").strip():
-		frappe.throw(_("Name the rider"))
-	doc = frappe.get_doc("RPOS Rider", name) if name else frappe.new_doc("RPOS Rider")
-	doc.update({"rider_name": rider_name.strip()[:140], "outlet": _outlet().name, "phone": (phone or "").strip() or None,
-				"rider_type": rider_type if rider_type in ("In-house", "Delivery partner") else "In-house",
-				"partner": (partner or "").strip() or None, "vehicle": (vehicle or "").strip() or None, "enabled": cint(enabled),
-				"on_shift": cint(on_shift), "staff": staff or None})
-	doc.flags.ignore_permissions = True
-	doc.save()
-	return doc.name
-
-
-@frappe.whitelist(methods=["POST"])
-def set_on_shift(name, on_shift):
-	_staff(None, CASHIER)
-	frappe.db.set_value("RPOS Rider", name, "on_shift", cint(on_shift))
-	_publish(_outlet().name, "delivery", rider=name)
-	return True
+def details(orders):
+	"""{order: zone, charge and promised time} for the Deliveries screen."""
+	if not orders or not schema_ready():
+		return {}
+	return {r.pop("order"): r for r in frappe.db.sql("""select a.`order`, a.promised_at, a.late, z.zone_name, o.delivery_charge
+		from `tabRPOS Delivery Assignment` a join `tabRPOS Order` o on o.name=a.`order` left join `tabRPOS Delivery Zone` z on z.name=a.zone
+		where a.`order` in %s and a.status!='Cancelled'""", (tuple(orders),), as_dict=True)}
 
 
 # =========================================================================== assignments
@@ -208,20 +179,14 @@ def _assignment_for(order, create=True):
 	return doc
 
 
-def _collect(doc):
-	"""Cash to collect at the door: what is still unpaid on the order's bills (or the order, not billed yet)."""
-	bills = frappe.get_all("RPOS Bill", filters={"order": doc.order, "status": ["!=", "Cancelled"]}, fields=["name", "status", "payable_amount", "paid_amount"])
-	if bills:
-		doc.bill = bills[-1].name
-		return flt(sum(flt(b.payable_amount) - flt(b.paid_amount) for b in bills if b.status == "Draft"), 2)
-	od = frappe.db.get_value("RPOS Order", doc.order, ["net_total", "external_paid", "status"], as_dict=True)
-	return 0.0 if (od.external_paid or od.status == "Paid") else flt(od.net_total, 2)
-
-
 def _move(doc, new, staff_name=None, note=None):
 	p = core.move_problem(doc.status, new)
 	if p:
 		frappe.throw(_(p))
+	_stamp(doc, new, staff_name, note)
+
+
+def _stamp(doc, new, staff_name=None, note=None):
 	now = now_datetime()
 	doc.status = new
 	if core.STAMP.get(new):
@@ -239,58 +204,32 @@ def _move(doc, new, staff_name=None, note=None):
 	_publish(doc.outlet, "delivery", assignment=doc.name, order=doc.order, status=new)
 
 
-@frappe.whitelist()
-def board():
-	"""The delivery board: every delivery order of today that is not done, and today's done ones."""
-	_staff(None, CASHIER)
+def follow_job(job, by=None, note=None, code=None, photo=None, cash_collected=None, manager=False):
+	"""Keep the delivery's detail record (RPOS Delivery Assignment: zone, promise, proof, rider link, cash) in step with its
+	RPOS Delivery Job, which the Deliveries screen moves (operations.assign_rider / move_delivery)."""
 	if not schema_ready():
-		return {"ready": 0}
-	o = _outlet()
-	orders = frappe.db.sql("""select o.name, o.status, o.customer, o.delivery_address, o.net_total, o.creation, o.channel_name,
-		o.external_order_id, o.delivery_zone, o.delivery_charge, c.customer_name, c.mobile_no,
-		a.name assignment, a.status d_status, a.rider, a.partner, a.promised_at, a.assigned_at, a.picked_at, a.dispatched_at,
-		a.delivered_at, a.minutes, a.late, a.collect_amount, a.cash_collected, a.cash_handed_in, a.fail_reason, a.proof_code
-		from `tabRPOS Order` o left join `tabCustomer` c on c.name=o.customer
-		left join `tabRPOS Delivery Assignment` a on a.order=o.name and a.status != 'Cancelled'
-		where o.outlet=%(o)s and o.order_type='Delivery' and o.status != 'Cancelled'
-		and (date(o.creation)=%(d)s or ifnull(a.status, 'Waiting') in ('Waiting', 'Assigned', 'Picked Up', 'Out for Delivery', 'Failed'))
-		order by o.creation desc limit 300""", {"o": o.name, "d": nowdate()}, as_dict=True)
-	kot = dict(frappe.db.sql("""select k.order, min(case when k.status in ('Ready', 'Served') then 1 else 0 end) from `tabRPOS KOT` k
-		where k.order in %s and k.status != 'Cancelled' group by k.order""", (tuple(x.name for x in orders) or ("",),)))
-	for r in orders:
-		r.d_status = r.d_status or "Waiting"
-		r.food_ready = cint(kot.get(r.name))
-	riders = list_riders()
-	return {"ready": 1, "orders": orders, "riders": riders, "suggested": core.suggest_rider([dict(r) for r in riders if r.on_shift]),
-			"proof": _settings().get("delivery_proof") or "None"}
-
-
-@frappe.whitelist(methods=["POST"])
-def assign(order, rider=None, partner=None):
-	"""Give the delivery to an in-house rider, or to a partner fleet by name."""
-	staff = _staff(None, CASHIER)
-	_need_schema()
-	if not rider and not (partner or "").strip():
-		frappe.throw(_("Choose a rider or name the delivery partner"))
-	doc = _assignment_for(order)
-	if doc.outlet != _outlet().name:
-		frappe.throw(_("This delivery belongs to another outlet"))
-	if rider and not frappe.db.get_value("RPOS Rider", {"name": rider, "enabled": 1, "outlet": doc.outlet}):
-		frappe.throw(_("Choose an active rider of this outlet"))
-	if doc.status not in ("Waiting", "Assigned"):
-		frappe.throw(_("This delivery is {0}: it can no longer be given to someone else").format(_(doc.status)))
-	doc.rider = rider or None
-	doc.partner = (partner or "").strip()[:140] or (frappe.db.get_value("RPOS Rider", rider, "partner") if rider else None)
-	doc.collect_amount = _collect(doc)
-	if doc.status == "Waiting":
-		_move(doc, "Assigned", staff.name, doc.partner or frappe.db.get_value("RPOS Rider", rider, "rider_name"))
+		return
+	doc = _assignment_for(job.order)
+	doc.rider = job.rider
+	doc.partner = frappe.db.get_value("RPOS Rider", job.rider, "partner")
+	doc.collect_amount = flt(job.cash_to_collect, 2)
+	if job.status == "Delivered":
+		_prove(doc, code, photo, note, cash_collected, manager)
+	if job.status == "Failed":
+		doc.fail_reason = f"{doc.fail_reason or ''}\n{note}".strip()[:1000]
+	if doc.status != job.status:
+		_stamp(doc, job.status, by, note)
 	else:
-		doc.log = f"{doc.log or ''}\n{now_datetime().strftime('%Y-%m-%d %H:%M')} reassigned · {staff.name}".strip()
 		doc.save(ignore_permissions=True)
-		_publish(doc.outlet, "delivery", assignment=doc.name)
-	if _log_type_ready("Delivery"):
-		_log("Delivery", doc.outlet, staff.name, order=order, reason=_("Assigned"), details=f"{doc.name} → {doc.rider or doc.partner}")
-	return {"assignment": doc.name, "rider_link": rider_link(doc.name)}
+
+
+def _job_follows(job, doc, note=None):
+	"""The rider moved the delivery on their own page: the job on the Deliveries screen moves too."""
+	from restaurant_pos import operations
+
+	status = {"Picked Up": "Assigned", "Returned": "Failed"}.get(doc.status, doc.status)
+	if job.status != status:
+		operations.set_job_status(job, status, doc.received_by if status == "Delivered" else (note or "")[:140])
 
 
 def _proof_photo(doc, photo):
@@ -309,43 +248,25 @@ def _proof_photo(doc, photo):
 	return f.file_url
 
 
-def _update(doc, status, by=None, note=None, code=None, photo=None, received_by=None, cash_collected=None, manager=False):
-	if status == "Delivered":
-		method = "Customer code" if code else "Photo" if photo else "Recipient name" if received_by else ("Manager confirmed" if manager else "")
-		mode = _settings().get("delivery_proof") or "None"
-		p = core.proof_problem(mode, method, code, doc.proof_code, photo, received_by, manager)
-		if p:
-			frappe.throw(_(p), title=_("Proof of delivery"))
-		doc.proof_method = method or None
-		doc.proof_photo = _proof_photo(doc, photo) if photo else doc.proof_photo
-		doc.received_by = (received_by or "").strip()[:140] or None
-		if cash_collected not in (None, ""):
-			doc.cash_collected = flt(cash_collected, 2)
-		elif flt(doc.collect_amount):
-			doc.cash_collected = flt(doc.collect_amount, 2)
-	if status in ("Failed", "Returned"):
-		if not (note or "").strip():
-			frappe.throw(_("Write what happened"))
-		doc.fail_reason = f"{doc.fail_reason or ''}\n{note}".strip()[:1000]
-	_move(doc, status, by, note)
-	if status in ("Failed", "Returned") and _log_type_ready("Delivery Failed"):
-		_log("Delivery Failed", doc.outlet, None, order=doc.order, reason=status, details=f"{doc.name}: {note}"[:500])
-
-
-@frappe.whitelist(methods=["POST"])
-def set_status(assignment, status, note=None, code=None, photo=None, received_by=None, cash_collected=None):
-	staff = _staff(None, CASHIER)
-	doc = frappe.get_doc("RPOS Delivery Assignment", assignment, for_update=True)
-	if doc.outlet != _outlet().name:
-		frappe.throw(_("This delivery belongs to another outlet"))
-	_update(doc, status, staff.name, note, code, photo, received_by, cash_collected, manager=staff.role_type in MANAGER)
-	return doc.as_dict()
+def _prove(doc, code=None, photo=None, received_by=None, cash_collected=None, manager=False):
+	"""Proof of delivery (Settings.delivery_proof) and the cash taken at the door, on the record."""
+	mode = _settings().get("delivery_proof") or "None"
+	confirm = manager and (mode != "None" or not received_by)
+	method = "Customer code" if code else "Photo" if photo else "Manager confirmed" if confirm else "Recipient name" if received_by else ""
+	p = core.proof_problem(mode, method, code, doc.proof_code, photo, received_by, manager)
+	if p:
+		frappe.throw(_(p), title=_("Proof of delivery"))
+	doc.proof_method = method or None
+	doc.proof_photo = _proof_photo(doc, photo) if photo else doc.proof_photo
+	doc.received_by = (received_by or "").strip()[:140] or None
+	doc.cash_collected = flt(doc.collect_amount if cash_collected in (None, "") else cash_collected, 2)
 
 
 @frappe.whitelist(methods=["POST"])
 def hand_in_cash(rider):
 	"""The rider hands in the cash collected: every delivered assignment with cash not yet handed in."""
 	staff = _staff(None, CASHIER)
+	_need_schema()
 	rows = frappe.get_all("RPOS Delivery Assignment", filters={"rider": rider, "status": "Delivered", "cash_handed_in": 0,
 																"cash_collected": [">", 0], "outlet": _outlet().name}, fields=["name", "cash_collected"])
 	for r in rows:
@@ -361,6 +282,7 @@ def hand_in_cash(rider):
 def assign_link(order):
 	"""The rider link of an order's delivery (to send again), with the rider's phone."""
 	_staff(None, CASHIER)
+	_need_schema()
 	doc = _assignment_for(order, create=False)
 	if not doc or doc.outlet != _outlet().name:
 		frappe.throw(_("This order has no delivery yet"))
@@ -417,7 +339,21 @@ def rider_update(d, k, status, note=None, code=None, photo=None, received_by=Non
 		frappe.throw(_("This link is not valid"), frappe.PermissionError)
 	if status not in ("Picked Up", "Out for Delivery", "Delivered", "Failed", "Returned"):
 		frappe.throw(_("Invalid status"))
+	# the job first, then its detail: the same order as the Deliveries screen, so the two never wait for each other
+	job = frappe.db.get_value("RPOS Delivery Job", {"order": doc.order}, "name")
+	job = frappe.get_doc("RPOS Delivery Job", job, for_update=True) if job else None
 	doc = frappe.get_doc("RPOS Delivery Assignment", doc.name, for_update=True)
 	rider = frappe.db.get_value("RPOS Rider", doc.rider, "rider_name") if doc.rider else doc.partner
-	_update(doc, status, f"{rider or 'rider'} (link)", note, code, photo, received_by, cash_collected)
+	note = (note or "").strip()
+	if status == "Delivered":
+		_prove(doc, code, photo, received_by, cash_collected)
+	if status in ("Failed", "Returned"):
+		if not note:
+			frappe.throw(_("Write what happened"))
+		doc.fail_reason = f"{doc.fail_reason or ''}\n{note}".strip()[:1000]
+	_move(doc, status, f"{rider or 'rider'} (link)", note)
+	if job:
+		_job_follows(job, doc, note)
+	if status in ("Failed", "Returned") and _log_type_ready("Delivery Failed"):
+		_log("Delivery Failed", doc.outlet, None, order=doc.order, reason=status, details=f"{doc.name}: {note}"[:500])
 	return {"status": doc.status}

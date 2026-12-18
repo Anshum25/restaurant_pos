@@ -58,7 +58,6 @@
   "bank_match_days",
   "bank_fee_tolerance",
   "fin_cb1",
-  "day_close_manager_override",
   "day_close_recipients",
   "day_close_require_previous",
   "dlv_sb1",
@@ -407,11 +406,6 @@
    "fieldtype": "Column Break"
   },
   {
-   "fieldname": "day_close_manager_override",
-   "fieldtype": "Check",
-   "label": "A Manager may close a day with exceptions (with a reason)"
-  },
-  {
    "fieldname": "day_close_recipients",
    "fieldtype": "Small Text",
    "label": "Send the day-end summary to (emails, one per line)"
@@ -692,7 +686,7 @@
  "issingle": 1,
  "istable": 0,
  "links": [],
- "modified": "2026-12-18 10:00:00.000000",
+ "modified": "2026-12-18 16:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Settings",

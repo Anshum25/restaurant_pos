@@ -132,9 +132,12 @@ def guest_menu(t, channel="QR"):
 		variants.setdefault(v.parent, []).append({"name": v.variant_name, "rate": flt(v.rate)})
 	groups = {g.name: {"name": g.name, "min": g.min, "max": g.max,
 					   "options": [{"id": x.id, "name": x.name, "price": x.price} for x in g.options]} for g in m.groups}
+	from restaurant_pos.stock_ops import blocked_for
+
+	off = blocked_for(t.outlet, "Dine-in" if channel == "QR" else channel)
 	dishes = []
 	for d in m.dishes:
-		if not cint(d.available):
+		if not cint(d.available) or d.name in off:
 			continue  # sold out: not shown to guests
 		x = detail.get(d.name) or {}
 		dishes.append({"id": d.name, "name": d.item_name, "name_ar": d.item_name_ar, "category": d.category,

@@ -156,7 +156,7 @@ def save_run(name, items, finish=0, remarks=None):
 	doc = frappe.get_doc("RPOS Checklist Run", name, for_update=True)
 	if doc.outlet != o.name:
 		frappe.throw(_("This checklist belongs to another outlet"))
-	if doc.status not in ("Open", "Missed") and not (staff.role_type in MANAGER):
+	if doc.status not in ("Open", "Missed") and staff.role_type not in MANAGER:
 		frappe.throw(_("This checklist is already done"))
 	answers = {cint(a.get("idx")): a for a in frappe.parse_json(items) or []}
 	for it in doc.items:
@@ -322,7 +322,7 @@ def update_maintenance(name, status, work_done=None, cost=0, assigned_to=None, p
 			r = finance.record_movement("Expense", flt(doc.cost), category="repairs", description=f"{eq.equipment_name}: {doc.work_done}"[:140],
 										party=doc.assigned_to, reference=doc.name)
 			if isinstance(r, dict) and r.get("needs_approval"):
-				frappe.throw(_("Petty cash above the limit needs a manager PIN: record it from the shift screen."))
+				frappe.throw(_("Petty cash above the limit needs a manager PIN: record it on the Cash book screen."))
 			doc.cash_movement = r.get("name") if isinstance(r, dict) else r
 	elif status == "Cancelled" and eq.status != "Working" and not frappe.db.count(
 			"RPOS Maintenance Log", {"equipment": eq.name, "status": ["in", ["Reported", "In Progress"]], "name": ["!=", doc.name]}):

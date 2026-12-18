@@ -228,7 +228,12 @@ def menu_rows(outlet, channel="Online"):
 			i.update(more.get(i.name) or {})
 		if channel != "Online" and menu_rules.auto86_on():
 			plates = menu_rules.plates_left(o, items)
+	from restaurant_pos.stock_ops import blocked_for
+
+	off_online = blocked_for(outlet, "Online")
 	for i in items:
+		if channel == "Online" and i.name in off_online:
+			i.available = 0
 		i.rate = flt(i.rate) or flt(prices.get(i.item))  # same price the POS charges
 		row = i.pop("_outlet_row", None)
 		if row:

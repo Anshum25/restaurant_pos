@@ -7,14 +7,6 @@ from restaurant_pos import finance_core as c
 
 
 class TestPettyCash(unittest.TestCase):
-	def test_drawer(self):
-		self.assertEqual(c.drawer_effect("Expense", 50), -50)
-		self.assertEqual(c.drawer_effect("Pay In", 20), 20)
-		self.assertEqual(c.drawer_effect("Bank Deposit", -300), -300)
-		mv = [{"movement_type": "Expense", "amount": 10, "status": "Posted"}, {"movement_type": "Pay In", "amount": 100, "status": "Posted"},
-			  {"movement_type": "Pay Out", "amount": 30, "status": "Rejected"}]
-		self.assertEqual(c.net_drawer(mv), 90)
-
 	def test_problem(self):
 		p = c.movement_problem
 		self.assertIsNone(p("Expense", 40, 0, "Cashier", 100))
@@ -80,17 +72,6 @@ class TestDayClose(unittest.TestCase):
 
 	def test_tally(self):
 		self.assertEqual(c.tally(self.bad), (1, 1))
-
-	def test_close(self):
-		self.assertEqual(c.close_problem("Manager", self.ok), (None, False))
-		self.assertIn("Only a Manager", c.close_problem("Cashier", self.ok)[0])
-		p, need = c.close_problem("Manager", self.bad, "a long enough reason")
-		self.assertIn("an Admin", p)
-		self.assertTrue(need)
-		self.assertIsNone(c.close_problem("Manager", self.bad, "a long enough reason", manager_may_override=True)[0])
-		self.assertIn("write why", c.close_problem("Admin", self.bad, "short")[0])
-		self.assertEqual(c.close_problem("Admin", self.bad, "the bank was closed today"), (None, True))
-		self.assertIn("Close 2026-12-01 first", c.close_problem("Admin", self.ok, previous_open="2026-12-01")[0])
 
 
 class TestBudget(unittest.TestCase):

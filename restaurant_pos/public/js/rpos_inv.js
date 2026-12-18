@@ -16,17 +16,22 @@ const ST_CLS = { Draft: "", "Pending Approval": "warn", Approved: "ok", Rejected
 
 window.RPOSInv = {
 	// ================================================================== stock count
-	async master_stockcount($b) {
-		const key = this._mkey;
+	// every material or one category, blind if wanted, with its own approval limit: opened from the Stock count screen
+	a_full_counts() {
+		const $h = this.daily_shell("stockcount", __("Full stock counts"), `<button class="rp-btn" data-a="nav" data-s="stockcount">${icon("back")} ${__("Daily count")}</button>`).parent();
+		const $b = $(`<div style="display:flex;flex-direction:column;flex:1;min-height:0"></div>`);
+		$h.empty().append($b);
+		this.draw_full_counts($b);
+	},
+	async draw_full_counts($b) {
 		const d = await this.call("inventory.list_counts", {}, false);
-		if (this._mkey !== key) return;
 		if (!d.ready) return this.m_wrap($b, "", NOT_READY());
 		const open = d.rows.find((r) => r.status === "Draft" || r.status === "Pending Approval");
 		this.m_wrap($b, `${this.is_manager() && !open ? `<select class="rp-input sc-cat" style="max-width:220px"><option value="">${__("All raw materials")}</option>${d.categories.map((c) => `<option>${esc(c)}</option>`).join("")}</select>
 				<label class="rp-check"><input type="checkbox" class="sc-blind" ${d.blind_default ? "checked" : ""}> ${__("Blind count")}</label>
 				<button class="rp-btn primary" data-sc-new>${icon("plus")} ${__("Start a count")}</button>` : ""}
 				${open ? `<button class="rp-btn primary" data-sc="${esc(open.name)}">${icon("clipboard")} ${__("Open count {0}", [esc(open.name)])}</button>` : ""}`,
-			`<p class="rp-muted">${__("Count what is on the shelf, submit, then a manager approves: the store is set to the counted quantities at the moment of the count. A Manager approves variances up to {0} (not their own count); above that an Admin approves.", [this.fmt(d.limit)])}</p>
+			`<p class="rp-muted" style="margin:0;padding:12px 14px">${__("Count what is on the shelf, submit, then a manager approves: the store is set to the counted quantities at the moment of the count. A Manager approves variances up to {0} (not their own count); above that an Admin approves.", [this.fmt(d.limit)])}</p>
 			${d.rows.length ? `<div class="rp-scroll-x"><table class="rp-tbl"><thead><tr><th>${__("Count")}</th><th>${__("Started")}</th><th>${__("Category")}</th><th>${__("Status")}</th>
 				<th class="r">${__("Net variance")}</th><th class="r">${__("Shortage + excess")}</th><th></th></tr></thead><tbody>
 				${d.rows.map((r) => `<tr><td><b>${esc(r.name)}</b>${r.blind ? ` <span class="rp-badge">${__("Blind")}</span>` : ""}</td><td>${esc(String(r.creation).slice(0, 16))}</td>
@@ -37,14 +42,14 @@ window.RPOSInv = {
 		$b.on("click", "[data-sc-new]", async () => {
 			try {
 				const c = await this.call("inventory.start_count", { category: $b.find(".sc-cat").val() || null, blind: $b.find(".sc-blind").is(":checked") ? 1 : 0 });
-				this.count_screen(c, () => this.master_stockcount($b.off()));
+				this.count_screen(c, () => this.draw_full_counts($b.off()));
 			} catch (e) {
 				this.toast(err_text(e));
 			}
 		});
 		$b.on("click", "[data-sc]", async (e) => {
 			const c = await this.call("inventory.get_count", { name: e.currentTarget.dataset.sc });
-			this.count_screen(c, () => this.master_stockcount($b.off()));
+			this.count_screen(c, () => this.draw_full_counts($b.off()));
 		});
 	},
 	count_screen(c, done) {
@@ -56,7 +61,7 @@ window.RPOSInv = {
 			return `<tr data-row="${esc(r.item)}" data-name="${esc((r.item_name || "").toLowerCase())}"><td><b>${esc(r.item_name)}</b> <small class="rp-muted">${esc(r.uom || "")}</small></td>
 				${show_sys ? `<td class="r">${this.num(r.system_qty, 2)}</td>` : ""}
 				<td class="r">${draft ? `<input type="number" min="0" step="any" class="sc-q" value="${r.counted ? esc(r.counted_qty) : ""}" style="max-width:110px" inputmode="decimal">` : r.counted ? this.num(r.counted_qty, 2) : `<span class="rp-muted">—</span>`}</td>
-				${show_sys && !draft ? `<td class="r" style="color:${v < 0 ? "var(--rp-red)" : v > 0 ? "var(--rp-green, #1f7a4d)" : ""}">${r.counted ? this.num(v, 2) : ""}</td><td class="r">${r.counted ? this.fmt(r.variance_value) : ""}</td>` : ""}
+				${show_sys && !draft ? `<td class="r" style="color:${v < 0 ? "var(--rp-red)" : v > 0 ? "var(--rp-green)" : ""}">${r.counted ? this.num(v, 2) : ""}</td><td class="r">${r.counted ? this.fmt(r.variance_value) : ""}</td>` : ""}
 				<td>${draft ? `<input class="rp-input sc-r" value="${esc(r.reason || "")}" placeholder="${__("Reason (optional)")}" style="max-width:180px">` : esc(r.reason || "")}</td></tr>`;
 		};
 		const m = this.modal({

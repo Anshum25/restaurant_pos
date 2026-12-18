@@ -35,6 +35,8 @@ from restaurant_pos.api import (
 )
 
 PAGE = 50
+# RPOS Cash Movement (finance.py: expenses with VAT, bank deposits) -> its type in the cash book
+MOVEMENT_TYPE = {"Expense": "Expense", "Pay Out": "Withdrawal", "Bank Deposit": "Withdrawal", "Pay In": "Top-up"}
 EXPORT_LIMIT = 5000
 MAX_DAYS = 400
 CASH_IN = ("Top-up", "Due Collection")
@@ -213,9 +215,35 @@ def _paid_modes(o):
 	return [p.mode_of_payment for p in o.payment_modes if not p.is_credit]
 
 
+def _movements(filters, fields, **kw):
+	"""Expenses with VAT and bank deposits (finance.py). A failed posting still moved the cash; a reversed one did not."""
+	if not frappe.db.table_exists("RPOS Cash Movement"):
+		return []
+	return frappe.get_all("RPOS Cash Movement", filters=filters, fields=fields, **kw)
+
+
+def _movement_rows(o, f, t, entry_type, staff, open_shift):
+	"""The same rows as RPOS Cash Entry, for the cash book list."""
+	out = []
+	for m in _movements({"outlet": o.name, "posting_date": ["between", [f, t]]}, ["name", "movement_type", "posting_date", "creation",
+			"mode_of_payment", "amount", "tax_amount", "category", "party", "reference", "description", "status", "shift", "staff", "approved_by",
+			"journal_entry", "bank_line", "error"], order_by="creation desc", limit=1000):
+		kind = MOVEMENT_TYPE[m.movement_type]
+		if entry_type and kind != entry_type:
+			continue
+		vat = _("VAT {0}").format(flt(m.tax_amount, 2)) if flt(m.tax_amount) else None
+		out.append(frappe._dict(
+			name=m.name, entry_type=kind, posting_date=m.posting_date, creation=m.creation, mode_of_payment=m.mode_of_payment, amount=m.amount,
+			reason=_(m.category or m.movement_type), explanation=" · ".join(x for x in (m.description, m.party, m.reference, vat) if x),
+			status="Cancelled" if m.status == "Rejected" else "Posted", failed=m.status == "Failed", shift=m.shift, entered_by=m.staff,
+			approved_by=m.approved_by, journal_entry=m.journal_entry, cancel_reason=m.error,
+			can_cancel=staff.role_type == "Admin" and m.status in ("Posted", "Failed") and not m.bank_line and (not m.shift or m.shift == open_shift)))
+	return out
+
+
 @frappe.whitelist()
 def cash_book(from_date=None, to_date=None, entry_type=None):
-	_staff(None, CASHIER)
+	staff = _staff(None, CASHIER)
 	o = _outlet()
 	f, t = _range(from_date, to_date)
 	filters = {"outlet": o.name, "posting_date": ["between", [f, t]]}
@@ -224,11 +252,13 @@ def cash_book(from_date=None, to_date=None, entry_type=None):
 	rows = frappe.get_all("RPOS Cash Entry", filters=filters, fields=["name", "entry_type", "posting_date", "creation", "mode_of_payment", "amount",
 		"reason", "explanation", "employee", "status", "shift", "entered_by", "approved_by", "journal_entry", "payment_entry", "bill", "customer", "cancel_reason"],
 		order_by="creation desc", limit=1000)
-	who = _staff_names([x for r in rows for x in (r.employee, r.entered_by, r.approved_by)])
 	open_shift = _open_shift(o.name)
 	for r in rows:
-		r.employee_name, r.entered_by_name, r.approved_by_name = who.get(r.employee), who.get(r.entered_by), who.get(r.approved_by)
 		r.can_cancel = r.status == "Posted" and r.entry_type != "Due Collection" and (not r.shift or r.shift == open_shift)
+	rows = sorted(rows + _movement_rows(o, f, t, filters.get("entry_type"), staff, open_shift), key=lambda r: r.creation, reverse=True)
+	who = _staff_names([x for r in rows for x in (r.employee, r.entered_by, r.approved_by)])
+	for r in rows:
+		r.employee_name, r.entered_by_name, r.approved_by_name = who.get(r.employee), who.get(r.entered_by), who.get(r.approved_by)
 	return {
 		"rows": rows, "totals": cash_totals(o.name, f, t), "shift": open_shift, "modes": _paid_modes(o),
 		"reasons": frappe.get_all("RPOS Cash Reason", filters={"disabled": 0}, fields=["name", "reason", "entry_type", "account"], order_by="reason asc"),
@@ -240,6 +270,9 @@ def cash_book(from_date=None, to_date=None, entry_type=None):
 def cash_totals(outlet, f, t):
 	got = dict(frappe.db.sql("""select entry_type, sum(amount) from `tabRPOS Cash Entry` where outlet=%s and status='Posted'
 		and posting_date between %s and %s group by entry_type""", (outlet, f, t)))
+	for m in _movements({"outlet": outlet, "posting_date": ["between", [f, t]], "status": ["!=", "Rejected"]}, ["movement_type", "amount"]):
+		kind = MOVEMENT_TYPE[m.movement_type]
+		got[kind] = flt(got.get(kind)) + flt(m.amount)
 	return {k: flt(got.get(k), 2) for k in CASH_IN + CASH_OUT}
 
 
@@ -252,6 +285,9 @@ def shift_movements(shift):
 			group by mode_of_payment, entry_type""", {"s": shift}):
 		got = out.setdefault(r.m, [0.0, 0.0])
 		got[0 if r.k in CASH_IN else 1] += flt(r.v)
+	for m in _movements({"shift": shift, "status": ["!=", "Rejected"]}, ["mode_of_payment", "movement_type", "amount"]):
+		got = out.setdefault(m.mode_of_payment, [0.0, 0.0])
+		got[0 if MOVEMENT_TYPE[m.movement_type] in CASH_IN else 1] += flt(m.amount)
 	return out
 
 
@@ -281,6 +317,11 @@ def add_cash_entries(entry_type, rows, manager_pin=None):
 	if not clean:
 		frappe.throw(_("Enter at least one row with a reason and an amount"))
 	approver = _verify_manager(manager_pin, staff) if entry_type == "Withdrawal" else None
+	limit = flt(_settings().get("petty_cash_pin_above"))
+	if entry_type == "Expense" and limit and staff.role_type not in MANAGER and any(amount > limit for amount, _r, _x in clean):
+		if not manager_pin:
+			return {"needs_approval": True, "limit": limit}
+		approver = _verify_manager(manager_pin, staff)
 	names = []
 	for amount, reason, r in clean:
 		doc = frappe.get_doc({
@@ -323,6 +364,8 @@ def _cash_journal(doc, account, o):
 @frappe.whitelist(methods=["POST"])
 def cancel_cash_entry(name, reason):
 	staff = _staff(None, MANAGER)
+	if not frappe.db.exists("RPOS Cash Entry", name) and _movements({"name": name}, ["name"]):
+		return _cancel_movement(name, reason)
 	doc = frappe.get_doc("RPOS Cash Entry", name, for_update=True)
 	if doc.outlet != _outlet().name:
 		frappe.throw(_("Not found"))
@@ -340,6 +383,19 @@ def cancel_cash_entry(name, reason):
 	doc.flags.ignore_links = True
 	doc.save(ignore_permissions=True)
 	_log("Cash Entry", doc.outlet, staff.name, amount=-flt(doc.amount), reason=_("Cancelled: {0}").format(reason)[:140], details=doc.name)
+	return True
+
+
+def _cancel_movement(name, reason):
+	"""An expense with VAT or a bank deposit: the same closed-shift and closed-day rule, then finance.py reverses its posting."""
+	from restaurant_pos import finance
+
+	m = frappe.db.get_value("RPOS Cash Movement", name, ["outlet", "posting_date", "shift"], as_dict=True)
+	if m.outlet != _outlet().name:
+		frappe.throw(_("Not found"))
+	if _day_closed(m.outlet, m.posting_date) or (m.shift and frappe.db.get_value("RPOS Shift", m.shift, "status") != "Open"):
+		frappe.throw(_("The shift or day of this entry is closed. Record a correcting entry instead."))
+	finance.reverse_movement(name, reason)
 	return True
 
 
@@ -514,6 +570,9 @@ def _day_checks(o, day):
 		("requests", "warn", _("Material requests waiting for a decision"), n("""select count(*) from `tabRPOS Material Request` where outlet=%(o)s
 			and status='Pending'"""), "requests"),
 	]
+	from restaurant_pos import finance
+
+	rows += finance.day_end_rows(o, day)  # cards, platforms, expiry, suppliers, bank: the checks this list does not have
 	return [{"key": k, "level": lv, "label": lab, "count": c, "go": go, "ok": not c} for k, lv, lab, c, go in rows]
 
 
@@ -558,6 +617,9 @@ def close_day(day, notes=None, override_reason=None):
 						  "payments": json.dumps(pays), "notes": (notes or "").strip() or None}).insert(ignore_permissions=True)
 	_log("Day End", o.name, staff.name, staff.name if blocking else None, amount=figures["total_sales"],
 		 reason=(_("Closed with override: {0}").format(override_reason) if blocking else _("Day closed"))[:140], details=doc.name)
+	from restaurant_pos import finance
+
+	finance.record_day_close(o, day, staff, override_reason if blocking else None)  # detail for head office: report and email
 	return doc.name
 
 
@@ -574,6 +636,9 @@ def reopen_day(day, reason):
 	_log("Day End", o.name, staff.name, staff.name, amount=doc.total_sales, reason=_("Reopened: {0}").format(reason.strip())[:140],
 		 details=f"{name}, closed by {doc.closed_by} on {doc.closed_on}")
 	frappe.delete_doc("RPOS Day End", name, ignore_permissions=True, force=True)
+	from restaurant_pos import finance
+
+	finance.record_day_reopened(o, getdate(day), staff, reason.strip())
 	return True
 
 
@@ -618,7 +683,8 @@ def deliveries():
 		where o.outlet=%(o)s and o.order_type='Delivery' and o.status!='Cancelled'
 		and (o.creation >= %(since)s or j.status in ('Assigned', 'Out for Delivery') or o.status in ('Open', 'On Hold', 'Billed'))
 		order by o.creation desc limit 200""", {"o": o.name, "since": add_days(now_datetime(), -1)})
-	riders = frappe.get_all("RPOS Rider", filters={"outlet": o.name}, fields=["name", "rider_name", "phone", "vehicle_no", "disabled"], order_by="rider_name asc")
+	riders = frappe.get_all("RPOS Rider", filters={"outlet": o.name}, order_by="rider_name asc",
+							fields=["name", "rider_name", "phone", "vehicle_no", "disabled", "rider_type", "partner", "on_shift"])
 	stages = {}
 	if rows:
 		for k in _sql("select `order`, status from `tabRPOS KOT` where `order` in %(n)s and status!='Cancelled'", {"n": [r.name for r in rows]}):
@@ -629,13 +695,19 @@ def deliveries():
 		r.stage = _stage(stages.get(r.name, []))
 		if r.job_status in ("Assigned", "Out for Delivery"):
 			load[r.rider] = load.get(r.rider, 0) + 1
+	from restaurant_pos import delivery
+
+	extra, cash = delivery.details([r.name for r in rows]), delivery.cash_with_riders(o.name)
+	for r in rows:
+		r.update(extra.get(r.name) or {})
 	for r in riders:
 		r["active"] = load.get(r.name, 0)
-	return {"rows": rows, "riders": riders, "server_time": now_datetime()}
+		r["cash_to_hand_in"] = flt(cash.get(r.name))
+	return {"rows": rows, "riders": riders, "server_time": now_datetime(), "proof": _settings().get("delivery_proof") or "None"}
 
 
 @frappe.whitelist(methods=["POST"])
-def save_rider(rider_name, phone=None, vehicle_no=None, disabled=0, name=None):
+def save_rider(rider_name, phone=None, vehicle_no=None, disabled=0, name=None, rider_type=None, partner=None, on_shift=None):
 	_staff(None, MANAGER)
 	o = _outlet()
 	if not (rider_name or "").strip():
@@ -645,6 +717,10 @@ def save_rider(rider_name, phone=None, vehicle_no=None, disabled=0, name=None):
 		frappe.throw(_("Not found"))
 	doc.update({"outlet": o.name, "rider_name": rider_name.strip()[:140], "phone": (phone or "").strip()[:40] or None,
 				"vehicle_no": (vehicle_no or "").strip()[:40] or None, "disabled": cint(disabled)})
+	if rider_type in ("In-house", "Delivery partner"):
+		doc.update({"rider_type": rider_type, "partner": (partner or "").strip()[:140] or None})
+	if on_shift is not None:
+		doc.on_shift = cint(on_shift)
 	doc.save(ignore_permissions=True)
 	return doc.name
 
@@ -666,6 +742,9 @@ def assign_rider(order, rider):
 				"dispatched_on": None, "completed_on": None, "fail_reason": None, "received_by": None,
 				"cash_to_collect": _to_collect(o, [od])[od.name]})
 	job.save(ignore_permissions=True)
+	from restaurant_pos import delivery
+
+	delivery.follow_job(job, staff.name)
 	_publish(o.name, "delivery", by=staff.name)
 	return job.name
 
@@ -673,8 +752,26 @@ def assign_rider(order, rider):
 NEXT_JOB = {"Assigned": ("Out for Delivery",), "Out for Delivery": ("Delivered", "Failed"), "Failed": (), "Delivered": ()}
 
 
+def set_job_status(j, status, note=None):
+	"""Move a delivery: from the Deliveries screen (move_delivery) or from the rider's own page (delivery.rider_update)."""
+	j.status = status
+	if status == "Out for Delivery":
+		j.dispatched_on = now_datetime()
+		j.cash_to_collect = _to_collect(_outlet(j.outlet), [frappe.get_doc("RPOS Order", j.order)])[j.order]
+		for k in frappe.get_all("RPOS KOT", filters={"order": j.order, "status": "Ready"}, pluck="name"):
+			# leaves the kitchen screen; tells the delivery app too. The rider's page has no login: it runs as the system there
+			if frappe.session.user == "Guest":
+				_as_system(set_kot_status, None, k, "Served")
+			else:
+				set_kot_status(None, k, "Served")
+	elif status in ("Delivered", "Failed"):
+		j.completed_on = now_datetime()
+		j.update({"received_by": note or None} if status == "Delivered" else {"fail_reason": note})
+	j.save(ignore_permissions=True)
+
+
 @frappe.whitelist(methods=["POST"])
-def move_delivery(job, status, note=None):
+def move_delivery(job, status, note=None, code=None, photo=None, cash_collected=None):
 	staff = _staff(None, CASHIER)
 	j = frappe.get_doc("RPOS Delivery Job", job, for_update=True)
 	if j.outlet != _outlet().name:
@@ -684,16 +781,10 @@ def move_delivery(job, status, note=None):
 	note = (note or "").strip()[:140]
 	if status == "Failed" and not note:
 		frappe.throw(_("Please enter a reason"))
-	j.status = status
-	if status == "Out for Delivery":
-		j.dispatched_on = now_datetime()
-		j.cash_to_collect = _to_collect(_outlet(), [frappe.get_doc("RPOS Order", j.order)])[j.order]
-		for k in frappe.get_all("RPOS KOT", filters={"order": j.order, "status": "Ready"}, pluck="name"):
-			set_kot_status(None, k, "Served")  # leaves the kitchen screen; tells the delivery app too
-	else:
-		j.completed_on = now_datetime()
-		j.update({"received_by": note or None} if status == "Delivered" else {"fail_reason": note})
-	j.save(ignore_permissions=True)
+	from restaurant_pos import delivery
+
+	set_job_status(j, status, note)
+	delivery.follow_job(j, staff.name, note, code, photo, cash_collected, manager=staff.role_type in MANAGER)
 	if status == "Failed":
 		_log("Delivery", j.outlet, staff.name, order=j.order, amount=j.cash_to_collect, reason=note, details=j.name)
 	_publish(j.outlet, "delivery", by=staff.name)

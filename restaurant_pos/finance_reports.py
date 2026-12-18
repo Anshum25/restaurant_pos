@@ -19,6 +19,13 @@ def _r_petty_cash(o, f, t, fv=None):
 	rows = _sql("""select name, posting_date, outlet, movement_type, category, party, description, reference, amount, tax_amount, status,
 		staff, approved_by, journal_entry from `tabRPOS Cash Movement` where outlet in %(o)s and posting_date between %(f)s and %(t)s
 		order by posting_date desc, creation desc""", p)
+	kinds = {"Expense": "Expense", "Withdrawal": "Pay Out", "Top-up": "Pay In"}
+	for r in _sql("""select name, posting_date, outlet, entry_type, reason, explanation, employee, amount, status, entered_by, approved_by,
+			journal_entry from `tabRPOS Cash Entry` where outlet in %(o)s and posting_date between %(f)s and %(t)s
+			and entry_type in ('Expense', 'Withdrawal', 'Top-up')""", p):
+		rows.append(frappe._dict(r, movement_type=kinds[r.entry_type], category=r.reason, description=r.explanation, party=r.employee,
+								 status="Rejected" if r.status == "Cancelled" else "Posted", staff=r.entered_by))
+	rows = sorted(rows, key=lambda r: str(r.posting_date), reverse=True)
 	staff = dict(frappe.db.sql("select name, staff_name from `tabRPOS Staff`"))
 	live = [r for r in rows if r.status == "Posted"]
 	by_type, by_cat = {}, {}
@@ -37,11 +44,11 @@ def _r_petty_cash(o, f, t, fv=None):
 					"columns": [_("Entry"), _("Date"), _("Outlet"), _("Type"), _("Category"), _("To / from"), _("What for"), _("Receipt"),
 								_("Amount"), _("VAT"), _("Status"), _("By"), _("Approved by"), _("Journal Entry")],
 					"types": ["text", "date", "text", "text", "text", "text", "text", "text", "currency", "currency", "text", "text", "text", "text"],
-					"rows": [[r.name, r.posting_date, r.outlet, _(r.movement_type), r.category, r.party, r.description, r.reference, r.amount,
+					"rows": [[r.name, r.posting_date, r.outlet, _(r.movement_type), r.category, staff.get(r.party, r.party), r.description, r.reference, r.amount,
 							  r.tax_amount, _(r.status), staff.get(r.staff, r.staff), staff.get(r.approved_by, r.approved_by), r.journal_entry]
 							 for r in rows]}],
-		"note": _("Every movement of cash in or out of a drawer that is not a sale or a refund. Each is posted as a Journal Entry "
-				  "against the cash account and changes what the shift's drawer should hold."),
+		"note": _("The cash book: every movement of cash in or out of a drawer that is not a sale or a refund. It changes what the "
+				  "shift's drawer should hold. An entry without a Journal Entry has a reason that is not linked to an account."),
 	}
 
 
@@ -103,7 +110,7 @@ def _r_budget_actual(o, f, t, fv=None):
 				 {"label": _("Sales budget"), "value": sum(r[2] for r in rows if r[1] == labels["net_sales"]), "type": "currency"},
 				 {"label": _("Actual sales"), "value": sum(r[3] for r in rows if r[1] == labels["net_sales"]), "type": "currency"},
 				 {"label": _("Lines behind budget"), "value": behind, "type": "int"}],
-		"columns": [{"title": _("Net sales: budget and actual"), "type": "currency", "colors": ["#c58b2a", "#9e2a2b"],
+		"columns": [{"title": _("Net sales: budget and actual"), "type": "currency",
 					 "names": [_("Budget"), _("Actual")], "rows": chart}] if chart else [],
 		"tables": [{"title": _("Budget vs actual"), "columns": [_("Month"), _("Line"), _("Budget"), _("Actual"), _("Difference"), _("Difference %"),
 																 _("Status")],
@@ -150,6 +157,6 @@ def _r_day_close(o, f, t, fv=None):
 					   staff.get(x.closed_by, x.closed_by), x.closed_at, staff.get(x.override_by, x.override_by), x.override_reason] for x in days]},
 			{"title": _("Trading days not closed"), "columns": [_("Outlet"), _("Date")], "types": ["text", "date"], "rows": not_closed},
 		],
-		"note": _("A day is closed in Masters > Day-end close. Exceptions (open orders or shifts, unposted bills, unmatched card "
+		"note": _("A day is closed on the Day end screen. Exceptions (open orders or shifts, unposted bills, unmatched card "
 				  "batches...) block it unless an authorised person writes why."),
 	}

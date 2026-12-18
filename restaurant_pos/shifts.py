@@ -3,8 +3,7 @@
 Expected per payment method = payments on the shift's bills (Paid, and Refunded: the money was taken first)
 							 - refunds paid back by that method while the shift was open
 							 + opening cash (on the outlet's first cash method)
-							 + pay-ins - petty cash expenses, pay-outs and bank deposits of the shift (finance.py, first cash method)
-							 + top-ups and collected dues - expenses and withdrawals in the cash book (operations.py)
+							 + top-ups and collected dues - expenses, withdrawals and bank deposits in the cash book (operations.py)
 
 A refund belongs to the shift that is open when it is made, found by time: the refund row's creation lies
 between the shift's opening and closing time (RPOS Bill Refund has no shift field, and a refund of yesterday's
@@ -67,10 +66,6 @@ def expected(s, o=None):
 	moves = shift_movements(s.name)  # cash book: top-ups and collected dues in, expenses and withdrawals out
 	kinds = dict(_modes(o))
 	first_cash = next((m for m, k in _modes(o) if k == "cash"), None)
-	# petty cash, pay-ins and bank deposits from the drawer during this shift (finance.py), net, on the first cash method
-	from restaurant_pos.finance import shift_movements as petty_cash_movements
-
-	moved = petty_cash_movements(s.name)
 	order = [m for m, k in _modes(o) if k != "credit" or m in taken or m in refunds or m in moves]
 	order += [m for m in dict.fromkeys([*taken, *refunds, *moves]) if m not in order]
 	rows = []
@@ -78,14 +73,13 @@ def expected(s, o=None):
 		kind = kinds.get(m, "gateway")
 		opening = flt(s.opening_cash) if m == first_cash else 0
 		came_in, went_out = moves.get(m, (0, 0))
-		cash_moves = moved if m == first_cash else 0
-		exp = flt(taken.get(m, 0) - refunds.get(m, 0) + opening + came_in - went_out + cash_moves, 2)
+		exp = flt(taken.get(m, 0) - refunds.get(m, 0) + opening + came_in - went_out, 2)
 		rows.append({"mode_of_payment": m, "kind": kind, "count": kind in ("cash", "card"), "taken": flt(taken.get(m, 0), 2),
 					 "refunded": flt(refunds.get(m, 0), 2), "opening": opening, "cash_in": flt(came_in, 2),
-					 "cash_out": flt(went_out, 2), "cash_movements": cash_moves, "expected_amount": exp})
+					 "cash_out": flt(went_out, 2), "expected_amount": exp})
 	totals = {"bill_count": len(bills), "total_sales": flt(sum(flt(b.payable_amount) for b in bills), 2),
 			  "refunds": flt(sum(refunds.values()), 2),
-			  "cash_refunds": flt(sum(v for m, v in refunds.items() if kinds.get(m) == "cash"), 2), "cash_movements": moved}
+			  "cash_refunds": flt(sum(v for m, v in refunds.items() if kinds.get(m) == "cash"), 2), "cash_movements": flt(sum(i - o for i, o in moves.values()), 2)}
 	return rows, totals
 
 
@@ -99,7 +93,7 @@ def summary(shift, staff=None):
 	blind = _blind_for(staff) and s.status == "Open"
 	if blind:
 		for r in rows:
-			for k in ("expected_amount", "taken", "refunded", "cash_in", "cash_out", "cash_movements"):
+			for k in ("expected_amount", "taken", "refunded", "cash_in", "cash_out"):
 				r[k] = None
 	return {
 		"name": s.name,
@@ -109,7 +103,6 @@ def summary(shift, staff=None):
 		"bill_count": totals["bill_count"],
 		"total_sales": None if blind else totals["total_sales"],
 		"refunds": None if blind else totals["refunds"],
-		"cash_movements": None if blind else totals["cash_movements"],
 		"cash_in": None if blind else sum(flt(r["cash_in"]) for r in rows),
 		"cash_out": None if blind else sum(flt(r["cash_out"]) for r in rows),
 		"expected": rows,

@@ -57,29 +57,29 @@ function style_once() {
 	const st = document.createElement("style");
 	st.id = "rp-off-css";
 	st.textContent = `
-		.rp-offbar { position: fixed; inset-inline: 0; top: 0; z-index: 1100; display: flex; gap: 10px; align-items: center; justify-content: center; padding: 6px 12px; font-weight: 600; font-size: 13px; color: #fff; background: #9e2a2b; }
-		.rp-offbar.sync { background: #c58b2b; } .rp-offbar .rp-btn { padding: 3px 10px; min-height: 0; }
-		.rp-offtill { position: fixed; inset: 0; z-index: 1050; background: var(--rp-bg, #f7f3ee); display: grid; grid-template-rows: auto 1fr; font-size: 14px; }
-		.rp-offtill .ot-h { display: flex; gap: 10px; align-items: center; padding: 34px 14px 10px; background: var(--rp-card, #fff); border-bottom: 1px solid var(--rp-line, #ddd); flex-wrap: wrap; }
+		.rpos.rp-offbar { position: fixed; inset: 0 0 auto; z-index: 1100; display: flex; gap: 10px; align-items: center; justify-content: center; padding: 6px 12px; font-weight: 600; font-size: 13px; color: var(--text-on-red); background: var(--danger); }
+		.rpos.rp-offbar.sync { background: var(--tbl-billed); } .rp-offbar .rp-btn { padding: 3px 10px; min-height: 0; }
+		.rpos.rp-offtill { position: fixed; inset: 0; z-index: 1050; background: var(--rp-bg); display: grid; grid-template-columns: 1fr; grid-template-rows: auto 1fr; font-size: 14px; }
+		.rp-offtill .ot-h { display: flex; gap: 10px; align-items: center; padding: 34px 14px 10px; background: var(--rp-card); border-bottom: 1px solid var(--rp-line); flex-wrap: wrap; }
 		.rp-offtill .ot-h h2 { margin: 0; font-size: 18px; } .rp-offtill .ot-h .sp { flex: 1; }
 		.rp-offtill .ot-b { display: grid; grid-template-columns: 1fr 380px; min-height: 0; }
 		.rp-offtill .ot-menu { display: flex; flex-direction: column; min-height: 0; padding: 10px; gap: 8px; }
 		.rp-offtill .ot-cats { display: flex; gap: 6px; flex-wrap: wrap; }
-		.rp-offtill .ot-cats button { border: 1px solid var(--rp-line, #ddd); background: #fff; border-radius: 16px; padding: 4px 12px; cursor: pointer; }
-		.rp-offtill .ot-cats button.on { background: var(--rp-ink, #2b2118); color: #fff; }
+		.rp-offtill .ot-cats button { border: 1px solid var(--rp-line); background: var(--surface); border-radius: var(--radius-md); padding: 4px 12px; cursor: pointer; }
+		.rp-offtill .ot-cats button.on { background: var(--rp-ink); color: var(--text-on-red); }
 		.rp-offtill .ot-grid { flex: 1; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; align-content: start; }
-		.rp-offtill .ot-it { background: #fff; border: 1px solid var(--rp-line, #ddd); border-radius: 10px; padding: 10px; text-align: start; cursor: pointer; min-height: 72px; }
-		.rp-offtill .ot-it b { display: block; } .rp-offtill .ot-it small { color: var(--rp-muted, #777); }
-		.rp-offtill .ot-cart { background: #fff; border-inline-start: 1px solid var(--rp-line, #ddd); display: flex; flex-direction: column; min-height: 0; }
-		.rp-offtill .ot-ctop { padding: 10px; border-bottom: 1px solid var(--rp-line, #ddd); display: grid; gap: 6px; }
+		.rp-offtill .ot-it { background: var(--surface); border: 1px solid var(--rp-line); border-radius: var(--radius-sm); padding: 10px; text-align: start; cursor: pointer; min-height: 72px; }
+		.rp-offtill .ot-it b { display: block; } .rp-offtill .ot-it small { color: var(--rp-muted); }
+		.rp-offtill .ot-cart { background: var(--surface); border-inline-start: 1px solid var(--rp-line); display: flex; flex-direction: column; min-height: 0; }
+		.rp-offtill .ot-ctop { padding: 10px; border-bottom: 1px solid var(--rp-line); display: grid; gap: 6px; }
 		.rp-offtill .ot-lines { flex: 1; overflow: auto; padding: 6px 10px; }
-		.rp-offtill .ot-l { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--rp-line, #ddd); }
-		.rp-offtill .ot-l.sent { opacity: .65; } .rp-offtill .ot-l small { display: block; color: var(--rp-muted, #777); }
-		.rp-offtill .ot-q { display: flex; gap: 4px; align-items: center; } .rp-offtill .ot-q button { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--rp-line, #ccc); background: #fff; cursor: pointer; }
-		.rp-offtill .ot-foot { padding: 10px; border-top: 1px solid var(--rp-line, #ddd); display: grid; gap: 8px; }
+		.rp-offtill .ot-l { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--rp-line); }
+		.rp-offtill .ot-l.sent { opacity: .65; } .rp-offtill .ot-l small { display: block; color: var(--rp-muted); }
+		.rp-offtill .ot-q { display: flex; gap: 4px; align-items: center; } .rp-offtill .ot-q button { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--rp-line); background: var(--surface); cursor: pointer; }
+		.rp-offtill .ot-foot { padding: 10px; border-top: 1px solid var(--rp-line); display: grid; gap: 8px; }
 		.rp-offtill .ot-tot { display: flex; justify-content: space-between; font-size: 18px; font-weight: 700; }
 		.rp-offtill .ot-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-		@media (max-width: 820px) { .rp-offtill .ot-b { grid-template-columns: 1fr; grid-template-rows: 1fr 46%; } .rp-offtill .ot-cart { border-inline-start: 0; border-top: 1px solid var(--rp-line, #ddd); } }
+		@media (max-width: 820px) { .rp-offtill .ot-b { grid-template-columns: 1fr; grid-template-rows: 1fr 46%; } .rp-offtill .ot-cart { border-inline-start: 0; border-top: 1px solid var(--rp-line); } }
 	`;
 	document.head.appendChild(st);
 }
@@ -176,10 +176,10 @@ window.RPOSOffline = {
 		let html = "";
 		if (this._offline) {
 			const can_till = !this._ot_open && this.offline_cfg().enabled && LS.get("boot");
-			html = `<div class="rp-offbar">${icon("alert")} <span>${__("No connection to the server")}${waiting ? " · " + __("{0} offline ticket(s) on this till", [waiting]) : ""}</span>
+			html = `<div class="rpos rp-offbar">${icon("alert")} <span>${__("No connection to the server")}${waiting ? " · " + __("{0} offline ticket(s) on this till", [waiting]) : ""}</span>
 				${can_till ? `<button class="rp-btn sm" data-offtill>${__("Open offline till")}</button>` : ""}</div>`;
 		} else if (this._off_syncing || (waiting && !this._ot_open)) {
-			html = `<div class="rp-offbar sync">${icon("refresh")} <span>${this._off_syncing ? __("Sending {0} offline ticket(s)...", [waiting]) : __("{0} offline ticket(s) waiting to be sent", [waiting])}</span>
+			html = `<div class="rpos rp-offbar sync">${icon("refresh")} <span>${this._off_syncing ? __("Sending {0} offline ticket(s)...", [waiting]) : __("{0} offline ticket(s) waiting to be sent", [waiting])}</span>
 				${this._off_syncing ? "" : `<button class="rp-btn sm" data-offsync>${__("Send now")}</button>`}</div>`;
 		}
 		if (!html) return;
@@ -234,7 +234,7 @@ window.RPOSOffline = {
 		this._ot_cat = "";
 		this._ot_q = "";
 		$(".rp-offtill").remove();
-		this.$ot = $(`<div class="rp-offtill"><div class="ot-h"></div><div class="ot-b"><div class="ot-menu"></div><div class="ot-cart"></div></div></div>`).appendTo(document.body);
+		this.$ot = $(`<div class="rpos rp-offtill"><div class="ot-h"></div><div class="ot-b"><div class="ot-menu"></div><div class="ot-cart"></div></div></div>`).appendTo(document.body);
 		if (!this._ot) this.ot_new();
 		this.ot_bind();
 		this.ot_render();

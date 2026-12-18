@@ -322,7 +322,7 @@ def update_maintenance(name, status, work_done=None, cost=0, assigned_to=None, p
 			r = finance.record_movement("Expense", flt(doc.cost), category="repairs", description=f"{eq.equipment_name}: {doc.work_done}"[:140],
 										party=doc.assigned_to, reference=doc.name)
 			if isinstance(r, dict) and r.get("needs_approval"):
-				frappe.throw(_("Petty cash above the limit needs a manager PIN: record it from the shift screen."))
+				frappe.throw(_("Petty cash above the limit needs a manager PIN: record it on the Cash book screen."))
 			doc.cash_movement = r.get("name") if isinstance(r, dict) else r
 	elif status == "Cancelled" and eq.status != "Working" and not frappe.db.count(
 			"RPOS Maintenance Log", {"equipment": eq.name, "status": ["in", ["Reported", "In Progress"]], "name": ["!=", doc.name]}):

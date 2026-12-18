@@ -25,15 +25,15 @@ function style_once() {
 	st.textContent = `
 		.rp-o9-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-block-end: 12px; }
 		.rp-o9-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
-		.rp-o9-card { border: 1px solid var(--rp-line, #e5d9cc); border-radius: 12px; padding: 12px; background: var(--rp-card, #fff); cursor: pointer; }
-		.rp-o9-card.over { box-shadow: inset 3px 0 0 var(--rp-red, #9e2a2b); }
-		.rp-o9-task { border-block-end: 1px solid var(--rp-line, #e5d9cc); padding: 8px 0; }
+		.rp-o9-card { border: 1px solid var(--rp-line); border-radius: var(--radius-md); padding: 12px; background: var(--rp-card); cursor: pointer; }
+		.rp-o9-card.over { box-shadow: inset 3px 0 0 var(--rp-red); }
+		.rp-o9-task { border-block-end: 1px solid var(--rp-line); padding: 8px 0; }
 		.rp-o9-task .r { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-block-start: 4px; }
 		.rp-o9-task .r button.on { outline: 2px solid currentColor; }
 		.rp-o9-roster td, .rp-o9-roster th { min-width: 96px; vertical-align: top; }
-		.rp-o9-shift { display: block; border-radius: 8px; padding: 3px 6px; margin-block-end: 3px; background: var(--rp-beige, #f3ebe1); font-size: 12px; cursor: pointer; }
-		.rp-o9-shift.draft { border: 1px dashed var(--rp-muted, #7a6a5c); background: transparent; }
-		.rp-o9-leave { display: block; font-size: 11px; color: var(--rp-red, #9e2a2b); }
+		.rp-o9-shift { display: block; border-radius: var(--radius-sm); padding: 3px 6px; margin-block-end: 3px; background: var(--surface-cream); font-size: 12px; cursor: pointer; }
+		.rp-o9-shift.draft { border: 1px dashed var(--rp-muted); background: transparent; }
+		.rp-o9-leave { display: block; font-size: 11px; color: var(--rp-red); }
 	`;
 	document.head.appendChild(st);
 }
@@ -43,7 +43,7 @@ window.RP_NAV_EXTRA.push({ group: __("Service"), item: ["tasks", __("Tasks & tim
 window.RP_MASTERS = window.RP_MASTERS || [];
 window.RP_MASTERS.push({
 	group: __("Staff operations"),
-	before: __("Cash & day end"),
+	before: __("Bank & budgets"),
 	items: [
 		["cktemplates", "clipboard", __("Checklists"), __("Opening, closing, cleaning, hygiene tasks")],
 		["roster", "clock", __("Roster"), __("Weekly shifts per staff")],

@@ -77,7 +77,7 @@ def _r_deliveries(o, f, t, fv=None):
 			 "rows": [[c.name, c.creation, c.order, c.rating, c.comment, _(c.status)] for c in complaints]},
 		],
 		"note": _("Minutes run from the order to the door. Late = after the zone's promised minutes. Cash not handed in: collected at "
-				  "the door, not yet given to the cashier (Delivery board > Cash in)."),
+				  "the door, not yet given to the cashier (Deliveries > Cash handed in)."),
 	}
 
 

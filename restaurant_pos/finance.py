@@ -1,18 +1,17 @@
 """Cash, bank, budgets and the day-end close (blueprint 6.1, 6.2, 7). Rules: finance_core.py (no Frappe, unit tested).
 
-Petty cash   RPOS Cash Movement: Expense / Pay In / Pay Out / Bank Deposit from the drawer of the open shift. Posted at
-             once as a Journal Entry against the cash method's account; the shift's expected cash moves with it. A
-             cashier's expense or pay-out above Settings.petty_cash_pin_above needs a Manager PIN.
+Cash book    RPOS Cash Movement: an expense with its VAT, or a bank deposit, recorded in the Cash book next to the plain
+             entries (operations.py). Posted at once as a Journal Entry against the cash method's account; the shift's
+             expected cash moves with it. A cashier's expense above Settings.petty_cash_pin_above needs a Manager PIN.
 Bank         RPOS Bank Line: a bank statement (CSV) is imported once (import key), then matched automatically against
              what the books expect on the bank account (deposits, platform payouts, supplier payments: GL entries) and the
              POS card takings per day and method (settled with the fee as Bank Charges). What is left is the unmatched
              queue: match by hand, book as a bank charge / other income / expense, or ignore with a note.
 Budgets      RPOS Outlet Budget per outlet and month (net sales, food cost, labour, other expenses, petty cash), against
              the P&L actuals in the Budget vs actual report (finance_reports.py).
-Day close    RPOS Day Close per outlet and business date: nine areas of checks (sales, cash, cards, platforms, stock,
-             suppliers, accounts) run again at the moment of closing. Exceptions block the close unless an Admin (or a
-             Manager when the setting allows) gives a reason: audit "Day Close Override". The summary goes to the
-             head-office recipients; a daily job sends the consolidated summary of yesterday for all outlets.
+Day end      The day is closed on the Day end screen (operations.close_day, RPOS Day End). This file adds its checks on
+             cards, platforms, expiry, suppliers and bank (day_end_rows), and keeps every check in RPOS Day Close for
+             the report. The summary goes to the head-office recipients; a daily job sends yesterday's for all outlets.
 """
 
 import json
@@ -90,15 +89,6 @@ def _row(account, debit=0, credit=0, cost_center=None):
 
 
 # =========================================================================== petty cash
-def shift_movements(shift):
-	"""Net effect on the drawer of the cash movements made during a shift (used by shifts.expected)."""
-	if not shift or not frappe.db.table_exists("RPOS Cash Movement"):
-		return 0.0
-	rows = frappe.get_all("RPOS Cash Movement", filters={"shift": shift, "status": ["in", ["Posted", "Pending Approval"]]},
-						  fields=["movement_type", "amount", "status"])
-	return core.net_drawer(rows)
-
-
 def _drawer_cash(o, shift):
 	from restaurant_pos import shifts
 
@@ -157,18 +147,19 @@ def cash_form():
 						   fields=["name", "account_name"], order_by="account_number asc, name asc")
 	return {"shift": shift, "drawer_cash": _drawer_cash(o, shift) if staff.role_type in MANAGER or not cint(_settings().get("blind_shift_close")) else None,
 			"cash_mode": _cash_mode(o), "categories": list(EXPENSE_CATEGORIES), "banks": banks,
-			"pin_above": flt(_settings().get("petty_cash_pin_above")), "role": staff.role_type,
-			"recent": list_movements(limit=20, _checked=True)}
+			"pin_above": flt(_settings().get("petty_cash_pin_above")), "role": staff.role_type}
 
 
 @frappe.whitelist(methods=["POST"])
 def record_movement(movement_type, amount, category=None, description=None, party=None, reference=None, tax_amount=0,
 					bank_account=None, account=None, manager_pin=None, attachment=None):
-	"""A cashier records cash leaving or entering the drawer. Posted at once (Journal Entry)."""
+	"""Cash book > Expense with VAT / Bank deposit. Posted at once (Journal Entry); the row is in the cash book."""
 	staff = _staff(None, CASHIER)
 	_need_schema()
 	o = _outlet()
-	shift = _open_shift(o.name)
+	from restaurant_pos.operations import _cash_guard
+
+	shift = _cash_guard(o)
 	if not shift and movement_type != "Bank Deposit":
 		frappe.throw(_("Open a shift first: cash in and out belongs to the drawer of a shift"))
 	limit = flt(_settings().get("petty_cash_pin_above"))
@@ -204,7 +195,7 @@ def record_movement(movement_type, amount, category=None, description=None, part
 		_log("Cash Movement", o.name, staff.name, approver, amount=doc.amount, reason=movement_type,
 			 details=f"{doc.name} {doc.category or ''} {doc.description or ''} {doc.party or ''}"[:500])
 	if doc.status == "Failed":
-		frappe.msgprint(_("Saved, but the accounting entry failed: {0}. It is retried from Masters > Petty cash.").format(doc.error),
+		frappe.msgprint(_("Saved, but the accounting entry failed: {0}. Post it again from the Cash book.").format(doc.error),
 						indicator="orange")
 	return doc.as_dict()
 
@@ -235,20 +226,6 @@ def reverse_movement(name, reason):
 	doc.save(ignore_permissions=True)
 	_log("Cash Movement", doc.outlet, staff.name, amount=-flt(doc.amount), reason=_("Reversed"), details=f"{doc.name}: {reason}"[:500])
 	return doc.as_dict()
-
-
-@frappe.whitelist()
-def list_movements(from_date=None, to_date=None, limit=200, _checked=False):
-	if not _checked:
-		_staff(None, CASHIER)
-	if not schema_ready():
-		return []
-	f = {"outlet": _outlet().name}
-	if from_date or to_date:
-		f["posting_date"] = ["between", [from_date or "2000-01-01", to_date or nowdate()]]
-	return frappe.get_all("RPOS Cash Movement", filters=f, order_by="creation desc", limit=cint(limit) or 200,
-						  fields=["name", "movement_type", "posting_date", "amount", "tax_amount", "category", "party", "description",
-								  "reference", "status", "staff", "approved_by", "journal_entry", "shift", "error", "bank_line", "creation"])
 
 
 # =========================================================================== bank statements
@@ -544,6 +521,9 @@ def actuals(outlets, f, t):
 	petty = flt(frappe.db.sql("""select coalesce(sum(amount - ifnull(tax_amount, 0)), 0) from `tabRPOS Cash Movement`
 		where outlet in %s and movement_type='Expense' and status='Posted' and posting_date between %s and %s""",
 							  (tuple(x.name for x in outlets), f, t))[0][0]) if frappe.db.table_exists("RPOS Cash Movement") else 0
+	petty += flt(frappe.db.sql("""select coalesce(sum(amount), 0) from `tabRPOS Cash Entry`
+		where outlet in %s and entry_type='Expense' and status='Posted' and posting_date between %s and %s""",
+							   (tuple(x.name for x in outlets), f, t))[0][0]) if frappe.db.table_exists("RPOS Cash Entry") else 0
 	return {"net_sales": flt(rev, 2), "food_cost": flt(tot.get("food", 0) + tot.get("waste", 0), 2),
 			"labor_cost": flt(tot.get("labor", 0), 2), "other_expenses": flt(other, 2), "petty_cash": flt(petty, 2)}
 
@@ -690,90 +670,67 @@ def _previous_open(o, day):
 		return None
 	prev = add_days(getdate(day), -1)
 	had_sales = frappe.db.exists("RPOS Bill", {"outlet": o.name, "posting_date": prev, "status": ["in", ["Paid", "Refunded"]]})
-	closed = frappe.db.exists("RPOS Day Close", {"outlet": o.name, "business_date": prev, "status": ["in", ["Closed", "Closed with Override"]]})
-	return str(prev) if had_sales and not closed else None
+	return str(prev) if had_sales and not frappe.db.exists("RPOS Day End", {"outlet": o.name, "business_date": prev}) else None
 
 
-@frappe.whitelist()
-def day_status(day=None):
-	"""Checks of a business date (default: today) and the record if the day was closed."""
-	staff = _staff(None, MANAGER)
-	_need_schema()
-	o = _outlet()
-	day = getdate(day or nowdate())
-	name = frappe.db.get_value("RPOS Day Close", {"outlet": o.name, "business_date": day}, "name")
-	doc = frappe.get_doc("RPOS Day Close", name).as_dict() if name else None
-	if doc and doc.status in ("Closed", "Closed with Override"):
-		return {"day": day, "doc": doc, "closed": 1}
+# Checks for the Day end screen: check name -> where its "Look" button goes ("m:" = a Masters screen). Checks that the
+# screen already has (open orders, shifts, cash variance, recipe stock) are left out.
+DAY_END_GO = {
+	"Discount share": "reports", "Petty cash posted": "cashbook", "Terminal batch matched": "m:cardpay", "Online payments settled": "m:cardpay",
+	"Messages to platforms": "m:platforms", "Stock counts approved": "stockcount", "No negative stock": "m:stockuse",
+	"Expired stock written off": "m:lots", "Deliveries on time": "purchasing", "Received goods invoiced": "purchasing",
+	"Supplier invoices decided": "m:supinvoices", "Bills posted to accounts": "bills", "Bank lines matched": "m:bank",
+}
+MONEY_CHECKS = ("Discount share", "Terminal batch matched")  # their value is an amount, not a number of cases
+
+
+def day_end_rows(o, day):
+	"""(key, level, label, count, go) rows for operations._day_checks: an exception blocks, a warning is only recorded."""
+	if not schema_ready():
+		return []
+	rows = []
+	for c in day_checks(o, day)[0]:
+		name = c["check_name"]
+		if name not in DAY_END_GO:
+			continue
+		bad = c["result"] != "OK"
+		label = f"{_(name)}: {c['detail']}" if bad and name in MONEY_CHECKS else _(name)
+		count = (1 if name in MONEY_CHECKS else max(1, cint(c["value"]))) if bad else 0
+		rows.append((frappe.scrub(name), "block" if c["result"] == "Exception" else "warn", label, count, DAY_END_GO[name]))
+	if cint(_settings().get("day_close_require_previous")):
+		rows.append(("previous_day", "block", _("The day before is not closed"), 1 if _previous_open(o, day) else 0, "dayend"))
+	return rows
+
+
+def record_day_close(o, day, staff, override_reason=None):
+	"""Day end closed the day (operations.close_day): keep every check with its result for the report, email head office."""
+	if not schema_ready():
+		return
 	checks, fig = day_checks(o, day)
 	exc, warn = core.tally(checks)
 	fig.pop("shifts", None)
-	return {"day": day, "doc": doc, "closed": 0, "checks": checks, "figures": fig, "exceptions": exc, "warnings": warn,
-			"previous_open": _previous_open(o, day), "can_override": staff.role_type == "Admin" or cint(_settings().get("day_close_manager_override")),
-			"recent": frappe.get_all("RPOS Day Close", filters={"outlet": o.name}, order_by="business_date desc", limit=14,
-									 fields=["name", "business_date", "status", "net_sales", "exceptions", "warnings", "closed_by", "override_by"])}
-
-
-@frappe.whitelist(methods=["POST"])
-def close_day(day, reason=None, explanations=None):
-	"""Close a business date. The checks run again now; exceptions need an authorised override with a reason."""
-	staff = _staff(None, MANAGER)
-	_need_schema()
-	o = _outlet()
-	day = getdate(day)
-	if day > getdate(nowdate()):
-		frappe.throw(_("A day in the future cannot be closed"))
-	frappe.db.sql("select name from `tabRPOS Outlet` where name=%s for update", o.name)  # one close at a time per outlet
 	name = frappe.db.get_value("RPOS Day Close", {"outlet": o.name, "business_date": day}, "name")
 	doc = frappe.get_doc("RPOS Day Close", name) if name else frappe.new_doc("RPOS Day Close")
-	if doc.get("status") in ("Closed", "Closed with Override"):
-		frappe.throw(_("{0} is already closed").format(day))
-	checks, fig = day_checks(o, day)
-	problem, overriding = core.close_problem(staff.role_type, checks, reason, cint(_settings().get("day_close_manager_override")),
-											 _previous_open(o, day))
-	if problem:
-		frappe.throw(_(problem), title=_("Day not closed"))
-	notes = _json(explanations, {}) or {}
-	exc, warn = core.tally(checks)
-	fig.pop("shifts", None)
-	doc.update({"outlet": o.name, "business_date": day, "status": "Closed with Override" if overriding else "Closed",
-				"closed_by": staff.name, "closed_at": now_datetime(), "override_by": staff.name if overriding else None,
-				"override_reason": (reason or "").strip()[:1000] if overriding else None, "exceptions": exc, "warnings": warn,
+	doc.update({"outlet": o.name, "business_date": day, "status": "Closed with Override" if override_reason else "Closed",
+				"closed_by": staff.name, "closed_at": now_datetime(), "override_by": staff.name if override_reason else None,
+				"override_reason": (override_reason or "")[:1000] or None, "exceptions": exc, "warnings": warn,
 				**{k: fig[k] for k in ("net_sales", "bills", "tax_amount", "discounts", "voids", "refunds", "cash_variance")},
 				"summary": json.dumps(fig, default=str)})
-	doc.set("checks", [dict(c, explanation=(notes.get(c["check_name"]) or "")[:1000] or None) for c in checks])
-	doc.flags.ignore_permissions = True
-	doc.save()
-	_log("Day Close Override" if overriding else "Day Close", o.name, staff.name, staff.name if overriding else None,
-		 amount=fig["net_sales"], reason=(reason or "")[:140] or None,
-		 details=f"{day}: {exc} exception(s), {warn} warning(s). " + "; ".join(f"{c['check_name']}: {c['detail']}" for c in checks
-																			  if c["result"] == "Exception")[:400])
+	doc.set("checks", checks)
+	doc.save(ignore_permissions=True)
 	sent = _send_summary(o, doc)
 	if sent:
 		frappe.db.set_value("RPOS Day Close", doc.name, "sent_to", ", ".join(sent), update_modified=False)
 	_publish(o.name, "day_closed", day=str(day), status=doc.status)
-	return doc.as_dict()
 
 
-@frappe.whitelist(methods=["POST"])
-def reopen_day(day, reason):
-	staff = _staff(None, ADMIN)
-	o = _outlet()
-	name = frappe.db.get_value("RPOS Day Close", {"outlet": o.name, "business_date": getdate(day)}, "name")
-	if not name or not (reason or "").strip():
-		frappe.throw(_("Give a reason; only a closed day can be reopened"))
-	doc = frappe.get_doc("RPOS Day Close", name)
-	doc.status = "Reopened"
-	doc.override_reason = f"{doc.override_reason or ''}\nReopened by {staff.name}: {reason}".strip()[:1000]
-	doc.save(ignore_permissions=True)
-	_log("Day Reopened", o.name, staff.name, reason=reason[:140], details=f"{day}")
-	return doc.as_dict()
-
-
-def is_closed(outlet, day):
-	"""For other modules: is this business date closed (no more back-dated changes)?"""
-	return bool(frappe.db.table_exists("RPOS Day Close") and frappe.db.exists(
-		"RPOS Day Close", {"outlet": outlet, "business_date": getdate(day), "status": ["in", ["Closed", "Closed with Override"]]}))
+def record_day_reopened(o, day, staff, reason):
+	name = frappe.db.get_value("RPOS Day Close", {"outlet": o.name, "business_date": day}, "name") if schema_ready() else None
+	if name:
+		doc = frappe.get_doc("RPOS Day Close", name)
+		doc.status = "Reopened"
+		doc.override_reason = f"{doc.override_reason or ''}\nReopened by {staff.name}: {reason}".strip()[:1000]
+		doc.save(ignore_permissions=True)
 
 
 def _recipients():

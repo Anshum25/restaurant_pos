@@ -298,7 +298,7 @@ SETTINGS_FIELDS = (
 	"blind_stock_count", "count_approval_limit", "expiry_warn_days", "qc_on_receipt",
 	"invoice_match", "match_qty_tolerance", "match_rate_tolerance", "price_alert_percent",
 	# M5 cash, bank and day end (finance.py)
-	"petty_cash_pin_above", "bank_match_days", "bank_fee_tolerance", "day_close_manager_override", "day_close_recipients",
+	"petty_cash_pin_above", "bank_match_days", "bank_fee_tolerance", "day_close_recipients",
 	"day_close_require_previous",
 	# M6 delivery (delivery.py)
 	"delivery_needs_zone", "delivery_proof", "delivery_late_minutes",

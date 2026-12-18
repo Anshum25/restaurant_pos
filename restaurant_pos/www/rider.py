@@ -1,4 +1,4 @@
-"""The rider's delivery page: /rider?d=<assignment>&k=<signature>, a link sent from the delivery board (delivery.py)."""
+"""The rider's delivery page: /rider?d=<assignment>&k=<signature>, a link sent from the Deliveries screen (delivery.py)."""
 
 import frappe
 

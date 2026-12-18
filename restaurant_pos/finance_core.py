@@ -28,18 +28,6 @@ def _d(x):
 
 
 # --------------------------------------------------------------------------- petty cash
-def drawer_effect(movement_type, amount):
-	"""What a cash movement does to the drawer: + in, - out."""
-	a = abs(float(amount or 0))
-	return money(a if movement_type in IN else -a if movement_type in OUT else 0)
-
-
-def net_drawer(movements):
-	"""[{movement_type, amount, status}] -> net effect of the posted (or awaiting approval) movements on the drawer."""
-	return money(sum(drawer_effect(m.get("movement_type"), m.get("amount")) for m in movements
-					 if m.get("status") in ("Posted", "Pending Approval", None, "")))
-
-
 def movement_problem(movement_type, amount, tax_amount=0, role=None, pin_above=0, has_pin=False, drawer_cash=None):
 	"""Why this cash movement may not be recorded as it is (None = fine). 'needs_pin' = a Manager must approve."""
 	if movement_type not in OUT + IN:
@@ -191,23 +179,6 @@ def tally(checks):
 	"""-> (exceptions, warnings)"""
 	return (sum(1 for c in checks if c["result"] == "Exception"), sum(1 for c in checks if c["result"] == "Warning"))
 
-
-def close_problem(role, checks, reason=None, manager_may_override=False, previous_open=None):
-	"""Can this person close the day? Returns (problem or None, needs_override).
-	No exceptions: Manager or Admin closes. Exceptions: only with a written reason, by an Admin, or by a Manager when the
-	setting allows it. Unresolved exceptions are never closed silently (blueprint 7, control rule)."""
-	if role not in ("Admin", "Manager"):
-		return "Only a Manager or Admin can close the day", False
-	if previous_open:
-		return f"Close {previous_open} first", False
-	exc, _w = tally(checks)
-	if not exc:
-		return None, False
-	if role == "Manager" and not manager_may_override:
-		return f"{exc} exception(s) are open: resolve them, or an Admin closes the day with a reason", True
-	if not (reason or "").strip() or len((reason or "").strip()) < 10:
-		return f"{exc} exception(s) are open: write why the day is closed anyway (at least 10 characters)", True
-	return None, True
 
 
 # --------------------------------------------------------------------------- budgets

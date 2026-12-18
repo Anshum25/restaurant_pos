@@ -147,8 +147,8 @@ def list_riders(include_disabled=0):
 	o = _outlet()
 	f = {"outlet": o.name}
 	if not cint(include_disabled):
-		f["enabled"] = 1
-	riders = frappe.get_all("RPOS Rider", filters=f, fields=["name", "rider_name", "phone", "enabled", "rider_type", "partner", "vehicle",
+		f["disabled"] = 0
+	riders = frappe.get_all("RPOS Rider", filters=f, fields=["name", "rider_name", "phone", "disabled", "rider_type", "partner", "vehicle_no as vehicle",
 															 "on_shift", "staff"], order_by="rider_name asc")
 	load = dict(frappe.db.sql("""select rider, count(*) from `tabRPOS Delivery Assignment` where outlet=%s and status in %s
 		and ifnull(rider, '')!='' group by rider""", (o.name, ("Assigned", "Picked Up", "Out for Delivery", "Failed"))))
@@ -157,6 +157,7 @@ def list_riders(include_disabled=0):
 	cash = dict(frappe.db.sql("""select rider, sum(cash_collected) from `tabRPOS Delivery Assignment` where outlet=%s and status='Delivered'
 		and cash_handed_in=0 and cash_collected > 0 group by rider""", o.name))
 	for r in riders:
+		r.enabled = cint(not r.disabled)
 		r.open, r.delivered_today, r.cash_to_hand_in = cint(load.get(r.name)), cint(today.get(r.name)), flt(cash.get(r.name))
 	return riders
 
@@ -170,7 +171,7 @@ def save_rider(rider_name, phone=None, rider_type="In-house", partner=None, vehi
 	doc = frappe.get_doc("RPOS Rider", name) if name else frappe.new_doc("RPOS Rider")
 	doc.update({"rider_name": rider_name.strip()[:140], "outlet": _outlet().name, "phone": (phone or "").strip() or None,
 				"rider_type": rider_type if rider_type in ("In-house", "Delivery partner") else "In-house",
-				"partner": (partner or "").strip() or None, "vehicle": (vehicle or "").strip() or None, "enabled": cint(enabled),
+				"partner": (partner or "").strip() or None, "vehicle_no": (vehicle or "").strip() or None, "disabled": cint(not cint(enabled)),
 				"on_shift": cint(on_shift), "staff": staff or None})
 	doc.flags.ignore_permissions = True
 	doc.save()
@@ -275,7 +276,7 @@ def assign(order, rider=None, partner=None):
 	doc = _assignment_for(order)
 	if doc.outlet != _outlet().name:
 		frappe.throw(_("This delivery belongs to another outlet"))
-	if rider and not frappe.db.get_value("RPOS Rider", {"name": rider, "enabled": 1, "outlet": doc.outlet}):
+	if rider and not frappe.db.get_value("RPOS Rider", {"name": rider, "disabled": 0, "outlet": doc.outlet}):
 		frappe.throw(_("Choose an active rider of this outlet"))
 	if doc.status not in ("Waiting", "Assigned"):
 		frappe.throw(_("This delivery is {0}: it can no longer be given to someone else").format(_(doc.status)))

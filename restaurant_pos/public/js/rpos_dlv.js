@@ -65,7 +65,7 @@ window.RPOSDlv = {
 		this._dlv_clock = setInterval(() => (this.screen === "delivery" ? this.load_delivery() : clearInterval(this._dlv_clock)), 60000);
 	},
 
-	mins_since(t) {
+	dlv_mins(t) {
 		return t ? Math.max(0, Math.round((Date.now() - new Date(String(t).replace(" ", "T")).getTime()) / 60000)) : 0;
 	},
 
@@ -92,7 +92,7 @@ window.RPOSDlv = {
 			if (o.d_status === "Assigned") acts.push(`<button class="rp-btn sm ghost" data-st="Waiting" data-as="${esc(o.assignment)}" title="${__("Unassign")}">${icon("x")}</button>`);
 			return `<div class="rp-dlv-card ${late && COLS.includes(o.d_status) ? "late" : ""}">
 				<div style="display:flex;justify-content:space-between;gap:6px"><b>${esc(o.channel_name ? `${o.channel_name} ` : "")}${esc(o.name)}</b>
-					<span class="rp-badge ${late ? "bad" : ""}">${this.mins_since(o.creation)} ${__("min")}</span></div>
+					<span class="rp-badge ${late ? "bad" : ""}">${this.dlv_mins(o.creation)} ${__("min")}</span></div>
 				<div>${esc(o.customer_name || o.customer || "")} ${o.mobile_no ? `· <a href="tel:${esc(o.mobile_no)}">${esc(o.mobile_no)}</a>` : ""}</div>
 				<div class="a">${icon("map")} ${esc(o.delivery_address || __("No address"))}</div>
 				<div class="a">${o.food_ready ? `<span class="rp-badge ok">${__("Food ready")}</span>` : `<span class="rp-badge">${__("In the kitchen")}</span>`}

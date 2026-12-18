@@ -10,6 +10,9 @@
   "outlet",
   "warehouse",
   "status",
+  "count_type",
+  "count_date",
+  "counted_by",
   "blind",
   "category",
   "cb1",
@@ -30,7 +33,9 @@
   "note",
   "decision_note",
   "stock_reconciliation",
-  "posting_note"
+  "posting_note",
+  "total_value_difference",
+  "notes"
  ],
  "fields": [
   {
@@ -46,17 +51,43 @@
    "fieldname": "warehouse",
    "fieldtype": "Link",
    "label": "Warehouse",
-   "options": "Warehouse",
-   "reqd": 1
+   "options": "Warehouse"
   },
   {
    "fieldname": "status",
    "fieldtype": "Select",
    "label": "Status",
-   "options": "Draft\nPending Approval\nApproved\nRejected\nCancelled",
+   "options": "Draft\nPending Approval\nApproved\nPosted\nRejected\nCancelled",
    "default": "Draft",
    "in_list_view": 1,
    "search_index": 1
+  },
+  {
+   "fieldname": "count_type",
+   "fieldtype": "Select",
+   "label": "Count type",
+   "options": "Daily\nFull",
+   "default": "Daily",
+   "reqd": 1,
+   "read_only": 1,
+   "in_list_view": 1,
+   "search_index": 1,
+   "description": "Daily: the Stock count screen (stock_ops.py). Full: started, counted and approved under Masters (inventory.py)"
+  },
+  {
+   "fieldname": "count_date",
+   "fieldtype": "Date",
+   "label": "Count Date",
+   "reqd": 1,
+   "search_index": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "counted_by",
+   "fieldtype": "Link",
+   "label": "Counted By",
+   "options": "RPOS Staff",
+   "in_list_view": 1
   },
   {
    "fieldname": "blind",
@@ -180,13 +211,24 @@
    "fieldtype": "Small Text",
    "label": "Posting note",
    "read_only": 1
+  },
+  {
+   "fieldname": "total_value_difference",
+   "fieldtype": "Currency",
+   "label": "Total Value Difference",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "notes",
+   "fieldtype": "Small Text",
+   "label": "Notes"
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 0,
  "istable": 0,
  "links": [],
- "modified": "2026-12-17 16:00:00.000000",
+ "modified": "2026-12-18 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Stock Count",

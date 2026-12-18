@@ -40,14 +40,14 @@ window.RPOSGuest = {
 		if (o.status === "Cancelled") return this.go_tables();
 		this.show_order(o);
 	},
-	text_prompt(title, placeholder) {
+	text_prompt(title, placeholder, optional) {
 		return new Promise((resolve) => {
 			const m = this.modal({ title, body: `<input class="rp-input rp-tp" maxlength="140" placeholder="${esc(placeholder || "")}" style="width:100%">`,
 				footer: `<button class="rp-btn primary" data-ok>${__("OK")}</button>`, on_close: () => resolve(null) });
 			m.$.find(".rp-tp").trigger("focus");
 			m.$.on("click", "[data-ok]", () => {
 				const v = m.$.find(".rp-tp").val().trim();
-				if (!v) return;
+				if (!v && !optional) return;
 				m.close(true);
 				resolve(v);
 			});

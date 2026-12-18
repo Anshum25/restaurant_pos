@@ -4,6 +4,8 @@ when goods arrive, and stock issued for staff meals or given away (complimentary
 Rules live in inventory_core.py (no Frappe, unit tested). Tables: RPOS Stock Count (+ RPOS Stock Count Item),
 RPOS Stock Lot, RPOS Receiving Check. Workflows are written out in docs/MODULE_WORKFLOWS.md (M3).
 
+Two kinds share RPOS Stock Count: "Full" counts (this file) and "Daily" counts (stock_ops.py); each file only touches its own.
+
 Stock count   start (snapshot of the raw materials) -> count (any staff of the kitchen or a manager, blind if set)
               -> submit (system quantities taken again at that moment, variances at cost) -> approve or reject
               (Admin; a Manager up to RPOS Settings.count_approval_limit, never their own count). Approval posts one
@@ -86,7 +88,7 @@ def list_counts(status=None, limit=50):
 	_staff(None, KITCHEN)
 	if not schema_ready():
 		return {"ready": 0, "rows": []}
-	f = {"outlet": _outlet().name}
+	f = {"outlet": _outlet().name, "count_type": "Full"}
 	if status:
 		f["status"] = status
 	rows = frappe.get_all("RPOS Stock Count", filters=f, fields=["name", "status", "category", "blind", "creation", "counted_on",
@@ -112,7 +114,7 @@ def start_count(category=None, blind=None, note=None):
 		frappe.throw(_("No stock raw materials to count"))
 	b = _bins(wh, [m.item for m in mats])
 	doc = frappe.get_doc({
-		"doctype": "RPOS Stock Count", "outlet": o.name, "warehouse": wh, "status": "Draft", "category": category or None,
+		"doctype": "RPOS Stock Count", "count_type": "Full", "count_date": nowdate(), "outlet": o.name, "warehouse": wh, "status": "Draft", "category": category or None,
 		"blind": cint(_settings().get("blind_stock_count")) if blind is None else cint(blind), "started_by": staff.name,
 		"note": (note or "").strip()[:1000] or None,
 		"items": [{"item": m.item, "item_name": m.item_name, "uom": m.uom, "system_qty": b.get(m.item, (0, 0))[0],
@@ -127,6 +129,8 @@ def get_count(name):
 	doc = frappe.get_doc("RPOS Stock Count", name)
 	if doc.outlet != _outlet().name:
 		frappe.throw(_("This count belongs to another outlet"))
+	if doc.count_type != "Full":
+		frappe.throw(_("{0} is a daily count: open it on the Stock count screen").format(doc.name))
 	return _count_dict(doc, staff)
 
 
@@ -134,6 +138,8 @@ def _open_count(name, statuses=("Draft",)):
 	doc = frappe.get_doc("RPOS Stock Count", name, for_update=True)
 	if doc.outlet != _outlet().name:
 		frappe.throw(_("This count belongs to another outlet"))
+	if doc.count_type != "Full":
+		frappe.throw(_("{0} is a daily count: open it on the Stock count screen").format(doc.name))
 	if doc.status not in statuses:
 		frappe.throw(_("Stock count {0} is {1}").format(doc.name, _(doc.status)))
 	return doc
@@ -185,6 +191,12 @@ def submit_count(name, lines=None):
 	doc = _open_count(name)
 	if not any(cint(r.counted) for r in doc.items):
 		frappe.throw(_("Count at least one item"))
+	# a daily count (stock_ops.py) still waiting would take the same shortage out of stock a second time
+	frappe.db.get_value("RPOS Outlet", doc.outlet, "name", for_update=True)
+	daily = frappe.db.sql("""select name from `tabRPOS Stock Count` where outlet=%s and count_type='Daily' and status='Pending Approval'
+		limit 1 lock in share mode""", doc.outlet)
+	if daily:
+		frappe.throw(_("Daily count {0} is still waiting for approval. Approve or reject it first.").format(daily[0][0]))
 	b = _bins(doc.warehouse, [r.item for r in doc.items])
 	for r in doc.items:
 		q, rate = b.get(r.item, (0, 0))
@@ -192,6 +204,7 @@ def submit_count(name, lines=None):
 		r.valuation_rate = rate or r.valuation_rate or _fallback_rate(r.item)
 	_compute(doc)
 	doc.counted_on = now_datetime()
+	doc.count_date = nowdate()
 	doc.submitted_by = staff.name
 	doc.status = "Pending Approval"
 	doc.flags.ignore_permissions = True

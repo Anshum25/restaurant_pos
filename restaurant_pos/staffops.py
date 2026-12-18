@@ -156,7 +156,7 @@ def save_run(name, items, finish=0, remarks=None):
 	doc = frappe.get_doc("RPOS Checklist Run", name, for_update=True)
 	if doc.outlet != o.name:
 		frappe.throw(_("This checklist belongs to another outlet"))
-	if doc.status not in ("Open", "Missed") and not (staff.role_type in MANAGER):
+	if doc.status not in ("Open", "Missed") and staff.role_type not in MANAGER:
 		frappe.throw(_("This checklist is already done"))
 	answers = {cint(a.get("idx")): a for a in frappe.parse_json(items) or []}
 	for it in doc.items:

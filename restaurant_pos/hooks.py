@@ -36,6 +36,9 @@ doc_events = {
 	"Sales Invoice": {
 		"on_cancel": "restaurant_pos.api.on_sales_invoice_cancel",
 	},
+	"Payment Entry": {
+		"on_cancel": "restaurant_pos.operations.on_payment_entry_cancel",
+	},
 }
 # Head office (blueprint 3.1): changes to master records go to RPOS Audit Log as "Master Data Change" (multioutlet.py)
 _AUDITED = ("RPOS Menu Item", "RPOS Menu Category", "RPOS Modifier Group", "RPOS Outlet", "RPOS Staff", "RPOS Settings", "RPOS Table",
@@ -56,6 +59,8 @@ scheduler_events = {
 			"restaurant_pos.eatapp.outbound.drain",
 			"restaurant_pos.eatapp.inbound.reconcile",
 			"restaurant_pos.channels.queue.drain",
+			# items switched off for a few hours come back on the menu
+			"restaurant_pos.stock_ops.restore_due",
 		],
 		"*/15 * * * *": ["restaurant_pos.moyasar.reconcile.run"],
 	},

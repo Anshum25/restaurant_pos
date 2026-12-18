@@ -28,7 +28,9 @@ def _ensure_item(code, rate):
 		frappe.get_doc({"doctype": "Item Price", "item_code": code, "price_list": "Standard Selling", "price_list_rate": rate}).insert()
 
 
-class TestRestaurantPOS(TestCase):
+class RPOSTestCase(TestCase):
+	"""Test outlet, two dishes and a cash method, shared by the test modules."""
+
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
@@ -58,6 +60,13 @@ class TestRestaurantPOS(TestCase):
 			p.is_cash for p in cls.outlet.payment_modes
 		) else cls.outlet.payment_modes[0].mode_of_payment
 
+	def _login_as(self, role):
+		email = f"rpos-test-{role.lower()}@example.com"
+		api.create_pos_user(email, f"Test {role}", role, frappe.generate_hash(length=12))
+		frappe.set_user(email)
+
+
+class TestRestaurantPOS(RPOSTestCase):
 	def _order(self):
 		table = frappe.get_all("RPOS Table", filters={"outlet": self.outlet.name, "status": "Available"}, pluck="name")[0]
 		o = api.open_order(self.token, "Dine-in", table, 2)
@@ -137,11 +146,6 @@ class TestRestaurantPOS(TestCase):
 			api.settle_bill(self.token, bill["name"], [{"mode_of_payment": self.cash, "amount": 1}], "x")
 		api.cancel_draft_bill(self.token, bill["name"])
 		api.cancel_order(self.token, o["name"], api.get_order(o["name"])["version"], "test cleanup")
-
-	def _login_as(self, role):
-		email = f"rpos-test-{role.lower()}@example.com"
-		api.create_pos_user(email, f"Test {role}", role, frappe.generate_hash(length=12))
-		frappe.set_user(email)
 
 	def test_send_to_kitchen_and_prebill_do_not_create_a_bill(self):
 		o = self._order()  # sends KOT

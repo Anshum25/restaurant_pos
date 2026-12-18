@@ -95,6 +95,9 @@ def ensure_roles():
 
 	ensure_entry_type()
 	ensure_workforce_defaults()
+	from restaurant_pos.operations import ensure_cash_reasons
+
+	ensure_cash_reasons()
 
 
 def ensure_workforce_defaults():

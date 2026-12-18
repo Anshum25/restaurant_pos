@@ -1,51 +1,56 @@
 {
  "actions": [],
  "allow_rename": 0,
- "creation": "2026-12-18 10:00:00.000000",
+ "autoname": "RD-.####",
+ "creation": "2026-12-17 20:00:00.000000",
  "custom": 0,
  "doctype": "DocType",
  "editable_grid": 0,
  "engine": "InnoDB",
  "field_order": [
-  "rider_name",
   "outlet",
+  "rider_name",
   "phone",
-  "enabled",
+  "vehicle_no",
+  "disabled",
   "cb1",
   "rider_type",
   "partner",
   "staff",
-  "vehicle",
   "on_shift"
  ],
  "fields": [
-  {
-   "fieldname": "rider_name",
-   "fieldtype": "Data",
-   "label": "Rider",
-   "reqd": 1,
-   "in_list_view": 1
-  },
   {
    "fieldname": "outlet",
    "fieldtype": "Link",
    "label": "Outlet",
    "options": "RPOS Outlet",
    "reqd": 1,
-   "search_index": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "rider_name",
+   "fieldtype": "Data",
+   "label": "Rider Name",
+   "reqd": 1,
    "in_list_view": 1
   },
   {
    "fieldname": "phone",
    "fieldtype": "Data",
-   "label": "Mobile",
+   "label": "Phone",
    "in_list_view": 1
   },
   {
-   "fieldname": "enabled",
+   "fieldname": "vehicle_no",
+   "fieldtype": "Data",
+   "label": "Vehicle No"
+  },
+  {
+   "fieldname": "disabled",
    "fieldtype": "Check",
-   "label": "Active",
-   "default": "1"
+   "label": "Disabled",
+   "in_list_view": 1
   },
   {
    "fieldname": "cb1",
@@ -71,11 +76,6 @@
    "options": "RPOS Staff"
   },
   {
-   "fieldname": "vehicle",
-   "fieldtype": "Data",
-   "label": "Vehicle / plate"
-  },
-  {
    "fieldname": "on_shift",
    "fieldtype": "Check",
    "label": "On shift now",
@@ -86,7 +86,7 @@
  "issingle": 0,
  "istable": 0,
  "links": [],
- "modified": "2026-12-18 10:00:00.000000",
+ "modified": "2026-12-18 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Rider",
@@ -137,9 +137,7 @@
  ],
  "sort_field": "creation",
  "sort_order": "DESC",
- "track_changes": 1,
  "states": [],
- "autoname": "RDR-.#####",
- "naming_rule": "Expression (old style)",
- "title_field": "rider_name"
+ "title_field": "rider_name",
+ "track_changes": 1
 }

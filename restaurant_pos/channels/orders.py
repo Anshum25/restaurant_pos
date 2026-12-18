@@ -187,8 +187,14 @@ def platform_customer(name):
 	}).insert(ignore_permissions=True).name
 
 
-def menu_rows(outlet, online=True):
-	"""This outlet's dishes (with the price the POS charges), their modifier groups, categories and VAT %."""
+def menu_rows(outlet, channel="Online"):
+	"""This outlet's dishes (with the price the POS charges on `channel`), their modifier groups, categories and VAT %.
+
+	`channel` = "Online" for the menus pushed to delivery platforms, "QR" for the table QR menu. A dish not sold on the
+	channel comes back with available=0, and its channel price; its channel_prices rows are included so portion prices
+	can follow the channel's markup. The live QR menu also hides a dish that is off its schedule right now or sold out by
+	stock (menu_rules). A pushed menu does not: the platform keeps it until the next push, so a dish snoozed for being
+	off-hours at push time would stay off. Menu hours are set on the platform itself."""
 	o = frappe.get_doc("RPOS Outlet", outlet)
 	vat = 0
 	if o.taxes_and_charges:
@@ -198,19 +204,48 @@ def menu_rows(outlet, online=True):
 									   fields=["name", "item", "item_name", "item_name_ar", "description", "category", "rate",
 											   "image", "calories", "outlet", "available", "food_type"], limit=5000)
 			 if not i.outlet or i.outlet == outlet]
+	from restaurant_pos import multioutlet
+
+	if multioutlet.schema_ready():  # central menu and outlet overrides
+		items = multioutlet.filter_items(outlet, items)
 	prices = dict(frappe.get_all("Item Price", filters={"price_list": o.price_list, "item_code": ["in", [i.item for i in items] or [""]]},
 								 fields=["item_code", "price_list_rate"], as_list=True))
 	groups = {}
 	for m in frappe.get_all("RPOS Menu Item Modifier", filters={"parenttype": "RPOS Menu Item"}, fields=["parent", "modifier_group"]):
 		groups.setdefault(m.parent, []).append(m.modifier_group)
+	from restaurant_pos import menu_core, menu_rules
+
+	rules = menu_rules.schema_ready()
+	chan = {}
+	plates = {}
+	if rules:
+		for r in frappe.get_all("RPOS Menu Item Channel", filters={"parenttype": "RPOS Menu Item", "parent": ["in", [i.name for i in items] or [""]]},
+								fields=["parent", "channel", "rate", "markup_percent", "unavailable"], limit=20000):
+			chan.setdefault(r.parent, []).append(r)
+		more = {r.name: r for r in frappe.get_all("RPOS Menu Item", filters={"name": ["in", [i.name for i in items] or [""]]},
+												  fields=["name", "is_combo", "available_days", "available_from", "available_to"], limit=5000)}
+		for i in items:
+			i.update(more.get(i.name) or {})
+		if channel != "Online" and menu_rules.auto86_on():
+			plates = menu_rules.plates_left(o, items)
 	from restaurant_pos.stock_ops import blocked_for
 
 	off_online = blocked_for(outlet, "Online")
 	for i in items:
-		if online and i.name in off_online:
+		if channel == "Online" and i.name in off_online:
 			i.available = 0
 		i.rate = flt(i.rate) or flt(prices.get(i.item))  # same price the POS charges
+		row = i.pop("_outlet_row", None)
+		if row:
+			i.rate = multioutlet.core.price(i.rate, row)
 		i.groups = groups.get(i.name, [])
+		i.channel_prices = chan.get(i.name, [])
+		if rules:
+			i.rate, sold_here = menu_core.channel_price(i.rate, i.channel_prices, channel)
+			p = plates.get(i.name)
+			live_off = channel != "Online" and (menu_rules.block_reason(i) or (p is not None and p < 1))
+			if not sold_here or live_off:
+				i.available = 0
 		if i.image:
 			i.image_url = i.image if i.image.startswith("http") else get_url(i.image)
 	used = {g for i in items for g in i.groups}

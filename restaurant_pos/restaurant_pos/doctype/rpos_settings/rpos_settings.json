@@ -32,6 +32,16 @@
   "fire_stagger_minutes",
   "sb_stock",
   "consume_stock_on_sale",
+  "auto_86_by_stock",
+  "low_stock_plates",
+  "blind_stock_count",
+  "count_approval_limit",
+  "expiry_warn_days",
+  "qc_on_receipt",
+  "invoice_match",
+  "match_qty_tolerance",
+  "match_rate_tolerance",
+  "price_alert_percent",
   "max_discount_amount_without_pin",
   "cb_stock",
   "blind_shift_close",
@@ -42,7 +52,63 @@
   "feedback_on_receipt",
   "cb_customers",
   "qr_ordering",
-  "qr_orders_need_accept"
+  "qr_orders_need_accept",
+  "fin_sb1",
+  "petty_cash_pin_above",
+  "bank_match_days",
+  "bank_fee_tolerance",
+  "fin_cb1",
+  "day_close_recipients",
+  "day_close_require_previous",
+  "dlv_sb1",
+  "delivery_needs_zone",
+  "delivery_proof",
+  "dlv_cb1",
+  "delivery_late_minutes",
+  "res_sb1",
+  "deposit_per_cover",
+  "deposit_refund_hours",
+  "res_cb1",
+  "forfeit_no_show",
+  "table_turn_minutes",
+  "ops_sb1",
+  "late_grace_minutes",
+  "overtime_after_minutes",
+  "clock_in_needs_roster",
+  "ops_cb1",
+  "checklist_alert_critical",
+  "maintenance_warn_days",
+  "ops_recipients",
+  "ho_sb1",
+  "central_menu",
+  "override_max_percent",
+  "ho_cb1",
+  "audit_master_data",
+  "transfer_needs_approval",
+  "kds_sb1",
+  "kds_item_bump",
+  "token_display",
+  "kds_cb1",
+  "token_scope",
+  "token_show_minutes",
+  "web_sb1",
+  "web_ordering",
+  "web_order_types",
+  "web_needs_accept",
+  "web_payment",
+  "web_cb1",
+  "web_lead_minutes",
+  "web_open_from",
+  "web_open_to",
+  "web_max_orders_15min",
+  "kiosk_ordering",
+  "kiosk_idle_seconds",
+  "offline_sb1",
+  "offline_billing",
+  "offline_pay_modes",
+  "offline_cb1",
+  "offline_max_hours",
+  "offline_price_tolerance"
  ],
  "fields": [
   {
@@ -190,6 +256,66 @@
    "description": "When a bill is paid, a Stock Entry takes the raw materials of each dish's recipe (default BOM) out of the outlet's warehouse."
   },
   {
+   "fieldname": "auto_86_by_stock",
+   "fieldtype": "Check",
+   "label": "Mark Dishes Sold Out When Stock Cannot Make One Plate",
+   "description": "Uses each dish's recipe and the outlet warehouse stock"
+  },
+  {
+   "fieldname": "low_stock_plates",
+   "fieldtype": "Int",
+   "label": "Warn When Fewer Plates Left Than",
+   "default": "5"
+  },
+  {
+   "fieldname": "blind_stock_count",
+   "fieldtype": "Check",
+   "label": "Blind stock counts",
+   "default": "0",
+   "description": "Counters do not see the system quantity"
+  },
+  {
+   "fieldname": "count_approval_limit",
+   "fieldtype": "Currency",
+   "label": "Stock count variance a Manager can approve",
+   "description": "Shortages plus excesses at cost; above it an Admin approves. 0 = Admin only"
+  },
+  {
+   "fieldname": "expiry_warn_days",
+   "fieldtype": "Int",
+   "label": "Warn about expiry (days ahead)",
+   "default": "3"
+  },
+  {
+   "fieldname": "qc_on_receipt",
+   "fieldtype": "Check",
+   "label": "Quality check when receiving goods",
+   "default": "0"
+  },
+  {
+   "fieldname": "invoice_match",
+   "fieldtype": "Check",
+   "label": "Match supplier invoices (3-way)",
+   "default": "0",
+   "description": "Purchase invoices are posted from the supplier's invoice once it matches the order and the delivery"
+  },
+  {
+   "fieldname": "match_qty_tolerance",
+   "fieldtype": "Percent",
+   "label": "Quantity tolerance %"
+  },
+  {
+   "fieldname": "match_rate_tolerance",
+   "fieldtype": "Percent",
+   "label": "Price tolerance %"
+  },
+  {
+   "fieldname": "price_alert_percent",
+   "fieldtype": "Percent",
+   "label": "Price alert above recent average %",
+   "default": "10"
+  },
+  {
    "fieldname": "max_discount_amount_without_pin",
    "fieldtype": "Currency",
    "label": "Discount amount allowed without manager approval",
@@ -250,13 +376,317 @@
    "fieldtype": "Check",
    "label": "QR orders wait for staff to accept",
    "default": "1"
+  },
+  {
+   "fieldname": "fin_sb1",
+   "fieldtype": "Section Break",
+   "label": "Cash, bank and day-end"
+  },
+  {
+   "fieldname": "petty_cash_pin_above",
+   "fieldtype": "Currency",
+   "label": "Petty cash needs a Manager above",
+   "description": "A cashier's expense or pay-out above this needs a Manager PIN (0 = never)"
+  },
+  {
+   "fieldname": "bank_match_days",
+   "fieldtype": "Int",
+   "label": "Bank match window (days)",
+   "default": "3"
+  },
+  {
+   "fieldname": "bank_fee_tolerance",
+   "fieldtype": "Percent",
+   "label": "Card settlement fee tolerance %",
+   "default": "3",
+   "description": "A card settlement this much below the POS total still matches; the gap is booked as Bank Charges"
+  },
+  {
+   "fieldname": "fin_cb1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "day_close_recipients",
+   "fieldtype": "Small Text",
+   "label": "Send the day-end summary to (emails, one per line)"
+  },
+  {
+   "fieldname": "day_close_require_previous",
+   "fieldtype": "Check",
+   "label": "A day cannot be closed before the day before it"
+  },
+  {
+   "fieldname": "dlv_sb1",
+   "fieldtype": "Section Break",
+   "label": "Delivery"
+  },
+  {
+   "fieldname": "delivery_needs_zone",
+   "fieldtype": "Check",
+   "label": "Refuse delivery orders outside every zone"
+  },
+  {
+   "fieldname": "delivery_proof",
+   "fieldtype": "Select",
+   "label": "Proof of delivery",
+   "options": "None\nCustomer code\nCode or photo",
+   "default": "None"
+  },
+  {
+   "fieldname": "dlv_cb1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "delivery_late_minutes",
+   "fieldtype": "Int",
+   "label": "Delivery late after (minutes, when the zone has none)",
+   "default": "45"
+  },
+  {
+   "fieldname": "res_sb1",
+   "fieldtype": "Section Break",
+   "label": "Reservations"
+  },
+  {
+   "fieldname": "deposit_per_cover",
+   "fieldtype": "Currency",
+   "label": "Suggested deposit per guest"
+  },
+  {
+   "fieldname": "deposit_refund_hours",
+   "fieldtype": "Int",
+   "label": "Refund the deposit when cancelled at least this many hours before",
+   "default": "24"
+  },
+  {
+   "fieldname": "res_cb1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "forfeit_no_show",
+   "fieldtype": "Check",
+   "label": "Keep the deposit of a no-show",
+   "default": "1"
+  },
+  {
+   "fieldname": "table_turn_minutes",
+   "fieldtype": "Int",
+   "label": "Average table time when there is no history (minutes)",
+   "default": "75"
+  },
+  {
+   "fieldname": "ops_sb1",
+   "fieldtype": "Section Break",
+   "label": "Staff operations"
+  },
+  {
+   "fieldname": "late_grace_minutes",
+   "fieldtype": "Int",
+   "label": "Late after (minutes past the rostered start)",
+   "default": "10"
+  },
+  {
+   "fieldname": "overtime_after_minutes",
+   "fieldtype": "Int",
+   "label": "Overtime counts after (minutes past the rostered end)",
+   "default": "15"
+  },
+  {
+   "fieldname": "clock_in_needs_roster",
+   "fieldtype": "Check",
+   "label": "Warn on clock-in without a rostered shift"
+  },
+  {
+   "fieldname": "ops_cb1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "checklist_alert_critical",
+   "fieldtype": "Check",
+   "label": "Alert the manager on a failed critical task",
+   "default": "1"
+  },
+  {
+   "fieldname": "maintenance_warn_days",
+   "fieldtype": "Int",
+   "label": "Warn of planned service (days ahead)",
+   "default": "7"
+  },
+  {
+   "fieldname": "ops_recipients",
+   "fieldtype": "Small Text",
+   "label": "Send incidents and failed checks to (emails)"
+  },
+  {
+   "fieldname": "ho_sb1",
+   "fieldtype": "Section Break",
+   "label": "Head office"
+  },
+  {
+   "fieldname": "central_menu",
+   "fieldtype": "Check",
+   "label": "Central menu",
+   "description": "On: outlets sell shared (no-outlet) menu items only after head office publishes them to the outlet"
+  },
+  {
+   "fieldname": "override_max_percent",
+   "fieldtype": "Percent",
+   "label": "Outlet price change allowed without approval (±%)",
+   "default": "10"
+  },
+  {
+   "fieldname": "ho_cb1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "audit_master_data",
+   "fieldtype": "Check",
+   "label": "Record master-data changes in the audit log",
+   "default": "1"
+  },
+  {
+   "fieldname": "transfer_needs_approval",
+   "fieldtype": "Check",
+   "label": "Transfers need the sending manager's approval",
+   "default": "1"
+  },
+  {
+   "fieldname": "kds_sb1",
+   "fieldtype": "Section Break",
+   "label": "Kitchen display and tokens"
+  },
+  {
+   "fieldname": "kds_item_bump",
+   "fieldtype": "Check",
+   "label": "Kitchen screen: mark each dish ready (not only the whole ticket)",
+   "default": "1"
+  },
+  {
+   "fieldname": "token_display",
+   "fieldtype": "Check",
+   "label": "Customer token display (order numbers: preparing / ready)"
+  },
+  {
+   "fieldname": "kds_cb1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "token_scope",
+   "fieldtype": "Select",
+   "label": "Tokens for",
+   "options": "Takeaway and delivery pickup\nAll orders",
+   "default": "Takeaway and delivery pickup"
+  },
+  {
+   "fieldname": "token_show_minutes",
+   "fieldtype": "Int",
+   "label": "Keep a ready token on screen (minutes)",
+   "default": "10"
+  },
+  {
+   "fieldname": "web_sb1",
+   "fieldtype": "Section Break",
+   "label": "Website and kiosk ordering"
+  },
+  {
+   "fieldname": "web_ordering",
+   "fieldtype": "Check",
+   "label": "Order online from the website (/order)"
+  },
+  {
+   "fieldname": "web_order_types",
+   "fieldtype": "Select",
+   "label": "Website order types",
+   "options": "Takeaway and delivery\nTakeaway only\nDelivery only",
+   "default": "Takeaway and delivery"
+  },
+  {
+   "fieldname": "web_needs_accept",
+   "fieldtype": "Check",
+   "label": "Staff accept website orders before the kitchen",
+   "default": "1"
+  },
+  {
+   "fieldname": "web_payment",
+   "fieldtype": "Select",
+   "label": "Website payment",
+   "options": "Pay at pickup / on delivery\nPayment link after accepting\nEither (guest chooses)",
+   "default": "Pay at pickup / on delivery"
+  },
+  {
+   "fieldname": "web_cb1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "web_lead_minutes",
+   "fieldtype": "Int",
+   "label": "Earliest pickup / delivery (minutes from now)",
+   "default": "20"
+  },
+  {
+   "fieldname": "web_open_from",
+   "fieldtype": "Time",
+   "label": "Website orders from"
+  },
+  {
+   "fieldname": "web_open_to",
+   "fieldtype": "Time",
+   "label": "Website orders until"
+  },
+  {
+   "fieldname": "web_max_orders_15min",
+   "fieldtype": "Int",
+   "label": "Most website orders per 15 minutes (0 = no limit)"
+  },
+  {
+   "fieldname": "kiosk_ordering",
+   "fieldtype": "Check",
+   "label": "Self-order kiosk (/kiosk)"
+  },
+  {
+   "fieldname": "kiosk_idle_seconds",
+   "fieldtype": "Int",
+   "label": "Kiosk returns to start after (seconds idle)",
+   "default": "90"
+  },
+  {
+   "fieldname": "offline_sb1",
+   "fieldtype": "Section Break",
+   "label": "Offline billing"
+  },
+  {
+   "fieldname": "offline_billing",
+   "fieldtype": "Check",
+   "label": "Keep billing when the internet is down",
+   "default": "1"
+  },
+  {
+   "fieldname": "offline_pay_modes",
+   "fieldtype": "Small Text",
+   "label": "Payment modes allowed offline (one per line; empty = cash modes only)"
+  },
+  {
+   "fieldname": "offline_cb1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "offline_max_hours",
+   "fieldtype": "Int",
+   "label": "Stop offline billing after (hours without a connection)",
+   "default": "12"
+  },
+  {
+   "fieldname": "offline_price_tolerance",
+   "fieldtype": "Currency",
+   "label": "Accept a price difference up to",
+   "default": "0"
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "istable": 0,
  "links": [],
- "modified": "2026-12-17 14:00:00.000000",
+ "modified": "2026-12-18 16:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Settings",

@@ -1,0 +1,132 @@
+{% extends "restaurant_pos/templates/qr_menu_base.html" %}
+{#- Rider page for one delivery (restaurant_pos/delivery.py: rider_view, rider_update). English / Arabic. -#}
+
+{% block title %}{{ "التوصيل" if lang == 'ar' else "Delivery" }}{% endblock %}
+
+{% block style %}
+<style>
+	:root { --brand: #7d4f27; --ink: #23180f; --mut: #7a6a5c; --bg: #faf6f1; --card: #fff; --line: #eadfd3; --ok: #1f7a4d; --bad: #a3241c; }
+	* { box-sizing: border-box; }
+	html, body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif; }
+	.top { background: var(--brand); color: #fff; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; }
+	.top h1 { margin: 0; font-size: 18px; }
+	main { max-width: 520px; margin: 0 auto; padding: 14px; }
+	.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-block-end: 12px; }
+	.big { font-size: 18px; font-weight: 600; }
+	.mut { color: var(--mut); font-size: 13px; }
+	.btn { display: block; width: 100%; border: 0; border-radius: 12px; padding: 14px; background: var(--brand); color: #fff; font: inherit; font-weight: 600; margin-block-start: 8px; text-align: center; text-decoration: none; cursor: pointer; }
+	.btn.ok { background: var(--ok); } .btn.bad { background: var(--bad); } .btn.ghost { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+	input, textarea { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 10px; font: inherit; background: #fff; margin-block-start: 6px; }
+	.err { color: var(--bad); min-height: 1em; margin: 6px 0; }
+	.pill { display: inline-block; padding: 2px 10px; border-radius: 99px; background: #f1e6da; font-size: 13px; }
+	ul { margin: 6px 0; padding-inline-start: 18px; }
+</style>
+{% endblock %}
+
+{% block page_content %}
+<div class="top"><h1>{{ "التوصيل" if lang == 'ar' else "Delivery" }}</h1><span class="pill" id="st"></span></div>
+<main id="app">
+{% if unavailable %}
+	<div class="card">{{ "هذا الرابط غير صالح أو انتهى." if lang == 'ar' else "This link is not valid or has expired." }}</div>
+{% else %}
+	<div class="card"><div class="mut" id="outlet"></div><div class="big" id="cust"></div><div id="addr"></div>
+		<a class="btn ghost" id="call"></a><a class="btn ghost" id="map" target="_blank"></a></div>
+	<div class="card"><div class="mut" data-t="items"></div><ul id="items"></ul><div class="big" id="collect"></div></div>
+	<div class="card" id="acts"></div>
+	<div class="card" id="proof" hidden>
+		<div data-t="proof_hint" class="mut"></div>
+		<input id="code" inputmode="numeric" maxlength="4">
+		<input id="rcv">
+		<input id="cash" type="number" step="0.01">
+		<input id="photo" type="file" accept="image/*" capture="environment">
+		<button class="btn ok" id="done"></button>
+	</div>
+	<div class="err" id="err"></div>
+{% endif %}
+</main>
+{% endblock %}
+
+{% block script %}
+{% if not unavailable %}
+<script>
+(function () {
+	const lang = {{ lang | tojson }}, D = {{ d | tojson }}, K = {{ k | tojson }}, CSRF = {{ csrf_token | tojson }};
+	const T = {
+		en: { items: "Order", call: "Call the customer", map: "Open in maps", collect: "Collect in cash", "Picked Up": "Picked up from the restaurant",
+			"Out for Delivery": "On my way", Delivered: "Delivered", Failed: "Could not deliver", Returned: "Brought back to the restaurant",
+			proof_hint: "Customer's 4-digit code, or who received it, or a photo at the door.", code: "Customer code", rcv: "Received by",
+			cash: "Cash collected", why: "What happened?", done_msg: "Thank you. This delivery is closed." },
+		ar: { items: "الطلب", call: "اتصل بالعميل", map: "افتح في الخرائط", collect: "حصّل نقداً", "Picked Up": "استلمت الطلب من المطعم",
+			"Out for Delivery": "في الطريق", Delivered: "تم التوصيل", Failed: "تعذر التوصيل", Returned: "أعدته إلى المطعم",
+			proof_hint: "رمز العميل من 4 أرقام، أو اسم المستلم، أو صورة عند الباب.", code: "رمز العميل", rcv: "المستلم",
+			cash: "المبلغ المحصل", why: "ماذا حدث؟", done_msg: "شكراً لك. تم إغلاق هذا التوصيل." },
+	}[lang];
+	const $ = (s) => document.querySelector(s);
+	const headers = { Accept: "application/json", "Content-Type": "application/json" };
+	if (CSRF) headers["X-Frappe-CSRF-Token"] = CSRF;
+	const msg = (j) => { try { return JSON.parse(JSON.parse(j._server_messages || "[]")[0] || "{}").message; } catch (e) { return ""; } };
+	async function api(method, body) {
+		const r = await fetch(`/api/method/restaurant_pos.delivery.${method}`, { method: "POST", headers, body: JSON.stringify(body) });
+		const j = await r.json().catch(() => ({}));
+		if (!r.ok) throw new Error(msg(j) || (j.exception || "Error"));
+		return j.message;
+	}
+	let v;
+	async function render() {
+		try {
+			const r = await fetch(`/api/method/restaurant_pos.delivery.rider_view?d=${encodeURIComponent(D)}&k=${encodeURIComponent(K)}`, { headers });
+			const j = await r.json();
+			if (!r.ok) throw new Error(msg(j) || "Error");
+			v = j.message;
+		} catch (e) {
+			$("#err").textContent = e.message;
+			return;
+		}
+		$("#st").textContent = T[v.status] || v.status;
+		$("#outlet").textContent = `${v.outlet} · ${v.order}`;
+		$("#cust").textContent = v.customer || "";
+		$("#addr").textContent = v.address || "";
+		$("#call").textContent = T.call; $("#call").href = `tel:${v.phone || ""}`; $("#call").hidden = !v.phone;
+		$("#map").textContent = T.map; $("#map").href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.address || "")}`;
+		$("#items").innerHTML = "";
+		(v.items || []).forEach((i) => { const li = document.createElement("li"); li.textContent = `${i.qty} × ${i.item_name}`; $("#items").appendChild(li); });
+		$("#collect").textContent = v.collect ? `${T.collect}: ${Number(v.collect).toFixed(2)}` : "";
+		document.querySelectorAll("[data-t]").forEach((el) => (el.textContent = T[el.dataset.t]));
+		$("#code").placeholder = T.code; $("#rcv").placeholder = T.rcv; $("#cash").placeholder = T.cash; $("#cash").value = v.collect || "";
+		$("#cash").hidden = !v.collect; $("#done").textContent = T.Delivered;
+		const acts = $("#acts");
+		acts.innerHTML = "";
+		$("#proof").hidden = true;
+		if (!v.moves.length) { acts.textContent = T.done_msg; return; }
+		v.moves.filter((m) => m !== "Waiting").forEach((m) => {
+			const b = document.createElement("button");
+			b.className = `btn ${m === "Delivered" ? "ok" : m === "Failed" || m === "Returned" ? "bad" : ""}`;
+			b.textContent = T[m] || m;
+			b.onclick = () => (m === "Delivered" ? ($("#proof").hidden = false) : send(m));
+			acts.appendChild(b);
+		});
+	}
+	async function send(status, extra = {}) {
+		$("#err").textContent = "";
+		let note = null;
+		if (status === "Failed" || status === "Returned") {
+			note = prompt(T.why);
+			if (!note) return;
+		}
+		try {
+			await api("rider_update", { d: D, k: K, status, note, ...extra });
+			await render();
+		} catch (e) {
+			$("#err").textContent = e.message;
+		}
+	}
+	$("#done").onclick = async () => {
+		const f = $("#photo").files[0];
+		const photo = f ? await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(f); }) : null;
+		send("Delivered", { code: $("#code").value || null, received_by: $("#rcv").value || null, cash_collected: v.collect ? $("#cash").value : null, photo });
+	};
+	render();
+})();
+</script>
+{% endif %}
+{% endblock %}

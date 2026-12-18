@@ -73,7 +73,15 @@
   "grubtech_menu_api_key",
   "grubtech_webhook_key",
   "sb_loyalty",
-  "loyalty_program"
+  "loyalty_program",
+  "ho_sb1",
+  "brand",
+  "region",
+  "area_zone",
+  "ho_cb1",
+  "is_central_kitchen",
+  "allow_menu_override",
+  "transit_warehouse"
  ],
  "fields": [
   {
@@ -455,13 +463,59 @@
    "label": "Loyalty Program",
    "options": "Loyalty Program",
    "description": "ERPNext Loyalty Program used for this outlet's customers (earn on every paid bill, redeem at payment)."
+  },
+  {
+   "fieldname": "ho_sb1",
+   "fieldtype": "Section Break",
+   "label": "Head office"
+  },
+  {
+   "fieldname": "brand",
+   "fieldtype": "Link",
+   "label": "Brand",
+   "options": "RPOS Brand"
+  },
+  {
+   "fieldname": "region",
+   "fieldtype": "Link",
+   "label": "Region",
+   "options": "RPOS Region"
+  },
+  {
+   "fieldname": "area_zone",
+   "fieldtype": "Link",
+   "label": "Zone",
+   "options": "RPOS Area Zone"
+  },
+  {
+   "fieldname": "ho_cb1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "is_central_kitchen",
+   "fieldtype": "Check",
+   "label": "Central kitchen / commissary",
+   "description": "Supplies other outlets by stock transfer"
+  },
+  {
+   "fieldname": "allow_menu_override",
+   "fieldtype": "Check",
+   "label": "May change central menu prices / availability",
+   "description": "Within the limit in Settings; above it head office approves"
+  },
+  {
+   "fieldname": "transit_warehouse",
+   "fieldtype": "Link",
+   "label": "Goods in transit warehouse",
+   "options": "Warehouse",
+   "description": "Empty = made on first transfer"
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 0,
  "istable": 0,
  "links": [],
- "modified": "2026-12-08 14:00:00.000000",
+ "modified": "2026-12-18 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Outlet",

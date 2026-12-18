@@ -1,0 +1,58 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "hash",
+ "creation": "2026-12-17 13:00:00.000000",
+ "custom": 0,
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "channel",
+  "rate",
+  "markup_percent",
+  "unavailable"
+ ],
+ "fields": [
+  {
+   "fieldname": "channel",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Channel",
+   "reqd": 1,
+   "options": "Dine-in\nTakeaway\nDelivery\nQR\nOnline",
+   "description": "Online = menus sent to delivery platforms"
+  },
+  {
+   "fieldname": "rate",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Fixed Price (0 = normal)"
+  },
+  {
+   "fieldname": "markup_percent",
+   "fieldtype": "Percent",
+   "in_list_view": 1,
+   "label": "Markup % (on normal / portion price)"
+  },
+  {
+   "fieldname": "unavailable",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Not Sold on this Channel"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "issingle": 0,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-17 13:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Restaurant POS",
+ "name": "RPOS Menu Item Channel",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

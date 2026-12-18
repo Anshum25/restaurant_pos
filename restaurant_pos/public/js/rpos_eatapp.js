@@ -39,6 +39,11 @@ window.RPOSEatApp = {
 				if (r.order && ["Open", "On Hold", "Billed"].includes(r.order_status)) b.push(`<button class="rp-btn sm primary" data-ro="${esc(r.order)}">${icon("bag")} ${__("Open ticket")}</button>`);
 				else b.push(`<button class="rp-btn sm" data-ra="complete">${__("Complete")}</button>`);
 			}
+			// deposits (reservations.py): take one on an open booking; a manager refunds or forfeits a held one
+			if ("deposit_status" in r) {
+				if (r.deposit_status === "Held" && this.is_manager()) b.push(`<button class="rp-btn sm ghost" data-dep="refund">${__("Refund deposit")}</button><button class="rp-btn sm ghost" data-dep="forfeit">${__("Keep deposit")}</button>`);
+				else if (!r.deposit_status && ["Booked", "Confirmed", "Arrived", "Waitlist"].includes(r.status)) b.push(`<button class="rp-btn sm" data-dep="take">${icon("card")} ${__("Deposit")}</button>`);
+			}
 			return b.join("");
 		};
 		$b.html(`
@@ -61,7 +66,8 @@ window.RPOSEatApp = {
 							<span class="rp-badge ${ST_BADGE[r.status] || ""}">${esc(__(r.status))}</span>
 							<span class="rp-badge warn rp-chan">${esc(r.channel || "POS")}</span>
 							${r.sync_state === "Error" ? `<span class="rp-badge bad" title="${__("Not synced with Eat App")}">${__("Sync error")}</span>` : r.sync_state === "Pending" ? `<span class="rp-badge">${__("Syncing")}</span>` : ""}
-							${d.deposits && r.prepaid_amount ? `<span class="rp-badge ok">${__("Pre-paid {0}", [format_currency(r.prepaid_amount)])}</span>` : ""}</div>
+							${d.deposits && r.prepaid_amount ? `<span class="rp-badge ok">${__("Pre-paid {0}", [format_currency(r.prepaid_amount)])}</span>` : ""}
+							${r.deposit_status ? `<span class="rp-badge ${r.deposit_status === "Held" ? "ok" : r.deposit_status === "Forfeited" ? "warn" : ""}">${__("Deposit {0}: {1}", [format_currency(r.deposit_amount), __(r.deposit_status)])}</span>` : ""}</div>
 						<small class="rp-muted">${r.table_names.length ? `${__("Table")} ${esc(r.table_names.join(", "))}` : __("No table yet")}${r.phone ? ` · <span dir="ltr">${esc(r.phone)}</span>` : ""}${r.notes ? ` · ${esc(r.notes)}` : ""}</small>
 					</div>
 					<div class="rp-res-act">${act(r)}</div>
@@ -71,6 +77,30 @@ window.RPOSEatApp = {
 		$b.on("click.res", "[data-rd]", (e) => this.go_reservations(e.currentTarget.dataset.rd || null));
 		$b.on("click.res", "[data-rf]", (e) => { this._res_filter = e.currentTarget.dataset.rf; this.go_reservations(this._res_day); });
 		$b.on("click.res", "[data-ro]", (e) => this.load_order && this.load_order(e.currentTarget.dataset.ro));
+		$b.on("click.res", "[data-dep]", async (e) => {
+			e.stopPropagation();
+			const r = d.rows.find((x) => x.name === $(e.currentTarget).closest("[data-r]").data("r"));
+			const what = e.currentTarget.dataset.dep;
+			if (what === "take") {
+				const m = this.modal({ title: __("Deposit for {0}", [r.guest_name || ""]),
+					body: `<div class="rp-field"><label>${__("Amount")}</label><input class="f-a" type="number" step="0.01" min="0" value="${esc(r.prepaid_amount || (d.deposit_per_cover ? d.deposit_per_cover * (r.party_size || 1) : ""))}"></div>
+						<div class="rp-field"><label>${__("Paid by")}</label><select class="f-m">${(d.pay_modes || []).map((x) => `<option>${esc(x)}</option>`).join("")}</select></div>
+						<div class="rp-field"><label>${__("Reference (card slip, transfer)")}</label><input class="f-r"></div>
+						<p class="rp-muted">${__("Kept as the guest's advance and taken off their bill. Cancelled in time: refunded; late or no-show: kept, as set in Settings.")}</p>`,
+					footer: `<button class="rp-btn primary" data-go>${__("Take deposit")}</button>` });
+				m.$.on("click", "[data-go]", async () => {
+					await this.call("reservations.take_deposit", { reservation: r.name, amount: Number(m.$.find(".f-a").val()) || 0, mode_of_payment: m.$.find(".f-m").val(), reference: m.$.find(".f-r").val() });
+					m.close(true);
+					this.toast(__("Deposit taken"));
+					this.go_reservations(this._res_day);
+				});
+				return;
+			}
+			const reason = await this.text_prompt(what === "refund" ? __("Why refund the deposit?") : __("Why keep the deposit?"), "");
+			if (!reason) return;
+			await this.call("reservations.settle_deposit", { reservation: r.name, outcome: what === "refund" ? "Refund" : "Forfeit", reason });
+			this.go_reservations(this._res_day);
+		});
 		$b.on("click.res", "[data-ra]", async (e) => {
 			e.stopPropagation();
 			const name = $(e.currentTarget).closest("[data-r]").data("r");
@@ -444,4 +474,14 @@ window.RPOSEatApp = {
 		});
 	},
 };
+// Settings > Reservations: deposits and the waitlist's table time (reservations.py)
+window.RP_SETTINGS = window.RP_SETTINGS || [];
+window.RP_SETTINGS.push({
+	key: "deposit_refund_hours", title: __("Reservations"), icon: "clock",
+	html: (st, inp, chk) => `<div class="rp-grid2">${inp("s-dpc", st.deposit_per_cover || "", __("Suggested deposit per guest"), "number", 'min="0" step="0.01"')}
+		${inp("s-drh", st.deposit_refund_hours ?? 24, __("Refund the deposit when cancelled at least (hours before)"), "number", 'min="0"')}
+		${inp("s-ttm", st.table_turn_minutes ?? 75, __("Table time for wait estimates until there is history (minutes)"), "number", 'min="10"')}</div>
+		${chk("s-fns", st.forfeit_no_show ?? 1, __("Keep the deposit of a no-show"))}`,
+	read: (c, v) => ({ deposit_per_cover: v(".s-dpc"), deposit_refund_hours: v(".s-drh"), table_turn_minutes: v(".s-ttm"), forfeit_no_show: c(".s-fns") }),
+});
 })();

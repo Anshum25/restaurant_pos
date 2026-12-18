@@ -27,7 +27,17 @@
   "image",
   "sb_var",
   "variants",
-  "modifier_groups"
+  "modifier_groups",
+  "sb_combo",
+  "is_combo",
+  "combo_items",
+  "sb_channels",
+  "channel_prices",
+  "item_sb_sched",
+  "available_days",
+  "item_cb_sched",
+  "available_from",
+  "available_to"
  ],
  "fields": [
   {
@@ -153,6 +163,64 @@
    "fieldtype": "Table",
    "label": "Modifier Groups",
    "options": "RPOS Menu Item Modifier"
+  },
+  {
+   "fieldname": "sb_combo",
+   "fieldtype": "Section Break",
+   "label": "Combo / Meal Deal",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "is_combo",
+   "fieldtype": "Check",
+   "label": "Is a Combo / Meal Deal",
+   "description": "Sold at this item's price; the kitchen gets the dishes below, and their recipes are used for stock and cost"
+  },
+  {
+   "fieldname": "combo_items",
+   "fieldtype": "Table",
+   "label": "Dishes in the Combo",
+   "options": "RPOS Combo Item",
+   "depends_on": "is_combo"
+  },
+  {
+   "fieldname": "sb_channels",
+   "fieldtype": "Section Break",
+   "label": "Channel Prices",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "channel_prices",
+   "fieldtype": "Table",
+   "label": "Price / Availability per Channel",
+   "options": "RPOS Menu Item Channel"
+  },
+  {
+   "fieldname": "item_sb_sched",
+   "fieldtype": "Section Break",
+   "label": "Schedule",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "available_days",
+   "fieldtype": "Data",
+   "label": "Days (empty = every day)",
+   "description": "Comma separated: Mon,Tue,Wed,Thu,Fri,Sat,Sun"
+  },
+  {
+   "fieldname": "item_cb_sched",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "available_from",
+   "fieldtype": "Time",
+   "label": "Served From"
+  },
+  {
+   "fieldname": "available_to",
+   "fieldtype": "Time",
+   "label": "Served Until",
+   "description": "Earlier than 'Served From' = runs past midnight"
   }
  ],
  "image_field": "image",
@@ -160,7 +228,7 @@
  "issingle": 0,
  "istable": 0,
  "links": [],
- "modified": "2026-11-30 12:00:00.000000",
+ "modified": "2026-12-17 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Menu Item",

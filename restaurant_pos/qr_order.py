@@ -118,10 +118,11 @@ def ordering_on():
 	return cint(frappe.get_cached_doc("RPOS Settings").get("qr_ordering"))
 
 
-def guest_menu(t):
+def guest_menu(t, channel="QR"):
 	from restaurant_pos.channels.orders import menu_rows
+	from restaurant_pos.menu_core import channel_price
 
-	m = menu_rows(t.outlet, online=False)
+	m = menu_rows(t.outlet, channel)  # channel prices (QR / Online / Takeaway), schedules and stock (menu_rules)
 	o = m.outlet
 	detail = {r.name: r for r in frappe.get_all("RPOS Menu Item", filters={"name": ["in", [d.name for d in m.dishes] or [""]]},
 												 fields=["name", "description", "food_type", "is_signature", "prep_time"])}
@@ -133,7 +134,7 @@ def guest_menu(t):
 					   "options": [{"id": x.id, "name": x.name, "price": x.price} for x in g.options]} for g in m.groups}
 	from restaurant_pos.stock_ops import blocked_for
 
-	off = blocked_for(t.outlet, "Dine-in")
+	off = blocked_for(t.outlet, "Dine-in" if channel == "QR" else channel)
 	dishes = []
 	for d in m.dishes:
 		if not cint(d.available) or d.name in off:
@@ -142,12 +143,14 @@ def guest_menu(t):
 		dishes.append({"id": d.name, "name": d.item_name, "name_ar": d.item_name_ar, "category": d.category,
 					   "description": x.get("description") or d.description, "rate": flt(d.rate), "image": d.get("image_url"),
 					   "calories": cint(d.calories) or None, "veg": d.food_type == "Veg", "signature": cint(x.get("is_signature")),
-					   "variants": variants.get(d.name, []), "groups": [g for g in d.groups if g in groups]})
+					   "variants": [{"name": v["name"], "rate": channel_price(v["rate"], d.channel_prices, channel, is_portion=True)[0]}
+									for v in variants.get(d.name, [])],
+					   "groups": [g for g in d.groups if g in groups]})
 	used = {d["category"] for d in dishes}
 	cats = [{"id": c.name, "name": c.category_name, "name_ar": c.category_name_ar, "color": c.color}
 			for c in frappe.get_all("RPOS Menu Category", fields=["name", "category_name", "category_name_ar", "color", "sort_order"],
 									order_by="sort_order, category_name") if c.name in used]
-	return {"outlet": o.outlet_name, "outlet_ar": o.get("outlet_name_ar"), "table": t.table_name,
+	return {"outlet": o.outlet_name, "outlet_ar": o.get("outlet_name_ar"), "table": t.get("table_name"),
 			"currency": frappe.get_cached_value("Company", o.company, "default_currency"), "vat_percent": m.vat,
 			"ordering": ordering_on(), "categories": cats, "dishes": dishes, "groups": list(groups.values())}
 
@@ -208,7 +211,7 @@ def place_order(token, lines, note=None):
 		clean = {"menu_item": str(line["menu_item"]), "variant": line.get("variant") or None, "modifiers": [str(m) for m in mods],
 				 "qty": qty, "notes": str(line.get("notes") or "")[:140]}
 		try:
-			p = api._price_line(clean, cache)
+			p = api._price_line(clean, cache, "QR")
 		except frappe.DoesNotExistError:
 			frappe.clear_messages()
 			frappe.throw(_("A dish in your order is no longer on the menu"))
@@ -277,9 +280,10 @@ def waiting_orders():
 		return []
 	o = api._outlet()
 	rows = frappe.get_all("RPOS Order", filters={"outlet": o.name, "qr_pending": 1, "status": ["in", list(ACTIVE_ORDER)]},
-						  fields=["name", "table", "modified"], order_by="modified")
+						  fields=["name", "table", "modified", "channel_name"], order_by="modified")
 	for r in rows:
-		r.table_name = frappe.db.get_value("RPOS Table", r.table, "table_name") if r.table else None
+		# website / kiosk orders (webshop.py) wait here too: they have no table, so show where they came from
+		r.table_name = frappe.db.get_value("RPOS Table", r.table, "table_name") if r.table else (r.channel_name or None)
 	return rows
 
 

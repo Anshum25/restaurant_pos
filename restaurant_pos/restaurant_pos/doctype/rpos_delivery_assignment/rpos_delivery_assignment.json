@@ -1,0 +1,319 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-18 10:00:00.000000",
+ "custom": 0,
+ "doctype": "DocType",
+ "editable_grid": 0,
+ "engine": "InnoDB",
+ "field_order": [
+  "outlet",
+  "order",
+  "bill",
+  "status",
+  "rider",
+  "partner",
+  "cb1",
+  "customer",
+  "contact_phone",
+  "address",
+  "address_text",
+  "zone",
+  "distance_km",
+  "sb1",
+  "ordered_at",
+  "promised_at",
+  "assigned_at",
+  "picked_at",
+  "cb2",
+  "dispatched_at",
+  "delivered_at",
+  "closed_at",
+  "minutes",
+  "late",
+  "sb2",
+  "proof_code",
+  "proof_method",
+  "proof_photo",
+  "received_by",
+  "cb3",
+  "collect_amount",
+  "cash_collected",
+  "cash_handed_in",
+  "handed_in_to",
+  "sb3",
+  "fail_reason",
+  "complaint",
+  "log"
+ ],
+ "fields": [
+  {
+   "fieldname": "outlet",
+   "fieldtype": "Link",
+   "label": "Outlet",
+   "options": "RPOS Outlet",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "order",
+   "fieldtype": "Link",
+   "label": "Order",
+   "options": "RPOS Order",
+   "reqd": 1,
+   "search_index": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "bill",
+   "fieldtype": "Link",
+   "label": "Bill",
+   "options": "RPOS Bill"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Waiting\nAssigned\nPicked Up\nOut for Delivery\nDelivered\nFailed\nReturned\nCancelled",
+   "default": "Waiting",
+   "in_list_view": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "rider",
+   "fieldtype": "Link",
+   "label": "Rider",
+   "options": "RPOS Rider",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "partner",
+   "fieldtype": "Data",
+   "label": "Partner"
+  },
+  {
+   "fieldname": "cb1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "customer",
+   "fieldtype": "Link",
+   "label": "Customer",
+   "options": "Customer"
+  },
+  {
+   "fieldname": "contact_phone",
+   "fieldtype": "Data",
+   "label": "Customer phone"
+  },
+  {
+   "fieldname": "address",
+   "fieldtype": "Link",
+   "label": "Address",
+   "options": "Address"
+  },
+  {
+   "fieldname": "address_text",
+   "fieldtype": "Small Text",
+   "label": "Address text"
+  },
+  {
+   "fieldname": "zone",
+   "fieldtype": "Link",
+   "label": "Zone",
+   "options": "RPOS Delivery Zone"
+  },
+  {
+   "fieldname": "distance_km",
+   "fieldtype": "Float",
+   "label": "Distance km"
+  },
+  {
+   "fieldname": "sb1",
+   "fieldtype": "Section Break",
+   "label": "Times"
+  },
+  {
+   "fieldname": "ordered_at",
+   "fieldtype": "Datetime",
+   "label": "Ordered at"
+  },
+  {
+   "fieldname": "promised_at",
+   "fieldtype": "Datetime",
+   "label": "Promised by"
+  },
+  {
+   "fieldname": "assigned_at",
+   "fieldtype": "Datetime",
+   "label": "Assigned at"
+  },
+  {
+   "fieldname": "picked_at",
+   "fieldtype": "Datetime",
+   "label": "Picked up at"
+  },
+  {
+   "fieldname": "cb2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "dispatched_at",
+   "fieldtype": "Datetime",
+   "label": "Out for delivery at"
+  },
+  {
+   "fieldname": "delivered_at",
+   "fieldtype": "Datetime",
+   "label": "Delivered at"
+  },
+  {
+   "fieldname": "closed_at",
+   "fieldtype": "Datetime",
+   "label": "Failed / returned at"
+  },
+  {
+   "fieldname": "minutes",
+   "fieldtype": "Int",
+   "label": "Minutes order to door"
+  },
+  {
+   "fieldname": "late",
+   "fieldtype": "Check",
+   "label": "Late"
+  },
+  {
+   "fieldname": "sb2",
+   "fieldtype": "Section Break",
+   "label": "Proof and money"
+  },
+  {
+   "fieldname": "proof_code",
+   "fieldtype": "Data",
+   "label": "Customer code",
+   "description": "4 digits the guest gives the rider"
+  },
+  {
+   "fieldname": "proof_method",
+   "fieldtype": "Select",
+   "label": "Proof",
+   "options": "\nCustomer code\nPhoto\nRecipient name\nManager confirmed"
+  },
+  {
+   "fieldname": "proof_photo",
+   "fieldtype": "Attach Image",
+   "label": "Photo at the door"
+  },
+  {
+   "fieldname": "received_by",
+   "fieldtype": "Data",
+   "label": "Received by"
+  },
+  {
+   "fieldname": "cb3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "collect_amount",
+   "fieldtype": "Currency",
+   "label": "To collect (cash on delivery)"
+  },
+  {
+   "fieldname": "cash_collected",
+   "fieldtype": "Currency",
+   "label": "Cash collected"
+  },
+  {
+   "fieldname": "cash_handed_in",
+   "fieldtype": "Check",
+   "label": "Cash handed in at the outlet"
+  },
+  {
+   "fieldname": "handed_in_to",
+   "fieldtype": "Link",
+   "label": "Handed in to",
+   "options": "RPOS Staff"
+  },
+  {
+   "fieldname": "sb3",
+   "fieldtype": "Section Break",
+   "label": "Problems"
+  },
+  {
+   "fieldname": "fail_reason",
+   "fieldtype": "Small Text",
+   "label": "Why it failed / came back"
+  },
+  {
+   "fieldname": "complaint",
+   "fieldtype": "Link",
+   "label": "Complaint",
+   "options": "RPOS Feedback"
+  },
+  {
+   "fieldname": "log",
+   "fieldtype": "Small Text",
+   "label": "Status history",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "issingle": 0,
+ "istable": 0,
+ "links": [],
+ "modified": "2026-12-18 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Restaurant POS",
+ "name": "RPOS Delivery Assignment",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RPOS Admin",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RPOS Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RPOS User"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "track_changes": 1,
+ "states": [],
+ "autoname": "DLV-.YY.-.#####",
+ "naming_rule": "Expression (old style)"
+}

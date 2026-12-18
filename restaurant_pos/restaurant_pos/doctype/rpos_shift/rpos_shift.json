@@ -28,6 +28,7 @@
   "sb_count",
   "cash_count",
   "cash_refunds",
+  "cash_movements",
   "cb_count",
   "variance_approved_by"
  ],
@@ -151,6 +152,12 @@
    "read_only": 1
   },
   {
+   "fieldname": "cash_movements",
+   "fieldtype": "Currency",
+   "label": "Cash in / out (net)",
+   "read_only": 1
+  },
+  {
    "fieldname": "cb_count",
    "fieldtype": "Column Break"
   },
@@ -166,7 +173,7 @@
  "issingle": 0,
  "istable": 0,
  "links": [],
- "modified": "2026-12-08 14:00:00.000000",
+ "modified": "2026-12-18 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Shift",

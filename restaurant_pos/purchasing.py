@@ -89,7 +89,10 @@ def list_materials(txt=None, low_only=0):
 	or_filters = {"item_name": ["like", f"%{txt}%"], "item": ["like", f"%{txt}%"], "item_name_ar": ["like", f"%{txt}%"]} if txt else None
 	rows = frappe.get_all(
 		"RPOS Raw Material", filters=filters, or_filters=or_filters,
-		fields=["name", "item", "item_name", "item_name_ar", "category", "uom", "default_supplier", "last_rate", "par_level"],
+		fields=["name", "item", "item_name", "item_name_ar", "category", "uom", "default_supplier", "last_rate", "par_level",
+				*(("yield_percent", "is_prepared", "batch_qty") if frappe.get_meta("RPOS Raw Material").has_field("is_prepared") else ()),
+				*(("shelf_life_days", "min_days_on_receipt", "qc_temp_check", "qc_max_temp")
+				  if frappe.get_meta("RPOS Raw Material").has_field("shelf_life_days") else ())],
 		order_by="category asc, item_name asc", limit=2000,
 	)
 	stock = _stock_map([r.item for r in rows], o.warehouse)
@@ -236,7 +239,39 @@ def save_material(data):
 			"disabled": cint(d.disabled),
 		}
 	)
+	prepared_recipe = None
+	if frappe.get_meta("RPOS Raw Material").has_field("is_prepared"):
+		# usable yield and in-house preparation (menu_rules: batch recipes)
+		from restaurant_pos import menu_core
+
+		if d.get("yield_percent") is not None:
+			try:
+				doc.yield_percent = menu_core.check_yield(d.yield_percent)
+			except ValueError:
+				frappe.throw(_("Usable yield must be more than 0% and at most 100%"))
+		if d.get("is_prepared") is not None:
+			doc.is_prepared = cint(d.is_prepared)
+			doc.batch_qty = flt(d.batch_qty) if doc.is_prepared else 0
+			if doc.is_prepared and doc.batch_qty <= 0:
+				frappe.throw(_("Enter how much one batch makes, in {0}").format(doc.uom or _("its unit")))
+			prepared_recipe = d.get("recipe") if doc.is_prepared else None
+	if frappe.get_meta("RPOS Raw Material").has_field("shelf_life_days"):
+		# expiry and receiving checks (inventory.py)
+		for f in ("shelf_life_days", "min_days_on_receipt"):
+			if d.get(f) is not None:
+				if cint(d.get(f)) < 0:
+					frappe.throw(_("Days cannot be negative"))
+				doc.set(f, cint(d.get(f)))
+		if d.get("qc_temp_check") is not None:
+			doc.qc_temp_check = cint(d.qc_temp_check)
+			if doc.qc_temp_check and d.get("qc_max_temp") in (None, ""):
+				frappe.throw(_("Enter the highest temperature the goods may arrive at"))
+			doc.qc_max_temp = flt(d.qc_max_temp) if doc.qc_temp_check else 0
 	doc.save(ignore_permissions=True)
+	if prepared_recipe is not None:
+		from restaurant_pos.recipes import save_recipe
+
+		save_recipe(doc.item, prepared_recipe, _outlet().company, quantity=doc.batch_qty)
 	return doc.name
 
 
@@ -332,13 +367,22 @@ def get_material_request(name):
 	stock = _stock_map([i.item for i in doc.items], _outlet().warehouse)
 	for i in d["items"]:
 		i["on_hand"] = flt(stock.get(i["item"]))
+	from restaurant_pos import procurement
+
+	staff = _staff(None, MANAGER)
+	d["approve_problem"] = procurement.request_problem(doc, staff, "qty") if doc.status == "Pending" else None
+	d["can_decide"] = doc.status == "Pending" and not d["approve_problem"]
+	d["can_order"] = doc.status == "Approved" and staff.role_type in ("Manager", "Admin")
 	return d
 
 
 @frappe.whitelist()
 def decide_material_request(name, action, items=None, note=None):
-	"""Admin approves (optionally changing quantities) or rejects a pending request."""
-	staff = _staff(None, ADMIN)
+	"""Approve (optionally changing quantities) or reject a pending request: Admin always, a Manager within the
+	approval rules and never their own request (procurement.request_problem)."""
+	from restaurant_pos import procurement
+
+	staff = _staff(None, MANAGER)
 	doc = frappe.get_doc("RPOS Material Request", name, for_update=True)
 	if doc.outlet != _outlet().name:
 		frappe.throw(_("This request belongs to another outlet"))
@@ -361,10 +405,16 @@ def decide_material_request(name, action, items=None, note=None):
 		doc.status = "Approved"
 	else:
 		frappe.throw(_("Invalid action"))
+	problem = procurement.request_problem(doc, staff, "approved_qty" if action == "approve" else "qty")
+	if problem:
+		frappe.throw(problem, title=_("Approval"))
 	doc.approved_by = staff.name
 	doc.approved_on = now_datetime()
 	doc.decision_note = note or None
 	doc.save(ignore_permissions=True)
+	if doc.status == "Approved":
+		procurement.log_manager_approval(staff, doc.outlet, f"Material request {doc.name} approved within the approval rules",
+										 sum(flt(it.approved_qty) * flt(it.rate) for it in doc.items))
 	erp_note = erp_sync.mr_approved(doc, _outlet(doc.outlet)) if doc.status == "Approved" else erp_sync.mr_dropped(doc)
 	_publish(doc.outlet, "purchasing", request=doc.name, status=doc.status, by=staff.name, who=staff.staff_name)
 	return dict(_mr_dict(doc), erp_note=erp_note)
@@ -393,9 +443,13 @@ def _purchase_dict(doc):
 
 
 @frappe.whitelist()
-def create_purchase(supplier, items, expected_date=None, notes=None, material_request=None, tax_rate=None):
-	"""Admin places an order with a supplier (optionally from an approved material request)."""
-	staff = _staff(None, ADMIN)
+def create_purchase(supplier, items, expected_date=None, notes=None, material_request=None, tax_rate=None, budget_override=None):
+	"""Place an order with a supplier (optionally from an approved material request). Admin always; a Manager for an
+	approved request or within the purchase-order approval rules. Month budgets and price alerts:
+	procurement.authorize_order."""
+	from restaurant_pos import procurement
+
+	staff = _staff(None, MANAGER)
 	o = _outlet(frappe.db.get_value("RPOS Material Request", material_request, "outlet") if material_request else None)
 	if not supplier or not frappe.db.exists("Supplier", supplier):
 		frappe.throw(_("Choose a supplier"))
@@ -407,6 +461,7 @@ def create_purchase(supplier, items, expected_date=None, notes=None, material_re
 	rows = _material_rows(_json(items, []))
 	for r in rows:
 		r.pop("notes", None)
+	controls = procurement.authorize_order(staff, o, rows, mr.name if mr else None, budget_override)
 	doc = frappe.get_doc(
 		{
 			"doctype": "RPOS Purchase",
@@ -421,6 +476,7 @@ def create_purchase(supplier, items, expected_date=None, notes=None, material_re
 			"tax_rate": flt(tax_rate) if tax_rate not in (None, "") else flt(o.get("purchase_tax_rate")),
 			"notes": (notes or "").strip() or None,
 			"items": rows,
+			**controls,
 		}
 	).insert(ignore_permissions=True)
 	if mr:
@@ -462,7 +518,15 @@ def get_purchase(name):
 	doc = frappe.get_doc("RPOS Purchase", name)
 	if doc.outlet != _outlet().name:
 		frappe.throw(_("This purchase belongs to another outlet"))
-	return _purchase_dict(doc)
+	d = _purchase_dict(doc)
+	from restaurant_pos import inventory
+
+	d["qc"] = inventory.receiving_config(doc)  # quality check rules for the receive screen
+	if d["qc"] is not None:
+		d["checks"] = frappe.get_all("RPOS Receiving Check", filters={"purchase": doc.name},
+									 fields=["creation", "item_name", "delivered_qty", "accepted_qty", "rejected_qty", "reject_reason",
+											 "temperature", "lot_no", "expiry_date", "result"], order_by="creation asc")
+	return d
 
 
 OPEN_PURCHASE = ("Ordered", "Partly Received")
@@ -484,8 +548,12 @@ def receive_purchase(name, items=None, supplier_invoice_no=None, close=0):
 	o = _outlet(doc.outlet)
 	if doc.status not in OPEN_PURCHASE:
 		frappe.throw(_("Purchase {0} is {1}").format(doc.name, doc.status))
+	from restaurant_pos import inventory
+
 	got = {r.get("name"): r for r in _json(items, [])}
-	now = {}
+	# now = what goes into stock per line; a quality check (inventory.check_line) can reject part of a delivery:
+	# rejected goods go back with the driver and stay open on the order
+	now, checks = {}, {}
 	for it in doc.items:
 		left = max(0, flt(it.qty) - flt(it.received_qty))
 		r = got.get(it.name)
@@ -493,14 +561,30 @@ def receive_purchase(name, items=None, supplier_invoice_no=None, close=0):
 		if r and r.get("rate") not in (None, ""):
 			it.rate = flt(r.get("rate"))
 		if qty > 0:
-			now[it.name] = qty
-			it.received_qty = flt(flt(it.received_qty) + qty, 6)
+			accepted, check = inventory.check_line(doc, it, r, qty)
+			if check:
+				checks[it.name] = check
+			if accepted > 0:
+				now[it.name] = accepted
+				it.received_qty = flt(flt(it.received_qty) + accepted, 6)
 	if not now:
+		if checks:
+			# the whole delivery was rejected: keep the checks, change nothing else
+			inventory.record_receipt(doc, o, checks, {}, staff)
+			res = _purchase_dict(frappe.get_doc("RPOS Purchase", doc.name))
+			res["stock_note"] = _("Everything delivered was rejected. Nothing went into stock and the order stays open.")
+			return res
 		frappe.throw(_("Enter the received quantities"))
 	complete = cint(close) or all(flt(it.received_qty) >= flt(it.qty) for it in doc.items)
 	doc.status = "Received" if complete else "Partly Received"
 	inv_no = (supplier_invoice_no or "").strip()[:140] or None
-	if inv_no and doc.meta.has_field("supplier_invoice_no"):
+	from restaurant_pos import procurement
+
+	match_on = procurement.invoice_match_on()
+	if inv_no:
+		procurement.assert_not_duplicate(doc.supplier, inv_no)  # the same supplier invoice number twice
+	if doc.meta.has_field("supplier_invoice_no"):
+		# this delivery's number (the Purchase Invoice takes it): an earlier delivery's number is never reused
 		doc.supplier_invoice_no = inv_no
 	doc.received_by = staff.name
 	doc.received_on = now_datetime()
@@ -520,7 +604,9 @@ def receive_purchase(name, items=None, supplier_invoice_no=None, close=0):
 			delivery["purchase_receipt"] = doc.purchase_receipt
 			frappe.db.set_value("Purchase Receipt", doc.purchase_receipt, "owner", frappe.session.user, update_modified=False)
 			note = _("Stock updated: Purchase Receipt {0}").format(doc.purchase_receipt)
-			if cint(o.get("post_purchase_invoice")) and doc.meta.has_field("purchase_invoice"):
+			if match_on:
+				note += ". " + _("Purchase Invoice waits for the supplier's invoice (Supplier invoices)")
+			elif cint(o.get("post_purchase_invoice")) and doc.meta.has_field("purchase_invoice"):
 				from restaurant_pos.ksa.posting import purchase_invoice
 
 				doc.purchase_invoice = _as_system(purchase_invoice, doc, o)
@@ -537,6 +623,7 @@ def receive_purchase(name, items=None, supplier_invoice_no=None, close=0):
 		doc.append("deliveries", delivery)
 	doc.stock_note = note
 	doc.save(ignore_permissions=True)
+	inventory.record_receipt(doc, o, checks, now, staff)
 	erp_sync.po_received(doc)  # closed short: close the rest of the ERPNext order
 	if doc.material_request:
 		frappe.db.set_value("RPOS Material Request", doc.material_request, "status", "Received")

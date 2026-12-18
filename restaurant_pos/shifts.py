@@ -3,6 +3,7 @@
 Expected per payment method = payments on the shift's bills (Paid, and Refunded: the money was taken first)
 							 - refunds paid back by that method while the shift was open
 							 + opening cash (on the outlet's first cash method)
+							 + top-ups and collected dues - expenses, withdrawals and bank deposits in the cash book (operations.py)
 
 A refund belongs to the shift that is open when it is made, found by time: the refund row's creation lies
 between the shift's opening and closing time (RPOS Bill Refund has no shift field, and a refund of yesterday's
@@ -78,7 +79,7 @@ def expected(s, o=None):
 					 "cash_out": flt(went_out, 2), "expected_amount": exp})
 	totals = {"bill_count": len(bills), "total_sales": flt(sum(flt(b.payable_amount) for b in bills), 2),
 			  "refunds": flt(sum(refunds.values()), 2),
-			  "cash_refunds": flt(sum(v for m, v in refunds.items() if kinds.get(m) == "cash"), 2)}
+			  "cash_refunds": flt(sum(v for m, v in refunds.items() if kinds.get(m) == "cash"), 2), "cash_movements": flt(sum(i - o for i, o in moves.values()), 2)}
 	return rows, totals
 
 
@@ -182,6 +183,8 @@ def close(staff, shift, counts, cash_count=None, notes=None, manager_pin=None):
 	if _has_field("RPOS Shift", "variance_approved_by"):  # drawer-count columns: only once the site is migrated
 		s.update({"cash_count": json.dumps(breakdowns) if breakdowns else None, "cash_refunds": totals["cash_refunds"],
 				  "variance_approved_by": approver})
+	if _has_field("RPOS Shift", "cash_movements"):
+		s.cash_movements = totals["cash_movements"]
 	s.save(ignore_permissions=True)
 	if _log_type_ready("Shift Close"):
 		_log("Shift Close", o.name, staff.name, approver, amount=total_diff, reason=_("Shift closed"),

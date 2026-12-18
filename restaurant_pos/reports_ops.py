@@ -56,7 +56,20 @@ def outlet_filter(o):
 		opts.append([o.name, o.outlet_name])
 	if len(opts) < 2:
 		return []
-	return [{"key": "outlet", "label": _("Outlet"), "default": o.name, "options": [[ALL, _("All outlets")], *opts]}]
+	return [{"key": "outlet", "label": _("Outlet"), "default": o.name, "options": [[ALL, _("All outlets")], *_groups(outlets), *opts]}]
+
+
+def _groups(outlets):
+	"""Brand / region / zone choices for the outlet filter (head office, multioutlet.py): "brand:<name>" etc."""
+	if not frappe.get_meta("RPOS Outlet").has_field("brand"):
+		return []
+	names = [x.name for x in outlets]
+	rows = frappe.get_all("RPOS Outlet", filters={"name": ["in", names or [""]]}, fields=["brand", "region", "area_zone"])
+	out = []
+	for key, label in (("brand", _("Brand")), ("region", _("Region")), ("area_zone", _("Zone"))):
+		for v in sorted({r[key] for r in rows if r[key]}):
+			out.append([f"{'zone' if key == 'area_zone' else key}:{v}", f"{label}: {v}"])
+	return out
 
 
 def _outlets(o, fv):
@@ -64,6 +77,12 @@ def _outlets(o, fv):
 	if chosen == ALL:
 		names = [x.name for x in _same_currency_outlets(o)]
 		return tuple(names or [o.name])
+	kind, sep, key = str(chosen).partition(":")
+	if sep and kind in ("brand", "region", "zone"):
+		from restaurant_pos import multioutlet
+
+		names = multioutlet.outlets_in(kind, key, [x.name for x in _same_currency_outlets(o)])
+		return tuple(names or [""])
 	return (chosen,)
 
 

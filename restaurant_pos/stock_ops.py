@@ -13,6 +13,7 @@ SCOPES = ("All", "Dine-in", "Takeaway", "Delivery", "Online")
 HOURS = {"2h": 2, "4h": 4, "8h": 8, "24h": 24}
 NEXT_DAY_HOUR = 6  # "until tomorrow" comes back before the morning service
 USAGE_DAYS = 28
+COUNTED = ("Pending Approval", "Approved", "Posted")  # a day with one of these counts was counted (daily or full count)
 
 
 # --------------------------------------------------------------------------- item on / off
@@ -186,10 +187,11 @@ def count_sheet(month=None):
 	first = get_first_day(getdate(month or nowdate()))
 	last = get_last_day(first)
 	days = {}
-	for r in frappe.get_all("RPOS Stock Count", filters={"outlet": o.name, "count_date": ["between", [first, last]], "status": ["!=", "Rejected"]},
+	for r in frappe.get_all("RPOS Stock Count", filters={"outlet": o.name, "count_date": ["between", [first, last]], "status": ["in", list(COUNTED)]},
 							fields=["count_date", "status"]):
+		r.status = "Posted" if r.status == "Approved" else r.status
 		days[str(r.count_date)] = "Posted" if r.status == "Posted" or days.get(str(r.count_date)) == "Posted" else r.status
-	recent = frappe.get_all("RPOS Stock Count", filters={"outlet": o.name}, fields=["name", "count_date", "status", "counted_by", "approved_by",
+	recent = frappe.get_all("RPOS Stock Count", filters={"outlet": o.name, "count_type": "Daily"}, fields=["name", "count_date", "status", "counted_by", "approved_by",
 		"total_value_difference", "stock_reconciliation", "creation"], order_by="creation desc", limit=20)
 	who = dict(frappe.get_all("RPOS Staff", fields=["name", "staff_name"], as_list=True))
 	for r in recent:
@@ -229,7 +231,7 @@ def submit_count(items, notes=None):
 							(o.warehouse, list(seen)))
 	if waiting:
 		frappe.throw(_("Count {0} with {1} is still waiting for approval. Approve or reject it first.").format(*waiting[0]))
-	doc = frappe.get_doc({"doctype": "RPOS Stock Count", "outlet": o.name, "warehouse": o.warehouse, "count_date": nowdate(), "status": "Pending Approval",
+	doc = frappe.get_doc({"doctype": "RPOS Stock Count", "count_type": "Daily", "outlet": o.name, "warehouse": o.warehouse, "count_date": nowdate(), "status": "Pending Approval",
 						  "counted_by": staff.name, "items": rows, "total_value_difference": sum(r["value_difference"] for r in rows),
 						  "notes": (notes or "").strip() or None}).insert(ignore_permissions=True)
 	if staff.role_type in ADMIN:
@@ -241,7 +243,7 @@ def submit_count(items, notes=None):
 def get_count(name):
 	_staff(None, MANAGER)
 	doc = frappe.get_doc("RPOS Stock Count", name)
-	if doc.outlet != _outlet().name:
+	if doc.outlet != _outlet().name or doc.count_type != "Daily":
 		frappe.throw(_("Not found"))
 	return doc.as_dict()
 
@@ -250,6 +252,8 @@ def get_count(name):
 def decide_count(name, approve):
 	staff = _staff(None, ADMIN)
 	doc = frappe.get_doc("RPOS Stock Count", name, for_update=True)
+	if doc.count_type != "Daily":
+		frappe.throw(_("Not found"))
 	if doc.outlet != _outlet().name or doc.status != "Pending Approval":
 		frappe.throw(_("This count is already decided"))
 	if cint(approve):

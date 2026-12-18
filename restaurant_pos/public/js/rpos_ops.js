@@ -242,7 +242,7 @@ window.RPOSOps = {
 				const mins = Math.max(0, now.diff(moment(w.creation), "minutes"));
 				const fit = this.best_table(w.party_size);
 				return `<div class="rp-wl ${mins >= 20 ? "late" : ""}"><div class="grow"><b>${esc(w.guest_name)}</b> <span class="rp-badge">${w.party_size} ${icon("user")}</span>
-					<small>${mins} ${__("min")}${w.phone ? " · " + esc(w.phone) : ""}${fit ? ` · ${__("fits")} <b>${esc(fit.table_name)}</b>` : ""}</small></div>
+					<small>${mins} ${__("min")}${w.est_minutes != null && !fit ? ` · ${__("about {0} min more", [w.est_minutes])}` : w.est_minutes === null && "est_minutes" in w ? ` · ${__("needs joined tables")}` : ""}${w.phone ? " · " + esc(w.phone) : ""}${fit ? ` · ${__("fits")} <b>${esc(fit.table_name)}</b>` : ""}</small></div>
 					<button class="rp-btn sm primary" data-seat="${esc(w.name)}">${__("Seat")}</button><button class="rp-btn sm ghost icon" data-left="${esc(w.name)}" title="${__("Left")}">${icon("x")}</button></div>`;
 			}).join("")
 			: `<p class="rp-muted rp-pempty">${__("Nobody is waiting")}</p>`);
@@ -750,7 +750,7 @@ window.RPOSOps = {
 	// ================================================================== masters (second sidebar + inline lists)
 	masters_nav() {
 		const admin = this.is_admin();
-		return [
+		return this.masters_extend([
 			[__("Menu"), [
 				["dishes", "book", __("Dishes"), __("Items, prices, photos")],
 				["categories", "layers", __("Categories"), __("Groups, order, colours")],
@@ -779,6 +779,12 @@ window.RPOSOps = {
 				["materials", "package", __("Raw materials"), __("Stock items and par levels")],
 				["wastage", "trash", __("Wastage"), __("Spoiled or expired stock")],
 				["stockuse", "package", __("Ingredient stock"), __("Recipe stock used by sales")],
+				["lots", "clock", __("Lots & expiry"), __("What expires soon, write off")],
+				["issues", "users", __("Staff meals & comps"), __("Food out of stock without a sale")],
+				["proccontrols", "check", __("Approvals & budgets"), __("Who approves what, monthly budgets")],
+				["quotes", "send", __("Quotations"), __("Ask suppliers, compare, order")],
+				["templates", "clipboard", __("Order templates"), __("Repeat orders in one tap")],
+				["supinvoices", "receipt", __("Supplier invoices"), __("Match invoice, order and delivery")],
 			]],
 			...(admin ? [[__("Accounts"), [
 				["opening", "clipboard", __("Opening balance"), __("Every balance on day one")],
@@ -786,7 +792,20 @@ window.RPOSOps = {
 				["platforms", "truck", __("Platform statements"), __("Commission check, order replay, Grubtech test")],
 			]]] : []),
 			...(admin ? [[__("Setup"), [["import", "upload", __("Import data"), __("Excel / CSV templates")]]]] : []),
-		];
+		]);
+	},
+	// Screens added by other files: window.RP_MASTERS.push({ group, items: (ctx) => [[key, icon, title, desc] | null], before? })
+	// Each key opens this["master_" + key]($body). A group that already exists gets the items added to its end.
+	masters_extend(nav) {
+		(window.RP_MASTERS || []).forEach((g) => {
+			const items = (typeof g.items === "function" ? g.items(this) : g.items).filter(Boolean);
+			if (!items.length) return;
+			const have = nav.find(([name]) => name === g.group);
+			if (have) return have[1].push(...items);
+			const at = g.before ? nav.findIndex(([name]) => name === g.before) : -1;
+			nav.splice(at < 0 ? nav.length : at, 0, [g.group, items]);
+		});
+		return nav;
 	},
 	async go_masters(key) {
 		const $c = this.shell("masters", __("Masters"), __("Master data for {0}", [this.boot.outlet.outlet_name]));
@@ -849,8 +868,14 @@ window.RPOSOps = {
 			feedback: () => this.master_feedback && this.master_feedback($body),
 			platforms: () => this.master_platforms && this.master_platforms($body),
 			stockuse: () => this.master_stockuse($body),
+			lots: () => this.master_lots && this.master_lots($body),
+			issues: () => this.master_issues && this.master_issues($body),
+			proccontrols: () => this.master_proccontrols && this.master_proccontrols($body),
+			quotes: () => this.master_quotes && this.master_quotes($body),
+			templates: () => this.master_templates && this.master_templates($body),
+			supinvoices: () => this.master_supinvoices && this.master_supinvoices($body),
 			import: () => this.master_import($body),
-		}[key];
+		}[key] || (typeof this[`master_${key}`] === "function" ? () => this[`master_${key}`]($body) : null);
 		fn && fn();
 	},
 	m_wrap($b, tools, body) {
@@ -860,17 +885,20 @@ window.RPOSOps = {
 		const data = (this._menu = await this.call("backoffice.get_menu_admin", {}, false));
 		const admin = this.is_admin();
 		this.m_wrap($b, admin ? `<input class="rp-input c-new" placeholder="${__("New category name")}" style="max-width:240px"><input class="rp-input c-new-ar ar" placeholder="${__("Arabic name")}" style="max-width:200px"><button class="rp-btn primary" data-add>${icon("plus")} ${__("Add")}</button>` : "",
-			`<table class="rp-tbl"><thead><tr><th>${__("Order")}</th><th>${__("Name")}</th><th>${__("Arabic")}</th><th>${__("Station")}</th><th>${__("Colour")}</th><th></th></tr></thead><tbody>
+			`<table class="rp-tbl"><thead><tr><th>${__("Order")}</th><th>${__("Name")}</th><th>${__("Arabic")}</th>${data.menu_rules ? `<th>${__("Inside")}</th>` : ""}<th>${__("Station")}</th><th>${__("Colour")}</th>${data.menu_rules ? `<th>${__("Served (days, from, until)")}</th>` : ""}<th></th></tr></thead><tbody>
 			${data.categories.map((c) => `<tr data-c="${esc(c.name)}"><td><input class="c-ord" type="number" value="${esc(c.sort_order || 0)}" style="width:64px" ${admin ? "" : "disabled"}></td><td><b>${esc(c.category_name)}</b></td>
 				<td><input class="c-ar ar" value="${esc(c.category_name_ar || "")}" style="width:150px;text-align:right" ${admin ? "" : "disabled"}></td>
+				${data.menu_rules ? `<td>${this.cat_parent_select(data, c, !admin)}</td>` : ""}
 				<td><select class="c-st" ${admin ? "" : "disabled"}>${["", ...data.stations].map((st) => `<option value="${esc(st)}" ${c.default_station === st ? "selected" : ""}>${esc(st || "-")}</option>`).join("")}</select></td>
 				<td><input class="c-col" type="color" value="${esc(c.color || "#0e5a4a")}" style="width:48px;padding:2px" ${admin ? "" : "disabled"}></td>
+				${data.menu_rules ? `<td style="white-space:nowrap">${this.cat_sched_cell(c, !admin)}</td>` : ""}
 				<td class="r">${admin ? `<button class="rp-btn sm" data-save="${esc(c.name)}">${__("Save")}</button>` : ""}</td></tr>`).join("")}</tbody></table>`);
 		$b.on("click", "[data-save]", async (e) => {
 			const $r = $(e.currentTarget).closest("tr");
 			const c = data.categories.find((x) => x.name === e.currentTarget.dataset.save);
-			await this.call("backoffice.save_category", { data: { name: c.name, category_name: c.category_name, category_name_ar: $r.find(".c-ar").val(), sort_order: $r.find(".c-ord").val(), default_station: $r.find(".c-st").val(), color: $r.find(".c-col").val() } });
+			await this.call("backoffice.save_category", { data: { name: c.name, category_name: c.category_name, category_name_ar: $r.find(".c-ar").val(), sort_order: $r.find(".c-ord").val(), default_station: $r.find(".c-st").val(), color: $r.find(".c-col").val(), ...this.cat_rule_values($r, data) } });
 			this.toast(__("Saved"));
+			this.open_master("categories"); // a new parent changes which categories can sit where
 		});
 		$b.on("click", "[data-add]", async () => {
 			const name = $b.find(".c-new").val().trim();
@@ -976,11 +1004,23 @@ window.RPOSOps = {
 		const rows = await this.call("purchasing.list_materials", {}, false);
 		const admin = this.is_admin();
 		this.m_wrap($b, `<div class="rp-searchbox" style="width:260px">${icon("search")}<input class="rp-input m-q" placeholder="${__("Search materials")}"></div><span class="grow"></span>${admin ? `<button class="rp-btn primary" data-new>${icon("plus")} ${__("Add material")}</button>` : ""}`, `<div class="m-list"></div>`);
-		const draw = (q = "") => $b.find(".m-list").html(`<table class="rp-tbl"><thead><tr><th>${__("Material")}</th><th>${__("Category")}</th><th>${__("Unit")}</th><th class="r">${__("On hand")}</th><th class="r">${__("Par level")}</th><th class="r">${__("Last rate")}</th><th>${__("Supplier")}</th></tr></thead><tbody>
-			${rows.filter((r) => !q || `${r.item_name} ${r.item_name_ar || ""} ${r.category || ""}`.toLowerCase().includes(q.toLowerCase())).map((r) => `<tr class="${admin ? "click" : ""}" data-mat="${esc(r.name)}"><td><b>${esc(r.item_name)}</b>${r.item_name_ar ? ` <span class="ar rp-muted">${esc(r.item_name_ar)}</span>` : ""}</td>
-				<td>${esc(r.category || "")}</td><td>${esc(r.uom || "")}</td><td class="r">${r.low ? `<span class="rp-badge bad">${this.num(r.on_hand, 2)}</span>` : this.num(r.on_hand, 2)}</td><td class="r">${this.num(r.par_level, 2)}</td><td class="r">${this.fmt(r.last_rate)}</td><td class="rp-muted">${esc(r.supplier_name || "")}</td></tr>`).join("")}</tbody></table>`);
+		const draw = (q = "") => $b.find(".m-list").html(`<table class="rp-tbl"><thead><tr><th>${__("Material")}</th><th>${__("Category")}</th><th>${__("Unit")}</th><th class="r">${__("On hand")}</th><th class="r">${__("Par level")}</th><th class="r">${__("Last rate")}</th><th>${__("Supplier")}</th><th></th></tr></thead><tbody>
+			${rows.filter((r) => !q || `${r.item_name} ${r.item_name_ar || ""} ${r.category || ""}`.toLowerCase().includes(q.toLowerCase())).map((r) => `<tr class="${admin ? "click" : ""}" data-mat="${esc(r.name)}"><td><b>${esc(r.item_name)}</b>${r.item_name_ar ? ` <span class="ar rp-muted">${esc(r.item_name_ar)}</span>` : ""}
+					${r.is_prepared ? ` <span class="rp-badge warn">${__("Prepared")}</span>` : ""}${Number(r.yield_percent) > 0 && Number(r.yield_percent) < 100 ? ` <small class="rp-muted">${__("{0}% usable", [this.num(r.yield_percent, 0)])}</small>` : ""}</td>
+				<td>${esc(r.category || "")}</td><td>${esc(r.uom || "")}</td><td class="r">${r.low ? `<span class="rp-badge bad">${this.num(r.on_hand, 2)}</span>` : this.num(r.on_hand, 2)}</td><td class="r">${this.num(r.par_level, 2)}</td><td class="r">${this.fmt(r.last_rate)}</td><td class="rp-muted">${esc(r.supplier_name || "")}</td>
+				<td class="r">${r.is_prepared ? `<button class="rp-btn sm" data-batch="${esc(r.name)}">${icon("plus")} ${__("Make batch")}</button>` : ""}</td></tr>`).join("")}</tbody></table>`);
 		draw();
 		$b.on("input", ".m-q", (e) => draw(e.target.value));
+		// cook a batch of a prepared item: Manufacture Stock Entry (ingredients out, prepared item in), menu_rules.produce
+		$b.on("click", "[data-batch]", async (e) => {
+			e.stopPropagation();
+			const r = rows.find((x) => x.name === e.currentTarget.dataset.batch);
+			const n = await this.text_prompt(__("How many batches of {0} were made? One batch = {1} {2}", [r.item_name, this.num(r.batch_qty, 3), r.uom || ""]), "1");
+			if (!n || !(Number(n) > 0)) return;
+			const res = await this.call("menu_rules.produce", { material: r.name, batches: Number(n) });
+			this.toast(__("{0} {1} of {2} added to stock ({3})", [this.num(res.qty, 3), r.uom || "", r.item_name, res.stock_entry]));
+			this.open_master("materials");
+		});
 		$b.on("click", "[data-new]", () => this.material_form({}));
 		if (admin) $b.on("click", "tr[data-mat]", (e) => this.material_form(rows.find((r) => r.name === e.currentTarget.dataset.mat)));
 	},

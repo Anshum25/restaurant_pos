@@ -17,6 +17,13 @@
   "default_supplier",
   "last_rate",
   "par_level",
+  "yield_percent",
+  "is_prepared",
+  "batch_qty",
+  "shelf_life_days",
+  "min_days_on_receipt",
+  "qc_temp_check",
+  "qc_max_temp",
   "disabled"
  ],
  "fields": [
@@ -75,6 +82,50 @@
    "label": "Par Level (reorder up to)"
   },
   {
+   "fieldname": "yield_percent",
+   "fieldtype": "Percent",
+   "label": "Usable Yield %",
+   "default": "100",
+   "description": "Share that reaches the plate after trimming / peeling / cooking loss. Recipes are entered net and taken from stock gross."
+  },
+  {
+   "fieldname": "is_prepared",
+   "fieldtype": "Check",
+   "label": "Prepared In-house (Batch Recipe)",
+   "description": "Made in the kitchen from other materials (sauces, dough, marinades) with its own recipe"
+  },
+  {
+   "fieldname": "batch_qty",
+   "fieldtype": "Float",
+   "label": "Batch Yield (in stock unit)",
+   "depends_on": "is_prepared",
+   "description": "How much one batch of the recipe makes"
+  },
+  {
+   "fieldname": "shelf_life_days",
+   "fieldtype": "Int",
+   "label": "Shelf life (days)",
+   "description": "Sets the expiry date of a delivery or batch when none is entered"
+  },
+  {
+   "fieldname": "min_days_on_receipt",
+   "fieldtype": "Int",
+   "label": "Days of life required on arrival"
+  },
+  {
+   "fieldname": "qc_temp_check",
+   "fieldtype": "Check",
+   "label": "Check temperature on arrival",
+   "default": "0"
+  },
+  {
+   "fieldname": "qc_max_temp",
+   "fieldtype": "Float",
+   "label": "Maximum temperature on arrival (°C)",
+   "depends_on": "qc_temp_check",
+   "description": "e.g. 5 for chilled, -18 for frozen"
+  },
+  {
    "fieldname": "disabled",
    "fieldtype": "Check",
    "label": "Disabled"
@@ -84,7 +135,7 @@
  "issingle": 0,
  "istable": 0,
  "links": [],
- "modified": "2026-11-29 12:30:00.000000",
+ "modified": "2026-12-17 16:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Raw Material",

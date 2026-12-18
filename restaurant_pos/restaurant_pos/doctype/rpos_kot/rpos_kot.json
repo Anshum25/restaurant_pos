@@ -23,7 +23,10 @@
   "items",
   "is_demo",
   "fire_at",
-  "held_for"
+  "held_for",
+  "priority",
+  "priority_reason",
+  "token_no"
  ],
  "fields": [
   {
@@ -127,13 +130,29 @@
    "fieldtype": "Data",
    "label": "Held for prayer",
    "read_only": 1
+  },
+  {
+   "fieldname": "priority",
+   "fieldtype": "Int",
+   "label": "Priority",
+   "description": "1 = rush: shown first on the kitchen screen"
+  },
+  {
+   "fieldname": "priority_reason",
+   "fieldtype": "Data",
+   "label": "Rush reason"
+  },
+  {
+   "fieldname": "token_no",
+   "fieldtype": "Int",
+   "label": "Token"
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 0,
  "istable": 0,
  "links": [],
- "modified": "2026-11-30 21:00:00.000000",
+ "modified": "2026-12-18 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS KOT",

@@ -3,7 +3,7 @@
 import frappe
 from frappe.utils import add_days, add_to_date, flt, now_datetime, nowdate
 
-from restaurant_pos import api, operations, shifts, stock_ops
+from restaurant_pos import api, delivery, finance, operations, shifts, stock_ops
 from restaurant_pos.tests import test_restaurant_pos as base
 
 LASSI = "RPOS-TEST-LASSI"
@@ -85,6 +85,24 @@ class TestOperations(base.RPOSTestCase):
 		operations.cancel_cash_entry(name, "test cleanup")
 		self.assertEqual(frappe.db.get_value("Journal Entry", je.name, "docstatus"), 2)
 
+	def test_vat_expense_is_one_row_in_the_cash_book(self):
+		if not api._open_shift(self.outlet.name):
+			api.open_shift(None, opening_cash=100)
+		operations.add_cash_entries("Top-up", [{"reason": "Change from office", "amount": 200, "mode_of_payment": self.cash}])
+		s = frappe.get_doc("RPOS Shift", api._open_shift(self.outlet.name))
+
+		def drawer():
+			return next((flt(r["expected_amount"]) for r in shifts.expected(s)[0] if r["mode_of_payment"] == self.cash), 0)
+
+		before, spent = drawer(), flt(operations.cash_book()["totals"]["Expense"])
+		finance.record_movement("Expense", 23, finance.cash_form()["categories"][0], "RPOS Test napkins", tax_amount=3)
+		book = operations.cash_book()
+		rows = [r for r in book["rows"] if "RPOS Test napkins" in (r["explanation"] or "")]
+		self.assertEqual([(r["entry_type"], flt(r["amount"])) for r in rows], [("Expense", 23)])
+		self.assertEqual((flt(drawer() - before), flt(book["totals"]["Expense"]) - spent), (-23, 23))  # counted once
+		operations.cancel_cash_entry(rows[0]["name"], "test cleanup")
+		self.assertEqual(flt(drawer() - before), 0)
+
 	def test_day_end_needs_a_reason_when_orders_are_open(self):
 		o = self._takeaway()
 		with self.assertRaises(frappe.ValidationError):
@@ -115,6 +133,17 @@ class TestOperations(base.RPOSTestCase):
 		operations.move_delivery(job, "Delivered", "Reception")
 		row = next(r for r in operations.deliveries()["rows"] if r.name == o["name"])
 		self.assertEqual((row.job_status, row.received_by), ("Delivered", "Reception"))
+		self._pay(api.get_order(o["name"]))
+
+	def test_rider_details_follow_the_deliveries_screen(self):
+		rider = operations.save_rider("RPOS Test Partner", "0500000001", rider_type="Delivery partner", partner="Fast", on_shift=1)
+		o = self._takeaway("Delivery")
+		operations.move_order(o["name"], "Ready")
+		job = operations.assign_rider(o["name"], rider)
+		self.assertIn("/rider?", delivery.assign_link(o["name"])["rider_link"])
+		for status in ("Out for Delivery", "Delivered"):
+			operations.move_delivery(job, status, "Reception")
+			self.assertEqual(frappe.db.get_value("RPOS Delivery Assignment", {"order": o["name"]}, "status"), status)
 		self._pay(api.get_order(o["name"]))
 
 	def test_register_live_board_and_controls(self):

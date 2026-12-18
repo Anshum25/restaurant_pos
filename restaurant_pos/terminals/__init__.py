@@ -194,7 +194,7 @@ def reconcile(date, batch, provider=None):
 	"""Match a terminal's end-of-day batch (CSV text) to the POS card payments of one day. Manager only."""
 	from restaurant_pos.api import MANAGER, _outlet, _staff
 
-	_staff(None, MANAGER)
+	staff = _staff(None, MANAGER)
 	_require_schema()
 	o = _outlet()
 	day = getdate(date)
@@ -216,6 +216,12 @@ def reconcile(date, batch, provider=None):
 		"no_code": [p for p in pos if not p["approval_code"]],
 	})
 	res["difference"] = flt(res["terminal_total"] - res["pos_total"], 2)
+	# the day-end close (finance.day_checks) reads this line to know the day's terminal batch was matched
+	from restaurant_pos.api import _log, _log_type_ready
+
+	if _log_type_ready("Card Terminal"):
+		_log("Card Terminal", o.name, staff.name, amount=res["difference"],
+			 details=f"batch {day}: POS {res['pos_total']}, terminal {res['terminal_total']}, difference {res['difference']}"[:500])
 	return res
 
 

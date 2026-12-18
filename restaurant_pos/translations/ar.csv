@@ -3088,3 +3088,36 @@ Split,تقسيم
 Hold,تعليق
 {0} guests,{0} ضيوف
 New order,طلب جديد
+A cashier's expense above this needs a manager (0 = never),مصروف الكاشير فوق هذا المبلغ يحتاج إلى مدير (0 = أبدًا)
+An admin looks after this in Masters,يتولى المسؤول هذا من البيانات الأساسية
+As a manager you may confirm without proof; it is recorded as manager confirmed.,بصفتك مديرًا يمكنك التأكيد دون إثبات، ويُسجَّل كتأكيد من المدير.
+Ask the guest for their 4-digit code.,اطلب من الضيف الرمز المكوّن من 4 أرقام.
+Bank & budgets,البنك والميزانيات
+Bank deposit,إيداع بنكي
+Cash collected,النقد المحصّل
+Cash handed in,تم تسليم النقد
+Cash with riders,النقد لدى المندوبين
+"Checklists, clock in and out",قوائم المهام وتسجيل الحضور والانصراف
+Customer code,رمز العميل
+Daily count,الجرد اليومي
+Delivered: {0},تم التوصيل: {0}
+Delivery partner,شريك توصيل
+"Enter the guest's code, or take a photo at the door.",أدخل رمز الضيف أو التقط صورة عند الباب.
+Expense with VAT,مصروف مع الضريبة
+Full stock counts,جرد المخزون الكامل
+In-house,داخلي
+"Late, due {0}",متأخر، الموعد {0}
+"No rider on shift. A manager can add riders, or put them on shift, under Riders.",لا يوجد مندوب في الوردية. يمكن للمدير إضافة مندوبين أو إدخالهم في الوردية من المندوبين.
+Off shift,خارج الوردية
+On shift,في الوردية
+Paid from the drawer against a tax invoice: the VAT is claimed back,مدفوع من الدرج مقابل فاتورة ضريبية: تُسترد الضريبة
+Partner company,شركة الشريك
+Photo at the door,صورة عند الباب
+Post again,إعادة الترحيل
+Received by,استلمها
+Rider assigned,تم تعيين المندوب
+Rider link,رابط المندوب
+Tasks & time clock,المهام وتسجيل الدوام
+To hand in,المطلوب تسليمه
+expense above {0},مصروف أعلى من {0}
+{0} handed in for {1} deliveries,تم تسليم {0} عن {1} توصيلات

@@ -121,6 +121,7 @@ window.RPOSDaily = {
 				["purchasing", "bag", __("Purchasing"), __("Orders and receiving"), "manage"],
 				["requests", "clipboard", __("Requests"), __("Material requests"), "manage"],
 				["menu", "book", __("Menu"), __("Dishes, recipes and prices"), "manage"],
+				["tasks", "check", __("Tasks & time clock"), __("Checklists, clock in and out"), "any"],
 				["reports", "chart", __("Reports"), __("Sales, stock, tax and audit"), "manage"],
 			]],
 		];
@@ -184,6 +185,7 @@ window.RPOSDaily = {
 		$b.on("click", "[data-as]", (e) => this.assign_rider_modal(e.currentTarget.dataset.as));
 		$b.on("click", "[data-job]", async (e) => {
 			const { job, st } = e.currentTarget.dataset;
+			if (st === "Delivered" && this.dlv.proof !== "None") return this.dlv_proof(job); // rpos_dlv.js: code or photo
 			let note = null;
 			if (st === "Failed") note = await this.ask_reason(__("Why did the delivery fail?"), [__("Customer not reachable"), __("Wrong address"), __("Customer refused"), __("Rider could not continue")]);
 			if (st === "Failed" && !note) return;
@@ -193,6 +195,12 @@ window.RPOSDaily = {
 			this.load_deliveries();
 		});
 		$b.on("click", "[data-open]", (e) => this.load_order(e.currentTarget.dataset.open));
+		$b.on("click", "[data-link]", (e) => this.dlv_share(e.currentTarget.dataset.link));
+		$b.on("click", "[data-handin]", (e) => this.once(e, async () => {
+			const h = await this.call("delivery.hand_in_cash", { rider: e.currentTarget.dataset.handin });
+			this.toast(__("{0} handed in for {1} deliveries", [this.fmt(h.total), h.count]));
+			this.load_deliveries();
+		}));
 		this._tint = setInterval(() => this.screen === "deliveries" && this.load_deliveries(), 45000);
 		await this.load_deliveries();
 	},
@@ -204,46 +212,56 @@ window.RPOSDaily = {
 		const pay = this.can("pay");
 		const tone = { Assigned: "info", "Out for Delivery": "warn", Delivered: "ok", Failed: "bad" };
 		const count = (f) => r.rows.filter(f).length;
+		const link = (x) => `<button class="rp-btn sm" style="vertical-align:middle" data-link="${esc(x.name)}" title="${__("Rider link")}">${icon("link")}</button> `;
+		const owing = r.riders.filter((x) => x.cash_to_hand_in > 0);
+		const late = (x) => ["Assigned", "Out for Delivery"].includes(x.job_status) && x.promised_at && this.srv_ms(x.promised_at) < this.now();
 		this.$root.find(".rp-daily").html(`<div class="rp-kpis">
 			${[[__("Waiting for a rider"), count((x) => !x.job)], [__("Assigned"), count((x) => x.job_status === "Assigned")], [__("On the road"), count((x) => x.job_status === "Out for Delivery")], [__("Delivered"), count((x) => x.job_status === "Delivered")]].map(([l, v]) => `<div class="rp-kpi"><small>${l}</small><b>${v}</b></div>`).join("")}</div>
 			${card(__("Delivery orders"), r.rows.length ? table([__("Order"), __("Customer"), __("Kitchen"), __("Rider"), __("Status"), [__("To collect")], ""], r.rows.map((x) => {
 				const rd = riders[x.rider] || {};
 				const at = x.completed_on || x.dispatched_on || x.assigned_on;
-				const acts = !pay ? "" : x.job_status === "Assigned" ? `<button class="rp-btn sm" data-as="${esc(x.name)}">${__("Change")}</button> <button class="rp-btn sm primary" data-job="${esc(x.job)}" data-st="Out for Delivery">${__("Send out")}</button>`
-					: x.job_status === "Out for Delivery" ? `<button class="rp-btn sm" data-job="${esc(x.job)}" data-st="Failed">${__("Failed")}</button> <button class="rp-btn sm green" data-job="${esc(x.job)}" data-st="Delivered">${__("Delivered")}</button>`
+				const acts = !pay ? "" : x.job_status === "Assigned" ? `${link(x)}<button class="rp-btn sm" data-as="${esc(x.name)}">${__("Change")}</button> <button class="rp-btn sm primary" data-job="${esc(x.job)}" data-st="Out for Delivery">${__("Send out")}</button>`
+					: x.job_status === "Out for Delivery" ? `${link(x)}<button class="rp-btn sm" data-job="${esc(x.job)}" data-st="Failed">${__("Failed")}</button> <button class="rp-btn sm green" data-job="${esc(x.job)}" data-st="Delivered">${__("Delivered")}</button>`
 					: x.job_status === "Delivered" ? "" : `<button class="rp-btn sm primary" data-as="${esc(x.name)}">${x.job ? __("Try again") : __("Assign rider")}</button>`;
 				return `<tr><td><b>${esc(x.channel_name ? `${x.channel_name} #${x.channel_display_id || ""}` : x.name)}</b><div class="rp-muted">${this.age(this.mins_since(x.creation))}</div></td>
-					<td>${esc(x.customer || "")}<div class="rp-muted">${esc([x.mobile_no, (x.delivery_address || "").replace(/\n/g, ", ")].filter(Boolean).join(" · "))}</div></td>
+					<td>${esc(x.customer || "")}<div class="rp-muted">${esc([x.mobile_no, (x.delivery_address || "").replace(/\n/g, ", "), x.zone_name].filter(Boolean).join(" · "))}</div></td>
 					<td><span class="rp-badge ${x.stage === "Ready" ? "ok" : x.stage === "Preparing" ? "warn" : ""}">${__(x.stage)}</span></td>
 					<td>${esc(rd.rider_name || "-")}<div class="rp-muted">${esc(rd.phone || "")}</div></td>
-					<td>${x.job_status ? `<span class="rp-badge ${tone[x.job_status]}">${__(x.job_status)}</span><div class="rp-muted">${esc(this.d_time(at))} ${esc(x.received_by || x.fail_reason || "")}</div>` : `<span class="rp-badge">${__("No rider")}</span>`}</td>
+					<td>${x.job_status ? `<span class="rp-badge ${tone[x.job_status]}">${__(x.job_status)}</span><div class="rp-muted">${esc(this.d_time(at))} ${esc(x.received_by || x.fail_reason || "")}</div>${late(x) ? `<span class="rp-badge bad">${__("Late, due {0}", [this.d_time(x.promised_at)])}</span>` : ""}` : `<span class="rp-badge">${__("No rider")}</span>`}</td>
 					<td class="r">${x.external_paid || x.status === "Paid" ? `<span class="rp-badge ok">${__("Paid")}</span>` : this.fmt(x.to_collect)}</td>
 					<td class="r">${x.status !== "Paid" ? `<button class="rp-btn sm" data-open="${esc(x.name)}">${__("Open")}</button> ` : ""}${acts}</td></tr>`;
-			})) : empty("truck", __("No delivery orders in the last day.")), this.can("manage") ? `<button class="rp-btn sm" data-a="riders">${icon("users")} ${__("Riders")}</button>` : "")}`);
+			})) : empty("truck", __("No delivery orders in the last day.")), this.can("manage") ? `<button class="rp-btn sm" data-a="riders">${icon("users")} ${__("Riders")}</button>` : "")}
+			${owing.length ? `<div style="height:16px"></div>${card(__("Cash with riders"), table([__("Rider"), [__("To hand in")], ""], owing.map((x) => `<tr><td><b>${esc(x.rider_name)}</b></td><td class="r">${this.fmt(x.cash_to_hand_in)}</td>
+				<td class="r">${pay ? `<button class="rp-btn sm primary" data-handin="${esc(x.name)}">${__("Cash handed in")}</button>` : ""}</td></tr>`)))}` : ""}`);
 	},
 	assign_rider_modal(order) {
-		const list = this.dlv.riders.filter((r) => !r.disabled);
-		const m = this.modal({ title: __("Choose a rider"), body: list.map((r) => `<button class="rp-list-row" data-r="${esc(r.name)}">${icon("user")}<span class="grow"><b>${esc(r.rider_name)}</b> <small>${esc([r.phone, r.vehicle_no].filter(Boolean).join(" · "))}</small></span>
-			<span class="rp-badge ${r.active ? "warn" : "ok"}">${r.active ? __("{0} active", [r.active]) : __("Free")}</span></button>`).join("") || empty("users", __("No riders yet. A manager can add them under Riders.")) });
+		const list = this.dlv.riders.filter((r) => !r.disabled && r.on_shift !== 0);
+		const m = this.modal({ title: __("Choose a rider"), body: list.map((r) => `<button class="rp-list-row" data-r="${esc(r.name)}">${icon("user")}<span class="grow"><b>${esc(r.rider_name)}</b> <small>${esc([r.partner, r.phone, r.vehicle_no].filter(Boolean).join(" · "))}</small></span>
+			<span class="rp-badge ${r.active ? "warn" : "ok"}">${r.active ? __("{0} active", [r.active]) : __("Free")}</span></button>`).join("") || empty("users", __("No rider on shift. A manager can add riders, or put them on shift, under Riders.")) });
 		m.$.on("click", "[data-r]", async (e) => {
 			await this.call(O + "assign_rider", { order, rider: e.currentTarget.dataset.r });
 			m.close(true);
+			this.toast(__("Rider assigned"));
 			this.load_deliveries();
 		});
 	},
 	async a_riders() {
 		const r = await this.call(O + "deliveries", {}, false);
-		const m = this.modal({ title: __("Riders"), wide: true, body: `${r.riders.map((x) => `<button class="rp-list-row" data-r="${esc(x.name)}">${icon("user")}<span class="grow"><b>${esc(x.rider_name)}</b> <small>${esc([x.phone, x.vehicle_no].filter(Boolean).join(" · "))}</small></span>
-				<span class="rp-badge ${x.disabled ? "" : "ok"}">${x.disabled ? __("Off") : __("Active")}</span></button>`).join("") || empty("users", __("No riders yet"))}`,
+		const m = this.modal({ title: __("Riders"), wide: true, body: `${r.riders.map((x) => `<button class="rp-list-row" data-r="${esc(x.name)}">${icon("user")}<span class="grow"><b>${esc(x.rider_name)}</b> <small>${esc([x.partner, x.phone, x.vehicle_no].filter(Boolean).join(" · "))}</small></span>
+				<span class="rp-badge ${x.disabled ? "" : x.on_shift === 0 ? "warn" : "ok"}">${x.disabled ? __("Off") : x.on_shift === 0 ? __("Off shift") : __("Active")}</span></button>`).join("") || empty("users", __("No riders yet"))}`,
 			footer: `<button class="rp-btn primary" data-r="">${icon("plus")} ${__("Add rider")}</button>` });
 		m.$.on("click", "[data-r]", (e) => {
 			const x = r.riders.find((y) => y.name === e.currentTarget.dataset.r) || {};
 			m.close(true);
 			const f = this.modal({ title: x.name ? __("Edit rider") : __("Add rider"), body: `<div class="rp-field"><label>${__("Name")}</label><input class="f-n" value="${esc(x.rider_name || "")}"></div>
 				<div class="rp-grid2"><div class="rp-field"><label>${__("Mobile")}</label><input class="f-p" inputmode="tel" value="${esc(x.phone || "")}"></div><div class="rp-field"><label>${__("Vehicle number")}</label><input class="f-v" value="${esc(x.vehicle_no || "")}"></div></div>
+				<div class="rp-grid2"><div class="rp-field"><label>${__("Type")}</label><select class="f-t">${opts([["In-house", __("In-house")], ["Delivery partner", __("Delivery partner")]], x.rider_type || "In-house")}</select></div>
+				<div class="rp-field"><label>${__("Partner company")}</label><input class="f-pt" value="${esc(x.partner || "")}"></div></div>
+				<label class="rp-check"><input type="checkbox" class="f-sh" ${x.on_shift === 0 ? "" : "checked"}> ${__("On shift")}</label>
 				<label class="rp-check"><input type="checkbox" class="f-on" ${x.disabled ? "" : "checked"}> ${__("Active")}</label>`, footer: `<button class="rp-btn primary" data-ok>${__("Save")}</button>` });
 			f.$.on("click", "[data-ok]", async () => {
-				await this.call(O + "save_rider", { name: x.name, rider_name: f.$.find(".f-n").val(), phone: f.$.find(".f-p").val(), vehicle_no: f.$.find(".f-v").val(), disabled: f.$.find(".f-on").is(":checked") ? 0 : 1 });
+				await this.call(O + "save_rider", { name: x.name, rider_name: f.$.find(".f-n").val(), phone: f.$.find(".f-p").val(), vehicle_no: f.$.find(".f-v").val(), disabled: f.$.find(".f-on").is(":checked") ? 0 : 1,
+					rider_type: f.$.find(".f-t").val(), partner: f.$.find(".f-pt").val(), on_shift: f.$.find(".f-sh").is(":checked") ? 1 : 0 });
 				f.close(true);
 				if (this.screen === "deliveries") this.load_deliveries();
 				this.a_riders();
@@ -423,6 +441,11 @@ window.RPOSDaily = {
 			Object.assign(this.cb, { from_date: $b.find(".c-f").val(), to_date: $b.find(".c-t").val(), entry_type: $b.find(".c-y").val() });
 			this.load_cashbook();
 		});
+		$b.on("click", "[data-mv]", (e) => this.cash_move_form(e.currentTarget.dataset.mv, () => this.load_cashbook())); // rpos_fin.js
+		$b.on("click", "[data-again]", async (e) => {
+			await this.call("finance.retry_movement", { name: e.currentTarget.dataset.again });
+			this.load_cashbook();
+		});
 		$b.on("click", "[data-cx]", async (e) => {
 			const reason = await this.ask_reason(__("Cancel this entry?"), [__("Wrong amount"), __("Entered twice"), __("Wrong reason picked")]);
 			if (!reason) return;
@@ -439,14 +462,15 @@ window.RPOSDaily = {
 		const t = r.totals;
 		const sign = (k) => (["Top-up", "Due Collection"].includes(k) ? "+" : "-");
 		this.$root.find(".rp-daily").html(`<div class="rp-toolbar"><button class="rp-btn primary" data-new="Expense">${icon("minus")} ${__("Expense")}</button><button class="rp-btn" data-new="Withdrawal">${icon("upload")} ${__("Withdrawal")}</button>
-				<button class="rp-btn" data-new="Top-up">${icon("plus")} ${__("Cash top-up")}</button><span class="grow"></span>${this.is_admin() ? `<button class="rp-btn ghost" data-a="cash_reasons">${icon("sliders")} ${__("Reasons")}</button>` : ""}<span class="rp-badge ${r.shift ? "ok" : "warn"}">${r.shift ? __("Shift open") : __("No shift open")}</span></div>
+				<button class="rp-btn" data-new="Top-up">${icon("plus")} ${__("Cash top-up")}</button>
+				<button class="rp-btn" data-mv="Expense">${icon("receipt")} ${__("Expense with VAT")}</button><button class="rp-btn" data-mv="Bank Deposit">${icon("home")} ${__("Bank deposit")}</button><span class="grow"></span>${this.is_admin() ? `<button class="rp-btn ghost" data-a="cash_reasons">${icon("sliders")} ${__("Reasons")}</button>` : ""}<span class="rp-badge ${r.shift ? "ok" : "warn"}">${r.shift ? __("Shift open") : __("No shift open")}</span></div>
 			<div class="rp-kpis">${[["Expense", __("Expenses")], ["Withdrawal", __("Withdrawals")], ["Top-up", __("Top-ups")], ["Due Collection", __("Dues collected")]].map(([k, l]) => `<div class="rp-kpi"><small>${l}</small><b>${this.fmt(t[k])}</b></div>`).join("")}</div>
 			<div class="rp-filters"><div class="rp-field"><label>${__("From")}</label>${this.date_in("c-f", this.cb.from_date)}</div><div class="rp-field"><label>${__("To")}</label>${this.date_in("c-t", this.cb.to_date)}</div>
 				<div class="rp-field"><label>${__("Show")}</label><select class="rp-input c-y">${opts([["", __("Everything")], ["Expense", __("Expenses")], ["Withdrawal", __("Withdrawals")], ["Top-up", __("Top-ups")], ["Due Collection", __("Dues collected")]], this.cb.entry_type)}</select></div></div>
 			${card(__("Entries"), r.rows.length ? table([__("Time"), __("Type"), __("Reason"), __("From / to"), __("Staff"), __("Accounts"), [__("Amount")], ""], r.rows.map((x) => `<tr ${x.status === "Cancelled" ? 'style="opacity:.55"' : ""}><td>${esc(this.d(x.creation))}<div class="rp-muted">${esc(this.d_time(x.creation))}</div></td>
 				<td>${__(x.entry_type)}</td><td><b>${esc(x.reason || "")}</b><div class="rp-muted">${esc([x.explanation, x.employee_name, x.cancel_reason].filter(Boolean).join(" · "))}</div></td><td>${esc(x.mode_of_payment)}</td>
 				<td>${esc(x.entered_by_name || "")}${x.approved_by_name ? `<div class="rp-muted">${__("Approved by {0}", [esc(x.approved_by_name)])}</div>` : ""}</td><td class="rp-muted">${esc(x.journal_entry || x.payment_entry || __("Not posted"))}</td>
-				<td class="r"><b>${sign(x.entry_type)}${this.fmt(x.amount)}</b></td><td class="r">${x.status === "Cancelled" ? `<span class="rp-badge bad">${__("Cancelled")}</span>` : x.can_cancel && this.can("manage") ? `<button class="rp-btn sm" data-cx="${esc(x.name)}">${__("Cancel")}</button>` : ""}</td></tr>`)) : empty("package", __("No cash movements in this period.")))}`);
+				<td class="r"><b>${sign(x.entry_type)}${this.fmt(x.amount)}</b></td><td class="r">${x.failed && this.can("manage") ? `<button class="rp-btn sm" data-again="${esc(x.name)}">${__("Post again")}</button> ` : ""}${x.status === "Cancelled" ? `<span class="rp-badge bad">${__("Cancelled")}</span>` : x.can_cancel && this.can("manage") ? `<button class="rp-btn sm" data-cx="${esc(x.name)}">${__("Cancel")}</button>` : ""}</td></tr>`)) : empty("package", __("No cash movements in this period.")))}`);
 	},
 	cash_form(kind) {
 		const r = this.cbd;
@@ -475,7 +499,15 @@ window.RPOSDaily = {
 					return;
 				}
 			}
-			const names = await this.call(O + "add_cash_entries", { entry_type: kind, rows, manager_pin: pin });
+			let names = await this.call(O + "add_cash_entries", { entry_type: kind, rows, manager_pin: pin });
+			if (names.needs_approval) { // a cashier's expense above the limit in Settings
+				try {
+					pin = await this.manager_pin(__("expense above {0}", [this.fmt(names.limit)]));
+				} catch (err) {
+					return;
+				}
+				names = await this.call(O + "add_cash_entries", { entry_type: kind, rows, manager_pin: pin });
+			}
 			m.close(true);
 			this.toast(__("{0} entries saved", [names.length]));
 			this.load_cashbook();
@@ -553,6 +585,12 @@ window.RPOSDaily = {
 			if (go === "shift") return this.a_shift();
 			if (go === "stockuse") return this.go_masters("stockuse");
 			if (go === "shifts") return this.a_nav({ s: "reports" });
+			if (go === "dayend") return this.go_dayend(frappe.datetime.add_days(this.de_day, -1));
+			if (go.startsWith("m:")) {
+				const key = go.slice(2);
+				if (this.masters_nav().some(([, items]) => items.some((x) => x[0] === key))) return this.go_masters(key);
+				return this.toast(__("An admin looks after this in Masters"));
+			}
 			if (go === "orders") this.reg = { from_date: frappe.datetime.add_days(this.de_day, -30), to_date: this.de_day, order_type: "", status: "Open", txt: "" };
 			this.a_nav({ s: go });
 		});
@@ -589,7 +627,7 @@ window.RPOSDaily = {
 		}).join("")}</div></div>`)}<div style="height:16px"></div>
 			${card(__("Count sheet"), `<div class="k-rows"></div><div class="rp-pager"><span class="rp-muted k-sum" style="margin-inline-end:auto"></span><input class="rp-input k-n" style="max-width:280px" placeholder="${__("Notes (optional)")}"><button class="rp-btn primary" data-save>${this.is_admin() ? __("Post count") : __("Send for approval")}</button></div>`,
 				`<div class="rp-searchbox" style="width:240px">${icon("search")}<input class="rp-input k-q" placeholder="${__("Find a material")}"></div>`)}<div style="height:16px"></div>
-			${card(__("Recent counts"), r.recent.length ? table([__("Count"), __("Date"), __("Counted by"), __("Status"), [__("Value difference")]], r.recent.map((x) => `<tr class="click" data-sc="${esc(x.name)}"><td><b>${esc(x.name)}</b></td><td>${esc(this.d(x.count_date))}</td><td>${esc(x.counted_by_name || "")}</td><td><span class="rp-badge ${{ Posted: "ok", Rejected: "bad" }[x.status] || "warn"}">${__(x.status)}</span></td><td class="r">${this.fmt(x.total_value_difference)}</td></tr>`)) : empty("layers", __("No counts yet.")))}`);
+			${card(__("Recent counts"), r.recent.length ? table([__("Count"), __("Date"), __("Counted by"), __("Status"), [__("Value difference")]], r.recent.map((x) => `<tr class="click" data-sc="${esc(x.name)}"><td><b>${esc(x.name)}</b></td><td>${esc(this.d(x.count_date))}</td><td>${esc(x.counted_by_name || "")}</td><td><span class="rp-badge ${{ Posted: "ok", Rejected: "bad" }[x.status] || "warn"}">${__(x.status)}</span></td><td class="r">${this.fmt(x.total_value_difference)}</td></tr>`)) : empty("layers", __("No counts yet.")), `<button class="rp-btn sm" data-a="full_counts">${icon("clipboard")} ${__("Full stock counts")}</button>`)}`);
 		const draw = (q = "") => $b.find(".k-rows").html(table([__("Material"), __("Category"), [__("In the system")], [__("Counted")], [__("Difference")]], r.materials.filter((m) => `${m.item_name} ${m.category || ""}`.toLowerCase().includes(q.toLowerCase())).map((m) => `<tr><td><b>${esc(m.item_name)}</b></td><td class="rp-muted">${esc(m.category || "")}</td><td class="r">${q3(m.on_hand)} ${esc(m.uom || "")}</td>
 			<td class="r"><input type="number" min="0" step="any" inputmode="decimal" data-k="${esc(m.item)}" value="${esc(vals[m.item] ?? "")}"></td><td class="r" data-df="${esc(m.item)}">${diff(m)}</td></tr>`)));
 		const diff = (m) => {

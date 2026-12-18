@@ -1,0 +1,65 @@
+{% extends "restaurant_pos/templates/qr_menu_base.html" %}
+{#- Customer-facing token display (restaurant_pos/kds.py: token_board). Polls every 5 seconds; chimes on a new ready token. -#}
+
+{% block title %}Order status · حالة الطلب{% endblock %}
+
+{% block style %}
+<style>
+	:root { --brand: #7d4f27; --ok: #1f7a4d; --bg: #1b130d; --ink: #fff7ee; --mut: #c9b7a4; }
+	* { box-sizing: border-box; }
+	html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 18px/1.3 system-ui, "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif; overflow: hidden; }
+	header { display: flex; justify-content: space-between; align-items: center; padding: 2vh 3vw; background: var(--brand); }
+	header h1 { margin: 0; font-size: 4vh; } header .clock { font-size: 4vh; font-variant-numeric: tabular-nums; }
+	.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 2vw; padding: 2vh 3vw; height: 84vh; }
+	.col h2 { margin: 0 0 2vh; font-size: 5vh; display: flex; justify-content: space-between; border-bottom: 3px solid currentColor; padding-bottom: 1vh; }
+	.col.ready h2 { color: #7ee2a8; }
+	.grid { display: flex; flex-wrap: wrap; gap: 1.5vh; align-content: flex-start; }
+	.t { min-width: 12vh; text-align: center; padding: 1.5vh 2vh; border-radius: 1.5vh; font-size: 7vh; font-weight: 800; background: #3a2a1e; font-variant-numeric: tabular-nums; }
+	.ready .t { background: var(--ok); color: #fff; }
+	.ready .t.new { animation: pop 1s ease-in-out 4; }
+	@keyframes pop { 50% { transform: scale(1.15); box-shadow: 0 0 4vh #7ee2a8; } }
+	.msg { padding: 10vh; text-align: center; font-size: 4vh; color: var(--mut); }
+</style>
+{% endblock %}
+
+{% block page_content %}
+{% if not valid %}
+<div class="msg">This display link is not valid. Open it again from Restaurant POS &gt; Masters &gt; Printers &amp; display.<br>رابط العرض غير صالح.</div>
+{% else %}
+<header><h1 id="outlet"></h1><div class="clock" id="clock"></div></header>
+<div class="cols">
+	<section class="col prep"><h2><span>Preparing</span><span>قيد التحضير</span></h2><div class="grid" id="prep"></div></section>
+	<section class="col ready"><h2><span>Ready · Please collect</span><span>جاهز للاستلام</span></h2><div class="grid" id="ready"></div></section>
+</div>
+<script>
+(function () {
+	const O = {{ o | tojson }}, K = {{ k | tojson }};
+	let known = null;
+	function chime() {
+		try {
+			const ctx = new (window.AudioContext || window.webkitAudioContext)();
+			[880, 1320].forEach((f, i) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f; o.connect(g); g.connect(ctx.destination);
+				g.gain.setValueAtTime(0.25, ctx.currentTime + i * 0.25); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.25 + 0.4);
+				o.start(ctx.currentTime + i * 0.25); o.stop(ctx.currentTime + i * 0.25 + 0.45); });
+		} catch (e) {}
+	}
+	async function load() {
+		try {
+			const r = await fetch(`/api/method/restaurant_pos.kds.token_board?o=${encodeURIComponent(O)}&k=${encodeURIComponent(K)}`);
+			const d = (await r.json()).message;
+			document.getElementById("outlet").textContent = [d.outlet, d.outlet_ar].filter(Boolean).join(" · ");
+			const ready = d.ready.map((x) => x.token);
+			const fresh = known ? ready.filter((t) => !known.includes(t)) : [];
+			document.getElementById("prep").innerHTML = d.preparing.map((t) => `<div class="t">${Number(t)}</div>`).join("");
+			document.getElementById("ready").innerHTML = ready.map((t) => `<div class="t ${fresh.includes(t) ? "new" : ""}">${Number(t)}</div>`).join("");
+			if (fresh.length) chime();
+			known = ready;
+		} catch (e) {}
+	}
+	setInterval(() => (document.getElementById("clock").textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })), 1000);
+	load();
+	setInterval(load, 5000);
+})();
+</script>
+{% endif %}
+{% endblock %}

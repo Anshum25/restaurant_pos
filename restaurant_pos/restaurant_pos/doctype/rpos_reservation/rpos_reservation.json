@@ -35,7 +35,16 @@
   "sync_state",
   "remote_updated_at",
   "last_payload",
-  "pii_purged"
+  "pii_purged",
+  "dep_sb1",
+  "deposit_amount",
+  "deposit_mode",
+  "deposit_payment_entry",
+  "dep_cb1",
+  "deposit_status",
+  "deposit_bill",
+  "deposit_settlement",
+  "deposit_note"
  ],
  "fields": [
   {
@@ -213,13 +222,64 @@
    "fieldtype": "Check",
    "label": "Guest details removed (retention)",
    "read_only": 1
+  },
+  {
+   "fieldname": "dep_sb1",
+   "fieldtype": "Section Break",
+   "label": "Deposit"
+  },
+  {
+   "fieldname": "deposit_amount",
+   "fieldtype": "Currency",
+   "label": "Deposit received"
+  },
+  {
+   "fieldname": "deposit_mode",
+   "fieldtype": "Link",
+   "label": "Paid by",
+   "options": "Mode of Payment"
+  },
+  {
+   "fieldname": "deposit_payment_entry",
+   "fieldtype": "Link",
+   "label": "Deposit Payment Entry",
+   "options": "Payment Entry",
+   "read_only": 1
+  },
+  {
+   "fieldname": "dep_cb1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "deposit_status",
+   "fieldtype": "Select",
+   "label": "Deposit status",
+   "options": "\nHeld\nApplied\nRefunded\nForfeited"
+  },
+  {
+   "fieldname": "deposit_bill",
+   "fieldtype": "Link",
+   "label": "Applied to bill",
+   "options": "RPOS Bill",
+   "read_only": 1
+  },
+  {
+   "fieldname": "deposit_settlement",
+   "fieldtype": "Data",
+   "label": "Refund / forfeit entry",
+   "read_only": 1
+  },
+  {
+   "fieldname": "deposit_note",
+   "fieldtype": "Small Text",
+   "label": "Deposit note"
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 0,
  "istable": 0,
  "links": [],
- "modified": "2026-12-02 12:00:00.000000",
+ "modified": "2026-12-18 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Reservation",

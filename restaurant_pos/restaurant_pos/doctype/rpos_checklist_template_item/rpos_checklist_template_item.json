@@ -1,0 +1,73 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-18 10:00:00.000000",
+ "custom": 0,
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "task",
+  "critical",
+  "needs_photo",
+  "needs_value",
+  "unit",
+  "min_value",
+  "max_value"
+ ],
+ "fields": [
+  {
+   "fieldname": "task",
+   "fieldtype": "Data",
+   "label": "Task",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "critical",
+   "fieldtype": "Check",
+   "label": "Critical",
+   "in_list_view": 1,
+   "description": "A No on this task marks the checklist as done with issues and alerts the manager"
+  },
+  {
+   "fieldname": "needs_photo",
+   "fieldtype": "Check",
+   "label": "Photo needed",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "needs_value",
+   "fieldtype": "Check",
+   "label": "Reading needed",
+   "in_list_view": 1,
+   "description": "e.g. fridge temperature"
+  },
+  {
+   "fieldname": "unit",
+   "fieldtype": "Data",
+   "label": "Unit"
+  },
+  {
+   "fieldname": "min_value",
+   "fieldtype": "Float",
+   "label": "Lowest allowed"
+  },
+  {
+   "fieldname": "max_value",
+   "fieldtype": "Float",
+   "label": "Highest allowed"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "issingle": 0,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-18 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Restaurant POS",
+ "name": "RPOS Checklist Template Item",
+ "owner": "Administrator",
+ "permissions": [],
+ "states": []
+}

@@ -12,7 +12,12 @@
   "rider_name",
   "phone",
   "vehicle_no",
-  "disabled"
+  "disabled",
+  "cb1",
+  "rider_type",
+  "partner",
+  "staff",
+  "on_shift"
  ],
  "fields": [
   {
@@ -46,13 +51,42 @@
    "fieldtype": "Check",
    "label": "Disabled",
    "in_list_view": 1
+  },
+  {
+   "fieldname": "cb1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "rider_type",
+   "fieldtype": "Select",
+   "label": "Rider type",
+   "options": "In-house\nDelivery partner",
+   "default": "In-house"
+  },
+  {
+   "fieldname": "partner",
+   "fieldtype": "Data",
+   "label": "Partner company",
+   "description": "For a third-party fleet (e.g. a local courier)"
+  },
+  {
+   "fieldname": "staff",
+   "fieldtype": "Link",
+   "label": "Staff record",
+   "options": "RPOS Staff"
+  },
+  {
+   "fieldname": "on_shift",
+   "fieldtype": "Check",
+   "label": "On shift now",
+   "default": "1"
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 0,
  "istable": 0,
  "links": [],
- "modified": "2026-12-17 20:00:00.000000",
+ "modified": "2026-12-18 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Rider",
@@ -66,9 +100,9 @@
    "print": 1,
    "read": 1,
    "report": 1,
+   "role": "System Manager",
    "share": 1,
-   "write": 1,
-   "role": "System Manager"
+   "write": 1
   },
   {
    "create": 1,
@@ -78,19 +112,32 @@
    "print": 1,
    "read": 1,
    "report": 1,
+   "role": "RPOS Admin",
    "share": 1,
-   "write": 1,
-   "role": "RPOS Admin"
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RPOS Manager",
+   "share": 1,
+   "write": 1
   },
   {
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "RPOS Manager"
+   "role": "RPOS User"
   }
  ],
  "sort_field": "creation",
  "sort_order": "DESC",
  "states": [],
- "title_field": "rider_name"
+ "title_field": "rider_name",
+ "track_changes": 1
 }

@@ -100,6 +100,7 @@ window.RPOSDaily = {
 	go_hub() {
 		const $b = this.daily_shell("hub", __("All tools"));
 		const groups = [
+			[__("Start here"), [["pipeline", "flow", __("Guided flow"), __("Every stage in order, with what is left to do"), "manage"]]],
 			[__("Serve guests"), [
 				["live", "flame", __("Live orders"), __("What is open and how far it is"), "order"],
 				["floor", "layout", __("Floors & tables"), __("Seat, move and merge"), "order"],

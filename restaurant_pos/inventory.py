@@ -220,7 +220,9 @@ def _post_reconciliation(doc, o):
 	sr.purpose = "Stock Reconciliation"
 	sr.set_posting_time = 1
 	sr.posting_date = at.date()
-	sr.posting_time = at.strftime("%H:%M:%S")
+	# keep the microseconds: cut to the whole second, the reconciliation would land before stock moved earlier in that
+	# same second, which the counted quantity already includes, and ERPNext would take those movements out again
+	sr.posting_time = at.strftime("%H:%M:%S.%f")
 	skipped = []
 	for r in doc.items:
 		if not cint(r.counted) or abs(flt(r.variance_qty)) <= core.QTY_EPS:

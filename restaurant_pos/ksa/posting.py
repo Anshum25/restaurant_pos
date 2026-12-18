@@ -388,6 +388,7 @@ def purchase_invoice(doc, o):
 	pi.posting_date = nowdate()
 	pi.set_posting_time = 1
 	pi.remarks = _("Restaurant POS purchase {0}").format(doc.name)
+	pi.disable_rounded_total = 1  # owe the supplier what their invoice says, to the halala (as sales invoices do)
 	pi.insert(ignore_permissions=True)
 	pi.submit()
 	return pi.name

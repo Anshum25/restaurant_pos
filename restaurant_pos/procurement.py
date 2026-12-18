@@ -553,6 +553,7 @@ def _post_invoice(sinv):
 	pi.posting_date = nowdate()
 	pi.set_posting_time = 1
 	pi.remarks = _("Supplier invoice {0}, restaurant POS purchase {1}").format(sinv.invoice_no, sinv.purchase)
+	pi.disable_rounded_total = 1  # owe the supplier what their invoice says, to the halala (as sales invoices do)
 	pi.insert(ignore_permissions=True)
 	pi.submit()
 	return pi.name

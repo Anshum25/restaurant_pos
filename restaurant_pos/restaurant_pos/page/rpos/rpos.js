@@ -286,7 +286,7 @@ const RP_LEAF_ID = (x) => (x.k ? `${x.s}:${x.k}` : x.s);
 
 const RP_COUNTER = ["order", "floor", "live", "itemswitch", "kitchen", "deliveries", "orders", "bills", "cashbook", "dues", "hub"];
 // every sidebar entry, flattened (used by quick search): [screen or "screen:key", label, icon, permission]
-const RP_SCREENS = () => RP_LEAVES().filter((x) => !x.alias).map((x) => [RP_LEAF_ID(x), x.l, x.ic, x.p]);
+const RP_SCREENS = () => RP_LEAVES().filter((x) => !x.alias).map((x) => [RP_LEAF_ID(x), x.l, x.ic, x.p, x]);
 window.RP_SCREENS = RP_SCREENS;
 
 class RPOS {
@@ -867,6 +867,7 @@ class RPOS {
 			return v ? `<span class="rp-dotn ${k === "kitchen" && b.late ? "bad" : ""}">${v}</span>` : "";
 		};
 		const open = new Set(this.nav_pref("rpos_navopen", ["ops"]));
+		const closed = new Set(this.nav_pref("rpos_navclosed", []));
 		const leaf = (x, sub) => `<button class="rp-nav ${sub ? "sub" : ""} ${cur === RP_LEAF_ID(x) && !x.alias ? "on" : ""}" data-a="nav" data-s="${x.s}" ${x.k ? `data-k="${x.k}"` : ""} title="${esc(x.l)}">
 			${icon(x.ic)}<span class="t">${x.l}</span>${x.tag ? `<span class="rp-ntag">${x.tag}</span>` : ""}${x.b ? badge(x.b) : ""}</button>`;
 		const quick = this.nav_pref("rpos_qlinks", []).map((id) => RP_LEAVES().find((x) => RP_LEAF_ID(x) === id)).filter((x) => x && this.nav_ok(x));
@@ -880,7 +881,7 @@ class RPOS {
 				const vis = x.items.filter((i) => this.nav_ok(i));
 				if (!vis.length) return "";
 				const here = vis.some((i) => cur === RP_LEAF_ID(i) && !i.alias);
-				const is_open = here || open.has(x.g);
+				const is_open = (here && !closed.has(x.g)) || open.has(x.g);
 				const n = vis.map((i) => (i.b ? Number(i.b === "requests" ? b.requests ?? this.boot.pending_requests : b[i.b]) || 0 : 0)).reduce((p, q) => p + q, 0);
 				return `<div class="rp-navg ${is_open ? "open" : ""} ${here ? "here" : ""}" data-g="${x.g}">
 					<button class="rp-nav rp-navgh" data-a="navgrp" data-g="${x.g}" aria-expanded="${is_open}" title="${esc(x.l)}">${icon(x.ic)}<span class="t">${x.l}</span>
@@ -901,13 +902,21 @@ class RPOS {
 	}
 	a_navgrp(d) {
 		const open = new Set(this.nav_pref("rpos_navopen", ["ops"]));
+		const closed = new Set(this.nav_pref("rpos_navclosed", []));
 		// with the sidebar folded to icons, a group opens the sidebar first
 		if (this.collapsed && !this.is_phone() && !this.$root.hasClass("rp-counter")) {
 			this.a_collapse();
 			open.add(d.g);
-		} else if (this.$root.find(`.rp-navg[data-g="${d.g}"]`).hasClass("open")) open.delete(d.g);
-		else open.add(d.g);
+			closed.delete(d.g);
+		} else if (this.$root.find(`.rp-navg[data-g="${d.g}"]`).hasClass("open")) {
+			open.delete(d.g);
+			closed.add(d.g);
+		} else {
+			open.add(d.g);
+			closed.delete(d.g);
+		}
 		this.nav_save("rpos_navopen", [...open]);
+		this.nav_save("rpos_navclosed", [...closed]);
 		this.$root.find(`.rp-navg[data-g="${d.g}"]`).toggleClass("open", open.has(d.g)).find(".rp-navgh").attr("aria-expanded", open.has(d.g));
 	}
 	// pin any sidebar entry under "Quick links"
@@ -965,7 +974,7 @@ class RPOS {
 		if (waiting.length) pills.push(`<button class="rp-hpill bad" data-a="online_next" title="${__("Online orders to accept")}">${icon("truck")}<span>${__("{0} to accept", [waiting.length])}</span></button>`);
 		if (this.can("order") && b.waitlist) pills.push(`<button class="rp-hpill info" data-a="nav" data-s="floor" title="${__("Waiting list")}">${icon("users")}<span>${__("{0} waiting", [b.waitlist])}</span></button>`);
 		$h.html(pills.join(""));
-		const $k = this.$root.find('.rp-cshort [data-m="kitchen"]');
+		const $k = this.$root.find('.rp-cshort [data-s="kitchen"]');
 		$k.find(".n").remove();
 		if (b.kitchen) $k.append(`<span class="n">${b.kitchen}</span>`);
 	}
@@ -1038,7 +1047,7 @@ class RPOS {
 			stockcount: () => this.go_stockcount(),
 			reorder: () => this.go_reorder(),
 			pos: () => this.a_new_takeaway({ t: "Takeaway" }),
-			purchasing: () => this.go_purchasing(d.k),
+			purchasing: () => this.go_purchasing(d.k || "orders"),
 			flooredit: async () => {
 				await this.go_tables();
 				this.a_edit_layout && this.a_edit_layout();
@@ -2117,7 +2126,7 @@ class RPOS {
 		this._prompted.add(d.order);
 		frappe.utils.play_sound && frappe.utils.play_sound("incoming-call");
 		const busy = this.dirty || this.editing || this.$root.find(".rp-modal-bg").length;
-		if (!busy && ["kitchen", "floor", "dashboard", "bills"].includes(this.screen)) return this.online_panel();
+		if (!busy && ["kitchen", "floor", "dashboard", "bills", "home", "invhome", "live", "hub"].includes(this.screen)) return this.online_panel();
 		this.toast(__("New {0} order #{1}. Open the delivery button in the top bar to accept it.", [d.channel || __("online"), d.display || ""]));
 	}
 	async online_accept(order) {

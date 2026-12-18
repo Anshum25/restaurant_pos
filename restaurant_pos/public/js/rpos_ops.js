@@ -494,7 +494,7 @@ window.RPOSOps = {
 	// ================================================================== quick search (top bar, Ctrl K)
 	async a_quick_search() {
 		if (this.$root.find(".rp-qs").length) return;
-		const screens = RP_SCREENS().filter((x) => this.can(x[3]));
+		const screens = RP_SCREENS().filter((x) => (this.nav_ok && x[4] ? this.nav_ok(x[4]) : this.can(x[3]))); // as the sidebar: no list this role does not have
 		let tables = this.tables || [];
 		let orders = [];
 		const m = this.modal({

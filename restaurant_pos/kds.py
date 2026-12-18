@@ -156,7 +156,7 @@ def on_kots_made(order, names):
 		order.token_no, order.token_date = tok, nowdate()
 	rush = 1 if order.get("priority") == "Rush" else 0
 	for n in names:
-		frappe.db.set_value("RPOS KOT", n, {"token_no": tok or None, "priority": rush, "priority_reason": order.get("priority_reason") if rush else None},
+		frappe.db.set_value("RPOS KOT", n, {"token_no": tok or 0, "priority": rush, "priority_reason": order.get("priority_reason") if rush else None},
 							update_modified=False)
 
 

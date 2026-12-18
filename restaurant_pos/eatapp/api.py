@@ -2,7 +2,7 @@
 
 import frappe
 from frappe import _
-from frappe.utils import add_days, add_to_date, cint, get_datetime, get_url, getdate, now_datetime, nowdate
+from frappe.utils import add_days, add_to_date, cint, flt, get_datetime, get_url, getdate, now_datetime, nowdate
 
 from restaurant_pos.eatapp import core, outbound
 from restaurant_pos.eatapp.log import LOG, SETTINGS
@@ -258,7 +258,8 @@ def get_reservations(day=None):
 	day = getdate(day or nowdate())
 	rows = frappe.get_all("RPOS Reservation", filters={"outlet": o.name, "start_time": ["between", [f"{day} 00:00:00", f"{day} 23:59:59"]]},
 						  fields=["name", "guest_name", "phone", "party_size", "start_time", "end_time", "status", "eat_status", "channel",
-								  "tables", "order", "notes", "sync_state", "prepaid_amount", "eat_reservation_id"],
+								  "tables", "order", "notes", "sync_state", "prepaid_amount", "eat_reservation_id",
+								  *(["deposit_amount", "deposit_status", "deposit_mode"] if frappe.get_meta("RPOS Reservation").has_field("deposit_status") else [])],
 						  order_by="start_time asc", limit=500)
 	names = {t.name: t.table_name for t in frappe.get_all("RPOS Table", filters={"outlet": o.name}, fields=["name", "table_name"])}
 	for r in rows:
@@ -268,7 +269,10 @@ def get_reservations(day=None):
 						  fields=["name", "table_name", "capacity", "floor"], order_by="floor, sort_order, table_name")
 	s = frappe.get_cached_doc(SETTINGS)
 	return {"rows": rows, "day": str(day), "prev": str(add_days(day, -1)), "next": str(add_days(day, 1)), "free_tables": free,
-			"enabled": cint(s.enabled), "deposits": cint(s.deposits_enabled), "server_time": now_datetime()}
+			"enabled": cint(s.enabled), "deposits": cint(s.deposits_enabled), "server_time": now_datetime(),
+			"pay_modes": [m.mode_of_payment for m in o.payment_modes if not m.is_credit],
+			"deposit_per_cover": flt(frappe.db.get_single_value("RPOS Settings", "deposit_per_cover"))
+			if frappe.get_meta("RPOS Settings").has_field("deposit_per_cover") else 0}
 
 
 @frappe.whitelist()
@@ -317,6 +321,11 @@ def reservation_action(name, action, table=None, notes=None, guests=None):
 	res.status = ACTIONS[action]
 	res.flags.ignore_permissions = True
 	res.save()
+	if action in ("cancel", "no_show"):
+		# a held deposit is refunded or forfeited by the outlet's rule (reservations.py)
+		from restaurant_pos import reservations
+
+		reservations.on_status(res)
 	outbound.reservation_status(res.name, res.status, notes)
 	_log("Reservation", res.outlet, staff.name, order=res.order, reason=_(res.status), details=f"{res.name} {res.eat_reservation_id or ''}")
 	_publish(res.outlet, "reservations", by=staff.name)

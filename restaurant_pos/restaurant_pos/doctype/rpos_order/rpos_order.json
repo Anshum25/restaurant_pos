@@ -44,7 +44,26 @@
   "eat_reservation_id",
   "reservation",
   "eat_ticket_status",
-  "qr_pending"
+  "qr_pending",
+  "dlv_sb1",
+  "delivery_zone",
+  "delivery_charge",
+  "dlv_cb1",
+  "delivery_status",
+  "delivery_assignment",
+  "kds_sb1",
+  "priority",
+  "priority_reason",
+  "kds_cb1",
+  "token_no",
+  "token_date",
+  "collected_at",
+  "web_sb1",
+  "web_source",
+  "web_pickup_at",
+  "web_contact",
+  "web_pay",
+  "web_track_key"
  ],
  "fields": [
   {
@@ -282,13 +301,113 @@
    "fieldtype": "Check",
    "label": "Guest order waiting for staff",
    "read_only": 1
+  },
+  {
+   "fieldname": "dlv_sb1",
+   "fieldtype": "Section Break",
+   "label": "Delivery"
+  },
+  {
+   "fieldname": "delivery_zone",
+   "fieldtype": "Link",
+   "label": "Delivery zone",
+   "options": "RPOS Delivery Zone"
+  },
+  {
+   "fieldname": "delivery_charge",
+   "fieldtype": "Currency",
+   "label": "Delivery charge"
+  },
+  {
+   "fieldname": "dlv_cb1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "delivery_status",
+   "fieldtype": "Select",
+   "label": "Delivery status",
+   "options": "\nWaiting\nAssigned\nPicked Up\nOut for Delivery\nDelivered\nFailed\nReturned\nCancelled"
+  },
+  {
+   "fieldname": "delivery_assignment",
+   "fieldtype": "Link",
+   "label": "Delivery",
+   "options": "RPOS Delivery Assignment"
+  },
+  {
+   "fieldname": "kds_sb1",
+   "fieldtype": "Section Break",
+   "label": "Kitchen"
+  },
+  {
+   "fieldname": "priority",
+   "fieldtype": "Select",
+   "label": "Priority",
+   "options": "Normal\nRush",
+   "default": "Normal"
+  },
+  {
+   "fieldname": "priority_reason",
+   "fieldtype": "Data",
+   "label": "Rush reason"
+  },
+  {
+   "fieldname": "kds_cb1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "token_no",
+   "fieldtype": "Int",
+   "label": "Token"
+  },
+  {
+   "fieldname": "token_date",
+   "fieldtype": "Date",
+   "label": "Token date"
+  },
+  {
+   "fieldname": "collected_at",
+   "fieldtype": "Datetime",
+   "label": "Collected at",
+   "description": "Token handed over (customer display)"
+  },
+  {
+   "fieldname": "web_sb1",
+   "fieldtype": "Section Break",
+   "label": "Website / kiosk"
+  },
+  {
+   "fieldname": "web_source",
+   "fieldtype": "Select",
+   "label": "Ordered from",
+   "options": "\nWebsite\nKiosk"
+  },
+  {
+   "fieldname": "web_pickup_at",
+   "fieldtype": "Datetime",
+   "label": "Wanted for"
+  },
+  {
+   "fieldname": "web_contact",
+   "fieldtype": "Data",
+   "label": "Guest contact"
+  },
+  {
+   "fieldname": "web_pay",
+   "fieldtype": "Data",
+   "label": "Payment chosen"
+  },
+  {
+   "fieldname": "web_track_key",
+   "fieldtype": "Data",
+   "label": "Tracking key"
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 0,
  "istable": 0,
  "links": [],
- "modified": "2026-12-08 15:00:00.000000",
+ "modified": "2026-12-18 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Order",

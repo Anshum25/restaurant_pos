@@ -1317,3 +1317,7 @@ html[lang="ar"] .rpos, html[lang="ar"] .rpos * { letter-spacing: 0 !important; }
 .rp-res-tables { padding-block-start: 8px; }
 /* booking form: dashed means booked; a table too small for the party is only faded (and cannot be chosen either) */
 .rp-res-tables .rp-opt.dim:disabled:not(.busy) { border-style: solid; }
+
+/* menu: second row of pills for subcategories (rpos.js render_subcats) */
+.rp-subpills { margin-top: 6px; }
+.rp-subpills .rp-pill { padding: 3px 11px; font-size: 13px; }

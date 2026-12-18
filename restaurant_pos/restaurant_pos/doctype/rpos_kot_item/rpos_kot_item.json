@@ -15,7 +15,10 @@
   "qty",
   "notes",
   "course",
-  "voided"
+  "voided",
+  "item_status",
+  "started_at",
+  "ready_at"
  ],
  "fields": [
   {
@@ -62,13 +65,31 @@
    "fieldname": "voided",
    "fieldtype": "Check",
    "label": "Voided"
+  },
+  {
+   "fieldname": "item_status",
+   "fieldtype": "Select",
+   "label": "Item status",
+   "options": "Queued\nPreparing\nReady\nServed\nCancelled",
+   "default": "Queued",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "started_at",
+   "fieldtype": "Datetime",
+   "label": "Started at"
+  },
+  {
+   "fieldname": "ready_at",
+   "fieldtype": "Datetime",
+   "label": "Ready at"
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 0,
  "istable": 1,
  "links": [],
- "modified": "2026-11-29 12:00:00.000000",
+ "modified": "2026-12-18 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS KOT Item",

@@ -46,12 +46,15 @@ def _qty_precision():
 
 
 # --------------------------------------------------------------------------- read
-def recipes(dish_codes, exploded=False):
-	"""{dish Item: {"bom": name, "rows": [{item, item_name, uom, qty, bom_rate}]}} from each dish's default BOM.
+def recipes(dish_codes, exploded=False, with_combos=False):
+	"""{dish Item: {"bom": name, "quantity": BOM quantity, "rows": [{item, item_name, uom, qty, stock_qty, bom_rate}]}}
+	from each dish's default BOM.
 
-	qty is per plate in the material's stock unit; bom_rate is the rate per stock unit saved in the BOM (company
-	currency). exploded=True reads BOM Explosion Item, where recipes inside recipes (made in the ERPNext desk)
-	are broken down to their raw materials; the dish form edits the BOM's own rows (exploded=False)."""
+	qty is per plate in the material's stock unit (stock_qty = the BOM row as saved, for the whole BOM quantity);
+	bom_rate is the rate per stock unit saved in the BOM (company currency). exploded=True reads BOM Explosion Item,
+	where recipes inside recipes (prepared items, see menu_rules) are broken down to their raw materials; the dish
+	form edits the BOM's own rows (exploded=False). with_combos=True also gives each combo without a BOM of its own
+	the recipes of its dishes added up ("bom": None), for the cost reports."""
 	codes = tuple({c for c in dish_codes if c})
 	if not codes:
 		return {}
@@ -65,12 +68,37 @@ def recipes(dish_codes, exploded=False):
 		order by bom.item, bom.creation desc, r.idx""", {"c": codes})
 	out = {}
 	for r in rows:
-		rec = out.setdefault(r.dish, {"bom": r.bom, "rows": []})
+		rec = out.setdefault(r.dish, {"bom": r.bom, "quantity": flt(r.quantity) or 1, "rows": []})
 		if rec["bom"] != r.bom:  # only one default BOM is expected; keep the newest
 			continue
 		rec["rows"].append(frappe._dict(item=r.item_code, item_name=r.item_name or r.item_code, uom=r.stock_uom or "",
-										qty=flt(r.stock_qty) / (flt(r.quantity) or 1), bom_rate=flt(r.rate)))
+										qty=flt(r.stock_qty) / (flt(r.quantity) or 1), stock_qty=flt(r.stock_qty),
+										bom_rate=flt(r.rate)))
+	if with_combos:
+		_add_combo_recipes(out, [c for c in codes if c not in out], exploded)
 	return out
+
+
+def _add_combo_recipes(out, codes, exploded):
+	"""Recipes of the combos among `codes` (Items without a BOM): their dishes' recipes x the quantity in the combo."""
+	from restaurant_pos import menu_rules
+
+	if not codes or not menu_rules.schema_ready():
+		return
+	combos = frappe.get_all("RPOS Menu Item", filters={"item": ["in", list(codes)], "is_combo": 1}, fields=["name", "item"])
+	parts = menu_rules.combo_parts([c.name for c in combos])
+	dish_code = dict(frappe.get_all("RPOS Menu Item", filters={"name": ["in", [d for ps in parts.values() for d, _q in ps] or [""]]},
+									fields=["name", "item"], as_list=True))
+	dish_recs = recipes(set(dish_code.values()), exploded)
+	for c in combos:
+		merged = {}
+		for dish, q in parts.get(c.name, []):
+			for r in (dish_recs.get(dish_code.get(dish)) or {}).get("rows", []):
+				m = merged.setdefault(r.item, frappe._dict(r, qty=0.0, stock_qty=0.0))
+				m.qty += r.qty * q
+				m.stock_qty += r.qty * q
+		if merged:
+			out[c.item] = {"bom": None, "quantity": 1, "rows": list(merged.values())}
 
 
 def current_rates(codes, warehouses=()):
@@ -127,21 +155,59 @@ def included_tax(o):
 		fields=["rate"]))
 
 
-def editor_recipes(dish_codes, warehouse):
-	"""Recipe rows for the dish form: {dish Item: [{item, item_name, uom, qty, cost}]}, cost = current cost per unit."""
+def yields(codes):
+	"""{material Item: usable yield % (1-100)} for the materials with a yield below 100 (RPOS Raw Material.yield_percent).
+	Whole-number units (an egg, a bun) have no yield: they are used whole."""
+	codes = [c for c in codes if c]
+	if not codes or not frappe.get_meta("RPOS Raw Material").has_field("yield_percent"):
+		return {}
+	whole = set(frappe.get_all("UOM", filters={"must_be_whole_number": 1}, pluck="name"))
+	out = {}
+	for r in frappe.get_all("RPOS Raw Material", filters={"name": ["in", codes]}, fields=["name", "uom", "yield_percent"]):
+		y = flt(r.yield_percent)
+		if 0 < y < 100 and r.uom not in whole:
+			out[r.name] = y
+	return out
+
+
+def editor_recipes(dish_codes, warehouse, per_bom=False):
+	"""Recipe rows for the dish form: {dish Item: [{item, item_name, uom, qty, gross, yield_percent, cost}]}.
+
+	qty = net amount per plate (what reaches the plate), gross = amount taken from stock (as saved in the BOM),
+	cost = current cost per stock unit. per_bom=True gives the amounts for the whole BOM quantity (one batch of a
+	prepared item) instead of per unit."""
+	from restaurant_pos import menu_core as mc
+
 	recs = recipes(dish_codes)
-	rates = current_rates({r.item for rec in recs.values() for r in rec["rows"]}, [warehouse])
-	return {dish: [{"item": r.item, "item_name": r.item_name, "uom": r.uom, "qty": r.qty,
-					"cost": rates[r.item][0] if r.item in rates else r.bom_rate} for r in rec["rows"]]
-			for dish, rec in recs.items()}
+	mats = {r.item for rec in recs.values() for r in rec["rows"]}
+	rates = current_rates(mats, [warehouse])
+	ys = yields(mats)
+	out = {}
+	for dish, rec in recs.items():
+		rows = []
+		for r in rec["rows"]:
+			gross = r.stock_qty if per_bom else r.qty
+			y = ys.get(r.item, 100)
+			rows.append({"item": r.item, "item_name": r.item_name, "uom": r.uom, "qty": flt(mc.net_qty(gross, y), 6),
+						 "gross": gross, "yield_percent": y, "cost": rates[r.item][0] if r.item in rates else r.bom_rate})
+		out[dish] = rows
+	return out
 
 
 # --------------------------------------------------------------------------- save
-def save_recipe(item, lines, company):
-	"""Make `lines` [{item, qty}] (qty per plate, in the material's stock unit) the recipe of dish Item `item`.
+def save_recipe(item, lines, company, quantity=1):
+	"""Make `lines` [{item, qty}] the recipe of Item `item` (a dish, or a prepared material for one batch).
 
-	Unchanged: nothing happens. Changed: a new BOM becomes the dish's default and the previous one is switched off.
-	Empty: every active BOM of the dish is switched off, so it has no recipe. Returns the default BOM or None."""
+	qty is the net amount that goes into `quantity` units of `item` (one plate; for a prepared item, one batch of
+	`quantity` stock units), in the material's stock unit. A material with a usable yield below 100% is saved in the
+	BOM as the larger gross amount taken from stock (see yields()).
+	Unchanged: nothing happens. Changed: a new BOM becomes the default and the previous one is switched off.
+	Empty: every active BOM of the item is switched off, so it has no recipe. Returns the default BOM or None."""
+	from restaurant_pos import menu_core as mc
+
+	quantity = flt(quantity) or 1
+	if quantity <= 0:
+		frappe.throw(_("The batch must make more than zero"))
 	current = recipes([item]).get(item)
 	current_rows = current["rows"] if current else []
 	prec = _qty_precision()
@@ -159,6 +225,7 @@ def save_recipe(item, lines, company):
 	raw = set(frappe.get_all("RPOS Raw Material", filters={"name": ["in", codes]}, pluck="name"))
 	kept = {r.item for r in current_rows}  # rows of a recipe made in the ERPNext desk (e.g. a sub-recipe) may stay
 	whole = set(frappe.get_all("UOM", filters={"must_be_whole_number": 1}, pluck="name"))
+	ys = yields(list(wanted))
 	rows = []
 	for code, qty in wanted.items():
 		it = info.get(code)
@@ -167,7 +234,7 @@ def save_recipe(item, lines, company):
 		name = it.item_name or code
 		if cint(it.disabled) or cint(it.is_fixed_asset):
 			frappe.throw(_("{0} cannot be used in a recipe: its Item is disabled").format(name))
-		q = flt(qty, prec)
+		q = flt(mc.gross_qty(qty, ys.get(code, 100)), prec)
 		if q <= 0:
 			frappe.throw(_("{0}: {1} {2} per plate is too small to record. The smallest amount is {3} {2}.")
 						 .format(name, qty, it.stock_uom, 1 / 10**prec))
@@ -175,13 +242,14 @@ def save_recipe(item, lines, company):
 			frappe.throw(_("{0} is counted in whole {1}: enter a whole number per plate").format(name, it.stock_uom))
 		rows.append({"item_code": code, "qty": q, "uom": it.stock_uom, "stock_uom": it.stock_uom, "conversion_factor": 1})
 
-	if sorted((r["item_code"], r["qty"]) for r in rows) == sorted((r.item, flt(r.qty, prec)) for r in current_rows):
+	same_qty = flt(current["quantity"], prec) == flt(quantity, prec) if current else True
+	if same_qty and sorted((r["item_code"], r["qty"]) for r in rows) == sorted((r.item, flt(r.stock_qty, prec)) for r in current_rows):
 		return current["bom"] if current else None
 	if rows:
 		bom = frappe.get_doc({
 			"doctype": "BOM", "item": item, "company": company,
 			"currency": frappe.get_cached_value("Company", company, "default_currency"),
-			"quantity": 1, "is_active": 1, "is_default": 1, "with_operations": 0,
+			"quantity": quantity, "is_active": 1, "is_default": 1, "with_operations": 0,
 			"rm_cost_as_per": "Valuation Rate", "items": rows,
 		})
 		bom.flags.ignore_permissions = True
@@ -249,7 +317,7 @@ def _r_recipe_cost(o, f, t, fv=None):
 		group by i.item_code having sum(i.qty) > 0""", dict(p, only=only))}
 	menu = _dishes(o, outlets, only)
 	codes = [only] if only else sorted(set(menu) | set(sold))
-	recs = recipes(codes, exploded=True)
+	recs = recipes(codes, exploded=True, with_combos=True)
 	materials = {r.item for rec in recs.values() for r in rec["rows"]}
 	whs = warehouses(outlets)
 	current = current_rates(materials, whs)

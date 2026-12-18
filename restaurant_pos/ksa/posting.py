@@ -278,15 +278,17 @@ def _refund_payment(ret, mode, b):
 
 
 # =========================================================================== wastage
-def _wastage_entry(o, rows, remark):
-	"""Stock Entry of type Wastage: the items leave the outlet's warehouse into the Food Wastage expense."""
+def _wastage_entry(o, rows, remark, account_key="wastage", entry_type=None):
+	"""Stock Entry of type Wastage: the items leave the outlet's warehouse into the Food Wastage expense.
+	inventory.issue_stock uses it for staff meals and complimentary food with their own expense and entry type."""
 	from restaurant_pos.insights import WASTE_ENTRY_TYPE
 
 	if not o.warehouse:
 		frappe.throw(_("Set a warehouse on the outlet to record wastage"))
-	expense = coa.account(o.company, "wastage")
+	expense = coa.account(o.company, account_key)
+	entry_type = entry_type or WASTE_ENTRY_TYPE
 	se = frappe.new_doc("Stock Entry")
-	se.stock_entry_type = WASTE_ENTRY_TYPE if frappe.db.exists("Stock Entry Type", WASTE_ENTRY_TYPE) else "Material Issue"
+	se.stock_entry_type = entry_type if frappe.db.exists("Stock Entry Type", entry_type) else "Material Issue"
 	se.purpose = "Material Issue"
 	se.company = o.company
 	se.from_warehouse = o.warehouse
@@ -343,7 +345,10 @@ def _recipe(item_code, qty):
 	"""Raw materials (item, qty) the default recipe (BOM) of a dish uses for `qty` portions."""
 	bom = frappe.db.get_value("BOM", {"item": item_code, "is_active": 1, "is_default": 1, "docstatus": 1}, ["name", "quantity"], as_dict=True)
 	if not bom:
-		return []
+		# a combo / meal deal without a recipe of its own uses the recipes of its dishes (menu_rules)
+		from restaurant_pos import menu_rules
+
+		return menu_rules.combo_recipe(item_code, qty, _recipe)
 	rows = frappe.get_all("BOM Item", filters={"parent": bom.name, "parenttype": "BOM"}, fields=["item_code", "stock_qty"])
 	per = flt(qty) / (flt(bom.quantity) or 1)
 	return [(r.item_code, flt(r.stock_qty) * per) for r in rows if frappe.db.get_value("Item", r.item_code, "is_stock_item")]

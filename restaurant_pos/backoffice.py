@@ -10,6 +10,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt
 
+from restaurant_pos import menu_rules
 from restaurant_pos.api import ADMIN, MANAGER, _json, _outlet, _publish, _staff
 
 FOOD_TYPES = ("Veg", "Non-Veg", "Egg", "None")
@@ -116,12 +117,14 @@ def get_menu_admin():
 	items = frappe.get_all(
 		"RPOS Menu Item",
 		fields=["name", "item", "item_name", "item_name_ar", "category", "food_type", "available", "disabled", "rate",
-				"image", "station", "course", "calories", "is_signature", "description", "prep_time", "outlet"],
+				"image", "station", "course", "calories", "is_signature", "description", "prep_time", "outlet",
+				*(M1_ITEM_FIELDS if menu_rules.schema_ready() else ())],
 		order_by="disabled asc, category asc, item_name asc",
 		limit=5000,
 	)
 	o = _outlet()
 	items = [i for i in items if not i.outlet or i.outlet == o.name]
+	_add_m1_rows(items)
 	groups = {}
 	for m in frappe.get_all("RPOS Menu Item Modifier", filters={"parenttype": "RPOS Menu Item"},
 							fields=["parent", "modifier_group"], order_by="idx asc", limit=50000):
@@ -141,15 +144,52 @@ def get_menu_admin():
 		"vat_included": vat,
 		"modifier_groups": frappe.get_all("RPOS Modifier Group", pluck="name", order_by="name asc"),
 		"outlet": o.name,
-		"categories": frappe.get_all(
+		"categories": _times(frappe.get_all(
 			"RPOS Menu Category",
-			fields=["name", "category_name", "category_name_ar", "color", "sort_order", "default_station"],
+			fields=["name", "category_name", "category_name_ar", "color", "sort_order", "default_station",
+					*(M1_CATEGORY_FIELDS if menu_rules.schema_ready() else ())],
 			order_by="sort_order asc, category_name asc",
-		),
+		)),
 		"stations": frappe.get_all("RPOS Kitchen Station", pluck="name"),
 		"food_types": FOOD_TYPES,
 		"courses": COURSES,
+		"channels": list(menu_rules.mc.CHANNELS),
+		"menu_rules": menu_rules.schema_ready(),
 	}
+
+
+M1_ITEM_FIELDS = ("is_combo", "available_days", "available_from", "available_to")
+M1_CATEGORY_FIELDS = ("parent_category", "available_days", "available_from", "available_to")
+
+
+def _times(rows):
+	"""Time fields as HH:MM for the forms (the database gives a timedelta)."""
+	for r in rows:
+		for k in ("available_from", "available_to"):
+			if r.get(k) is not None:
+				try:
+					m = menu_rules.mc.minutes(r[k])
+				except ValueError:
+					m = None
+				r[k] = None if m is None else f"{m // 60:02d}:{m % 60:02d}"
+	return rows
+
+
+def _add_m1_rows(items):
+	"""Each dish's channel prices and, for a combo, the dishes in it."""
+	if not menu_rules.schema_ready():
+		return
+	_times(items)
+	names = [i.name for i in items] or [""]
+	chan = {}
+	for r in frappe.get_all("RPOS Menu Item Channel", filters={"parenttype": "RPOS Menu Item", "parent": ["in", names]},
+							fields=["parent", "channel", "rate", "markup_percent", "unavailable"], order_by="idx asc", limit=20000):
+		chan.setdefault(r.parent, []).append({"channel": r.channel, "rate": flt(r.rate), "markup_percent": flt(r.markup_percent),
+											  "unavailable": cint(r.unavailable)})
+	combos = menu_rules.combo_parts([i.name for i in items if i.get("is_combo")])
+	for i in items:
+		i.channel_prices = chan.get(i.name, [])
+		i.combo_items = [{"menu_item": d, "qty": q} for d, q in combos.get(i.name, [])]
 
 
 @frappe.whitelist()
@@ -195,8 +235,15 @@ def save_menu_item(data):
 	if d.get("modifier_groups") is not None:
 		valid = set(frappe.get_all("RPOS Modifier Group", pluck="name"))
 		doc.set("modifier_groups", [{"modifier_group": g} for g in d.modifier_groups if g in valid])
+	if menu_rules.schema_ready():
+		doc.update(menu_rules.clean_schedule(d))
+		if d.get("channel_prices") is not None:
+			doc.set("channel_prices", menu_rules.clean_channels(d.channel_prices))
+		if d.get("is_combo") is not None:
+			doc.is_combo = cint(d.is_combo)
+			doc.set("combo_items", menu_rules.clean_combo(doc.name, d.get("combo_items")) if doc.is_combo else [])
 	doc.save(ignore_permissions=True)
-	if d.get("recipe") is not None:
+	if d.get("recipe") is not None and not cint(doc.get("is_combo")):  # a combo uses its dishes' recipes
 		from restaurant_pos import recipes
 
 		recipes.save_recipe(doc.item, d.recipe, _outlet().company)
@@ -225,6 +272,11 @@ def save_category(data):
 	doc.color = d.color or None
 	doc.sort_order = cint(d.sort_order)
 	doc.default_station = d.default_station or None
+	if menu_rules.schema_ready():
+		if d.get("parent_category") is not None:
+			menu_rules.check_category_parent(doc.name or name, d.parent_category or None)
+			doc.parent_category = d.parent_category or None
+		doc.update(menu_rules.clean_schedule(d))
 	doc.save(ignore_permissions=True)
 	_publish(_outlet().name, "menu", by=staff.name)
 	return doc.name
@@ -241,8 +293,28 @@ SETTINGS_FIELDS = (
 	"gosi_saudi_percent", "gosi_expat_percent", "expat_levy",
 	"prayer_automation", "pre_prayer_minutes", "prayer_window_minutes", "bounce_minutes", "hold_delivery_in_prayer",
 	"fire_batch_size", "fire_stagger_minutes",
-	"consume_stock_on_sale",
-	"qr_ordering", "qr_orders_need_accept", "auto_enroll_loyalty",
+	"consume_stock_on_sale", "auto_86_by_stock", "low_stock_plates",
+	"qr_ordering", "qr_orders_need_accept", "auto_enroll_loyalty", "feedback_on_receipt",
+	"blind_stock_count", "count_approval_limit", "expiry_warn_days", "qc_on_receipt",
+	"invoice_match", "match_qty_tolerance", "match_rate_tolerance", "price_alert_percent",
+	# M5 cash, bank and day end (finance.py)
+	"petty_cash_pin_above", "bank_match_days", "bank_fee_tolerance", "day_close_manager_override", "day_close_recipients",
+	"day_close_require_previous",
+	# M6 delivery (delivery.py)
+	"delivery_needs_zone", "delivery_proof", "delivery_late_minutes",
+	# M8 reservations (reservations.py)
+	"deposit_per_cover", "deposit_refund_hours", "forfeit_no_show", "table_turn_minutes",
+	# M9 staff operations (staffops.py)
+	"late_grace_minutes", "overtime_after_minutes", "clock_in_needs_roster", "checklist_alert_critical", "maintenance_warn_days",
+	"ops_recipients",
+	# M10 head office (multioutlet.py)
+	"central_menu", "override_max_percent", "audit_master_data", "transfer_needs_approval",
+	# M2 kitchen display and tokens (kds.py)
+	"kds_item_bump", "token_display", "token_scope", "token_show_minutes",
+	# M11 website and kiosk ordering (webshop.py)
+	"web_ordering", "web_order_types", "web_needs_accept", "web_payment", "web_lead_minutes", "web_open_from", "web_open_to",
+	"web_max_orders_15min", "kiosk_ordering", "kiosk_idle_seconds",
+	"offline_billing", "offline_pay_modes", "offline_max_hours", "offline_price_tolerance",
 )
 PLATFORM_FIELDS = ("customer", "commission_percent", "promo_percent", "cost_per_order")
 

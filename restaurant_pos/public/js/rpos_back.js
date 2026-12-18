@@ -389,10 +389,12 @@ window.RPOSBack = {
 				${(this.boot.outlets || []).length > 1 ? `<label class="rp-check"><input type="checkbox" class="f-all" ${d.name && !d.outlet ? "checked" : ""}> ${__("Sell in all branches (otherwise only this branch)")}</label>` : ""}
 				${(data.modifier_groups || []).length ? `<div class="rp-label">${__("Options the guest can choose")}</div>
 				<div class="rp-opts">${data.modifier_groups.map((g) => `<label class="rp-opt" style="flex-direction:row;gap:6px"><input type="checkbox" class="f-mod" value="${esc(g)}" ${(d.modifier_groups || []).includes(g) ? "checked" : ""}> ${esc(g)}</label>`).join("")}</div>` : ""}
-				${with_recipe ? this.recipe_section_html(recipe) : ""}`,
+				${data.menu_rules ? this.dish_rules_html(d, data) : ""}
+				${with_recipe ? `<div class="f-recipe-wrap" ${d.is_combo ? 'style="display:none"' : ""}>${this.recipe_section_html(recipe)}</div>` : ""}`,
 			footer: `<button class="rp-btn primary big" data-ok>${__("Save dish")}</button>`,
 		});
 		if (with_recipe) this.bind_recipe(m, recipe, data.vat_included);
+		if (data.menu_rules) this.bind_dish_rules(m, d, data);
 		const show = () => m.$.find(".f-ph").html(image ? `<img src="${esc(image)}" alt="">` : `<span class="none">${icon("image")}</span>`);
 		m.$.on("change", ".f-file", async (e) => {
 			try {
@@ -423,7 +425,8 @@ window.RPOSBack = {
 					food_type: d.food_type || "None",
 					modifier_groups: m.$.find(".f-mod:checked").map((i, el) => el.value).get(),
 					...(m.$.find(".f-all").length ? { all_outlets: m.$.find(".f-all").is(":checked") ? 1 : 0 } : {}),
-					...(with_recipe ? { recipe: recipe.filter((r) => Number(r.qty) > 0).map((r) => ({ item: r.item, qty: r.qty })) } : {}),
+					...(data.menu_rules ? this.dish_rules_values(m) : {}),
+					...(with_recipe && !m.$.find(".f-combo").is(":checked") ? { recipe: recipe.filter((r) => Number(r.qty) > 0).map((r) => ({ item: r.item, qty: r.qty })) } : {}),
 				},
 			});
 			m.close(true);
@@ -434,7 +437,12 @@ window.RPOSBack = {
 	},
 	// ---- recipe: raw materials for one plate of a dish, with cost and margin (recipes.py)
 	recipe_cost(rows) {
-		return rows.reduce((s, r) => s + (Number(r.qty) || 0) * (Number(r.cost) || 0), 0);
+		return rows.reduce((s, r) => s + this.recipe_row_cost(r), 0);
+	},
+	// cost of one recipe row: the net amount on the plate grossed up by the material's usable yield (menu_core.gross_qty)
+	recipe_row_cost(r) {
+		const y = Number(r.yield_percent) > 0 && Number(r.yield_percent) < 100 ? Number(r.yield_percent) : 100;
+		return ((Number(r.qty) || 0) * 100 / y) * (Number(r.cost) || 0);
 	},
 	// menu list cell: cost per plate and food cost % of the price without VAT, or "No recipe"
 	recipe_cost_cell(i, vat) {
@@ -443,9 +451,10 @@ window.RPOSBack = {
 		const net = (Number(i.rate) || 0) / (1 + (Number(vat) || 0) / 100);
 		return `${this.fmt(cost)}${net ? ` <small class="rp-muted">${this.num((cost / net) * 100, 0)}%</small>` : ""}`;
 	},
-	recipe_section_html(rows) {
-		return `<div class="rp-label" style="margin-top:14px">${__("Recipe: raw materials for one plate")}</div>
-			<p class="rp-muted" style="font-size:12px;margin:0 0 8px">${__("Enter each quantity in the material's own unit, e.g. 0.25 for 250 g when the unit is Kg. Used for food cost, margins and the Recipe cost & profit report.")}</p>
+	recipe_section_html(rows, opts = {}) {
+		return `<div class="rp-label" style="margin-top:14px">${opts.title || __("Recipe: raw materials for one plate")}</div>
+			<p class="rp-muted" style="font-size:12px;margin:0 0 8px">${opts.help || __("Enter each quantity in the material's own unit, e.g. 0.25 for 250 g when the unit is Kg. Used for food cost, margins and the Recipe cost & profit report.")}
+				${__("Enter what reaches the plate: a material with a usable yield below 100% is taken from stock in a larger amount.")}</p>
 			<div class="rp-searchbox" style="margin-bottom:8px">${icon("search")}<input class="rc-q" placeholder="${__("Search raw materials to add")}"></div>
 			<div class="rc-res" style="max-height:170px;overflow:auto;margin-bottom:8px"></div>
 			<table class="rp-tbl"><thead><tr><th>${__("Material")}</th><th class="r">${__("Qty per plate")}</th><th>${__("Unit")}</th><th class="r">${__("Cost per unit")}</th><th class="r">${__("Cost")}</th><th></th></tr></thead>
@@ -456,17 +465,17 @@ window.RPOSBack = {
 		if (!rows.length) return `<tr><td colspan="6" class="rp-muted" style="text-align:center;padding:18px">${__("No recipe yet. Search above to add the raw materials that go into one plate.")}</td></tr>`;
 		return rows.map((r, i) => `<tr><td><b>${esc(r.item_name)}</b></td>
 			<td class="r"><input type="number" min="0" step="any" data-rq="${i}" value="${esc(r.qty)}"></td>
-			<td class="rp-muted">${esc(r.uom || "")}</td><td class="r">${this.fmt(r.cost)}</td>
-			<td class="r rc-cost">${this.fmt((Number(r.qty) || 0) * (Number(r.cost) || 0))}</td>
+			<td class="rp-muted">${esc(r.uom || "")}${Number(r.yield_percent) > 0 && Number(r.yield_percent) < 100 ? `<br><small>${__("{0}% usable", [this.num(r.yield_percent, 0)])}</small>` : ""}</td><td class="r">${this.fmt(r.cost)}</td>
+			<td class="r rc-cost">${this.fmt(this.recipe_row_cost(r))}</td>
 			<td class="r"><button class="rp-btn sm ghost" data-rdel="${i}" title="${__("Remove")}">${icon("x")}</button></td></tr>`).join("");
 	},
-	bind_recipe(m, rows, vat) {
+	bind_recipe(m, rows, vat, opts = {}) {
 		let timer;
 		const sum = () => {
 			const cost = this.recipe_cost(rows);
-			const net = (Number(m.$.find(".f-rate").val()) || 0) / (1 + (Number(vat) || 0) / 100);
+			const net = opts.no_price ? 0 : (Number(m.$.find(".f-rate").val()) || 0) / (1 + (Number(vat) || 0) / 100);
 			const profit = net - cost;
-			m.$.find(".rc-sum").html(rows.length ? `<div><span>${__("Ingredient cost per plate")}</span><span>${this.fmt(cost)}</span></div>
+			m.$.find(".rc-sum").html(rows.length ? `<div><span>${opts.cost_label || __("Ingredient cost per plate")}</span><span>${this.fmt(cost)}</span></div>
 				${net ? `<div><span>${__("Selling price without VAT")}</span><span>${this.fmt(net)}</span></div>
 				<div class="gt"><span>${__("Profit per plate")}</span><span class="${profit < 0 ? "neg" : ""}">${this.fmt(profit)} (${this.num((profit / net) * 100, 1)}%)</span></div>` : ""}` : "");
 		};
@@ -475,7 +484,7 @@ window.RPOSBack = {
 			sum();
 		};
 		sum();
-		m.$.on("input", ".f-rate", sum);
+		if (!opts.no_price) m.$.on("input", ".f-rate", sum);
 		m.$.on("input", ".rc-q", (e) => {
 			clearTimeout(timer);
 			timer = setTimeout(async () => {
@@ -490,7 +499,7 @@ window.RPOSBack = {
 		m.$.on("click", "[data-radd]", (e) => {
 			const x = (m._rc_list || []).find((r) => r.item === e.currentTarget.dataset.radd);
 			if (!x) return;
-			if (!rows.some((r) => r.item === x.item)) rows.push({ item: x.item, item_name: x.item_name, uom: x.uom, qty: "", cost: x.cost || x.last_rate || 0 });
+			if (!rows.some((r) => r.item === x.item)) rows.push({ item: x.item, item_name: x.item_name, uom: x.uom, qty: "", cost: x.cost || x.last_rate || 0, yield_percent: x.yield_percent });
 			m.$.find(".rc-q").val("");
 			m.$.find(".rc-res").html("");
 			redraw();
@@ -499,7 +508,7 @@ window.RPOSBack = {
 		m.$.on("input", "[data-rq]", (e) => {
 			const r = rows[e.target.dataset.rq];
 			r.qty = e.target.value;
-			$(e.target).closest("tr").find(".rc-cost").text(this.fmt((Number(r.qty) || 0) * (Number(r.cost) || 0)));
+			$(e.target).closest("tr").find(".rc-cost").text(this.fmt(this.recipe_row_cost(r)));
 			sum();
 		});
 		m.$.on("click", "[data-rdel]", (e) => {
@@ -507,16 +516,78 @@ window.RPOSBack = {
 			redraw();
 		});
 	},
+	// ---- combo / meal deal, schedule and channel prices of a dish (menu_rules.py)
+	sched_html(d, cls = "f") {
+		const days = String(d.available_days || "").split(",").filter(Boolean);
+		const DAYS = (window.RPMenu && RPMenu.DAYS) || ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+		return `<div class="rp-opts" style="margin-bottom:6px">${DAYS.map((x) => `<label class="rp-opt" style="flex-direction:row;gap:6px"><input type="checkbox" class="${cls}-day" value="${x}" ${days.includes(x) ? "checked" : ""}> ${__(x)}</label>`).join("")}</div>
+			<div class="rp-grid2"><div class="rp-field"><label>${__("Served from")}</label><input type="time" class="${cls}-from" value="${esc(d.available_from || "")}"></div>
+			<div class="rp-field"><label>${__("Served until")}</label><input type="time" class="${cls}-to" value="${esc(d.available_to || "")}"></div></div>
+			<p class="rp-muted" style="font-size:12px;margin:0">${__("No day ticked = every day. Until earlier than from (22:00 to 02:00) runs past midnight.")}</p>`;
+	},
+	sched_values($m, cls = "f") {
+		return {
+			available_days: $m.find(`.${cls}-day:checked`).map((i, el) => el.value).get().join(","),
+			available_from: $m.find(`.${cls}-from`).val() || "",
+			available_to: $m.find(`.${cls}-to`).val() || "",
+		};
+	},
+	combo_row_html(data, d, row = {}) {
+		const dishes = data.items.filter((i) => !i.is_combo && i.name !== d.name && !i.disabled);
+		return `<tr><td><select class="cb-mi">${dishes.map((i) => `<option value="${esc(i.name)}" ${row.menu_item === i.name ? "selected" : ""}>${esc(i.item_name)}</option>`).join("")}</select></td>
+			<td class="r"><input type="number" class="cb-q" min="1" step="1" value="${esc(row.qty || 1)}" style="width:70px"></td>
+			<td class="r"><button class="rp-btn sm ghost" data-cbdel title="${__("Remove")}">${icon("x")}</button></td></tr>`;
+	},
+	dish_rules_html(d, data) {
+		const ch = (c) => (d.channel_prices || []).find((r) => r.channel === c) || {};
+		const ch_label = { "Dine-in": __("Dine-in"), Takeaway: __("Takeaway"), Delivery: __("Delivery (POS)"), QR: __("Table QR"), Online: __("Delivery platforms") };
+		return `<div class="rp-label" style="margin-top:14px">${__("Combo / meal deal")}</div>
+			<label class="rp-check"><input type="checkbox" class="f-combo" ${d.is_combo ? "checked" : ""}> ${__("This is a combo: sold at its own price, the kitchen gets the dishes in it, and their recipes are used for stock and cost")}</label>
+			<div class="f-combo-box" ${d.is_combo ? "" : 'style="display:none"'}><table class="rp-tbl"><thead><tr><th>${__("Dish")}</th><th class="r">${__("Qty")}</th><th></th></tr></thead>
+				<tbody class="f-combo-rows">${(d.combo_items || []).map((r) => this.combo_row_html(data, d, r)).join("")}</tbody></table>
+				<button class="rp-btn sm" data-cbadd style="margin-top:6px">${icon("plus")} ${__("Add dish")}</button>
+				<p class="rp-muted" style="font-size:12px">${__("For a choice (any soft drink), add a modifier group to the combo instead.")}</p></div>
+			<div class="rp-label" style="margin-top:14px">${__("When it is served")}</div>${this.sched_html(d)}
+			<div class="rp-label" style="margin-top:14px">${__("Price and availability per channel")}</div>
+			<table class="rp-tbl"><thead><tr><th>${__("Channel")}</th><th class="r">${__("Fixed price")}</th><th class="r">${__("Markup %")}</th><th>${__("Not sold")}</th></tr></thead><tbody>
+			${(data.channels || []).map((c) => `<tr data-ch="${esc(c)}"><td>${esc(ch_label[c] || c)}</td>
+				<td class="r"><input type="number" class="ch-rate" min="0" step="0.01" value="${esc(ch(c).rate || "")}" placeholder="${__("normal")}" style="width:90px"></td>
+				<td class="r"><input type="number" class="ch-mk" step="any" value="${esc(ch(c).markup_percent || "")}" placeholder="0" style="width:70px"></td>
+				<td><input type="checkbox" class="ch-off" ${ch(c).unavailable ? "checked" : ""}></td></tr>`).join("")}</tbody></table>
+			<p class="rp-muted" style="font-size:12px">${__("A fixed price replaces the dish's price on that channel; a markup applies to the dish or portion price. Delivery platforms get these in the menu sent to them.")}</p>`;
+	},
+	bind_dish_rules(m, d, data) {
+		m.$.on("change", ".f-combo", (e) => {
+			m.$.find(".f-combo-box").toggle(e.target.checked);
+			m.$.find(".f-recipe-wrap").toggle(!e.target.checked);
+			if (e.target.checked && !m.$.find(".f-combo-rows tr").length) m.$.find(".f-combo-rows").append(this.combo_row_html(data, d));
+		});
+		m.$.on("click", "[data-cbadd]", () => m.$.find(".f-combo-rows").append(this.combo_row_html(data, d)));
+		m.$.on("click", "[data-cbdel]", (e) => $(e.currentTarget).closest("tr").remove());
+	},
+	dish_rules_values(m) {
+		const combo = m.$.find(".f-combo").is(":checked");
+		return {
+			is_combo: combo ? 1 : 0,
+			combo_items: combo ? m.$.find(".f-combo-rows tr").toArray().map((tr) => ({ menu_item: $(tr).find(".cb-mi").val(), qty: $(tr).find(".cb-q").val() })) : [],
+			...this.sched_values(m.$),
+			channel_prices: m.$.find("tr[data-ch]").toArray().map((tr) => ({
+				channel: tr.dataset.ch, rate: $(tr).find(".ch-rate").val(), markup_percent: $(tr).find(".ch-mk").val(), unavailable: $(tr).find(".ch-off").is(":checked") ? 1 : 0,
+			})),
+		};
+	},
 	categories_form() {
 		const data = this._menu;
 		const m = this.modal({
 			title: __("Menu categories"),
 			wide: true,
-			body: `<table class="rp-tbl"><thead><tr><th>${__("Order")}</th><th>${__("Name")}</th><th>${__("Arabic")}</th><th>${__("Station")}</th><th>${__("Colour")}</th><th></th></tr></thead><tbody>
+			body: `<table class="rp-tbl"><thead><tr><th>${__("Order")}</th><th>${__("Name")}</th><th>${__("Arabic")}</th>${data.menu_rules ? `<th>${__("Inside")}</th>` : ""}<th>${__("Station")}</th><th>${__("Colour")}</th>${data.menu_rules ? `<th>${__("Served")}</th>` : ""}<th></th></tr></thead><tbody>
 				${data.categories.map((c) => `<tr data-c="${esc(c.name)}"><td><input class="c-ord" type="number" value="${esc(c.sort_order || 0)}" style="width:64px"></td><td><b>${esc(c.category_name)}</b></td>
 					<td><input class="c-ar ar" value="${esc(c.category_name_ar || "")}" style="width:150px;text-align:right"></td>
+					${data.menu_rules ? `<td>${this.cat_parent_select(data, c)}</td>` : ""}
 					<td><select class="c-st">${["", ...data.stations].map((s) => `<option value="${esc(s)}" ${c.default_station === s ? "selected" : ""}>${esc(s || "-")}</option>`).join("")}</select></td>
 					<td><input class="c-col" type="color" value="${esc(c.color || "#0e5a4a")}" style="width:48px;padding:2px"></td>
+					${data.menu_rules ? `<td>${this.cat_sched_cell(c)}</td>` : ""}
 					<td><button class="rp-btn sm" data-save="${esc(c.name)}">${__("Save")}</button></td></tr>`).join("")}</tbody></table>
 				<div class="rp-toolbar" style="margin-top:14px"><input class="rp-input c-new" placeholder="${__("New category name")}" style="max-width:260px">
 				<input class="rp-input c-new-ar ar" placeholder="${__("Arabic name")}" style="max-width:200px"><button class="rp-btn primary" data-add>${icon("plus")} ${__("Add")}</button></div>`,
@@ -524,7 +595,7 @@ window.RPOSBack = {
 		m.$.on("click", "[data-save]", async (e) => {
 			const $r = $(e.currentTarget).closest("tr");
 			const c = data.categories.find((x) => x.name === e.currentTarget.dataset.save);
-			await this.call("backoffice.save_category", { data: { name: c.name, category_name: c.category_name, category_name_ar: $r.find(".c-ar").val(), sort_order: $r.find(".c-ord").val(), default_station: $r.find(".c-st").val(), color: $r.find(".c-col").val() } });
+			await this.call("backoffice.save_category", { data: { name: c.name, category_name: c.category_name, category_name_ar: $r.find(".c-ar").val(), sort_order: $r.find(".c-ord").val(), default_station: $r.find(".c-st").val(), color: $r.find(".c-col").val(), ...this.cat_rule_values($r, data) } });
 			this.toast(__("Saved"));
 		});
 		m.$.on("click", "[data-add]", async () => {
@@ -534,6 +605,22 @@ window.RPOSBack = {
 			m.close(true);
 			this.back_to("dishes", () => this.go_menu());
 		});
+	},
+
+	// category: which category it sits inside, and when it is served (breakfast, late night)
+	cat_parent_select(data, c, disabled = false) {
+		const own = window.RPMenu ? RPMenu.descendants(Object.fromEntries(data.categories.map((x) => [x.name, x.parent_category || null])), c.name) : new Set([c.name]);
+		return `<select class="c-par" ${disabled ? "disabled" : ""}><option value="">${__("Top level")}</option>${data.categories.filter((x) => !own.has(x.name))
+			.map((x) => `<option value="${esc(x.name)}" ${c.parent_category === x.name ? "selected" : ""}>${esc(x.category_name)}</option>`).join("")}</select>`;
+	},
+	cat_sched_cell(c, disabled = false) {
+		const dis = disabled ? "disabled" : "";
+		return `<input class="c-days" value="${esc(c.available_days || "")}" placeholder="${__("Every day")}" title="${__("Mon,Tue,Wed,Thu,Fri,Sat,Sun")}" style="width:110px" ${dis}>
+			<input type="time" class="c-from" value="${esc(c.available_from || "")}" style="width:96px" ${dis}><input type="time" class="c-to" value="${esc(c.available_to || "")}" style="width:96px" ${dis}>`;
+	},
+	cat_rule_values($r, data) {
+		if (!data.menu_rules) return {};
+		return { parent_category: $r.find(".c-par").val() || "", available_days: $r.find(".c-days").val() || "", available_from: $r.find(".c-from").val() || "", available_to: $r.find(".c-to").val() || "" };
 	},
 
 	// ================================================================== material requests (Manager raises, Admin approves)
@@ -705,7 +792,8 @@ window.RPOSBack = {
 		const d = await this.call("purchasing.get_material_request", { name });
 		const admin = this.is_admin();
 		const pending = d.status === "Pending";
-		const editable = admin && pending;
+		const editable = pending && (admin || d.can_decide);
+		const can_order = d.status === "Approved" && (admin || d.can_order);
 		const steps = ["Pending", "Approved", "Ordered", "Received"];
 		const idx = steps.indexOf(d.status);
 		const m = this.modal({
@@ -721,11 +809,13 @@ window.RPOSBack = {
 					<td class="r">${editable ? `<input type="number" min="0" step="any" data-aq="${esc(i.name)}" value="${esc(i.approved_qty != null ? i.approved_qty : i.qty)}">` : this.num(i.approved_qty, 2)}</td>
 					<td class="r">${this.fmt(i.rate)}</td><td class="r">${this.fmt(i.amount)}</td></tr>`).join("")}</tbody></table>
 				<p style="text-align:end;margin-top:10px"><b>${__("Estimated total")}: ${this.fmt(d.total_estimate)}</b></p>
+				${pending && !editable && d.approve_problem && this.is_manager() ? `<p class="rp-muted">${icon("alert")} ${esc(d.approve_problem)}</p>` : ""}
 				${editable ? `<div class="rp-field"><label>${__("Admin note (required to reject)")}</label><input class="f-note"></div>` : ""}
 				${d.purchase ? `<p>${__("Purchase order")}: <b>${esc(d.purchase)}</b></p>` : ""}${d.erp_material_request ? `<p class="rp-muted">${__("ERPNext Material Request")}: ${esc(d.erp_material_request)}</p>` : ""}`,
 			footer: `${pending && (admin || d.requested_by === this.session.staff) ? `<button class="rp-btn" data-cancel>${__("Cancel request")}</button>` : ""}<span class="grow"></span>
 				${editable ? `<button class="rp-btn danger" data-reject>${icon("x")} ${__("Reject")}</button><button class="rp-btn green big" data-approve>${icon("check")} ${__("Approve")}</button>` : ""}
-				${admin && d.status === "Approved" ? `<button class="rp-btn primary big" data-po>${icon("truck")} ${__("Create purchase order")}</button>` : ""}`,
+				${can_order && this.rfq_new ? `<button class="rp-btn" data-rfq>${icon("send")} ${__("Ask for quotes")}</button>` : ""}
+				${can_order ? `<button class="rp-btn primary big" data-po>${icon("truck")} ${__("Create purchase order")}</button>` : ""}`,
 		});
 		const decide = async (action) => {
 			const items = [];
@@ -749,6 +839,10 @@ window.RPOSBack = {
 			m.close(true);
 			this.purchase_from_request(d);
 		});
+		m.$.on("click", "[data-rfq]", () => {
+			m.close(true);
+			this.rfq_new(d.items.filter((i) => Number(i.approved_qty) > 0).map((i) => ({ item: i.item, item_name: i.item_name, uom: i.uom, qty: i.approved_qty })), d.name);
+		});
 	},
 	async purchase_from_request(d) {
 		const mats = await this.call("purchasing.list_materials", {}, false);
@@ -767,7 +861,7 @@ window.RPOSBack = {
 		this._pur_status = this._pur_status === undefined ? "" : this._pur_status;
 		const admin = this.is_admin();
 		const $c = this.shell("purchasing", __("Purchasing"), __("Purchase orders, stock and suppliers"),
-			admin ? `<button class="rp-btn primary" data-pu="new">${icon("plus")} ${__("New purchase order")}</button>` : "");
+			admin || this.is_manager() ? `<button class="rp-btn primary" data-pu="new">${icon("plus")} ${__("New purchase order")}</button>` : "");
 		$c.html(`<div class="rp-scroll rp-pad" style="flex:1"><div class="rp-toolbar">${this.seg_html([["orders", __("Purchase orders")], ["stock", __("Materials & stock")], ["suppliers", __("Suppliers")]], this._pur_tab, "data-pt")}
 			<span class="grow"></span><span class="rp-putools"></span></div><div class="rp-pubody"></div></div>`);
 		this.$root.find("[data-pu=new]").on("click", () => this.purchase_form([]));
@@ -841,12 +935,40 @@ window.RPOSBack = {
 				<div class="rp-field"><label>${__("Unit")}</label><select class="f-uom" ${d.name ? "disabled" : ""}>${["Kg", "Litre", "Nos", "Gram", "Box", "Pack"].map((u) => `<option ${d.uom === u ? "selected" : ""}>${u}</option>`).join("")}</select></div>
 				<div class="rp-field"><label>${__("Par level (keep at least)")}</label><input class="f-par" type="number" min="0" step="any" value="${esc(d.par_level || "")}"></div></div>
 				<div class="rp-grid2"><div class="rp-field"><label>${__("Last purchase rate")}</label><input class="f-rate" type="number" min="0" step="any" value="${esc(d.last_rate || "")}"></div>
-				<div class="rp-field"><label>${__("Default supplier")}</label><select class="f-sup"><option value="">-</option></select></div></div>`,
+				<div class="rp-field"><label>${__("Default supplier")}</label><select class="f-sup"><option value="">-</option></select></div></div>
+				${d.yield_percent !== undefined || !d.name ? `<div class="rp-grid2"><div class="rp-field"><label>${__("Usable yield %")}</label><input class="f-yield" type="number" min="1" max="100" step="any" value="${esc(d.yield_percent || 100)}">
+					<small class="rp-muted">${__("Share that reaches the plate after peeling, trimming or cooking loss")}</small></div>
+				<div class="rp-field"><label class="rp-check" style="margin-top:22px"><input type="checkbox" class="f-prep" ${d.is_prepared ? "checked" : ""}> ${__("Prepared in-house (sauce, dough, marinade)")}</label></div></div>
+				<div class="f-prep-box" ${d.is_prepared ? "" : 'style="display:none"'}>
+					<div class="rp-field"><label>${__("One batch makes (in the material's unit)")}</label><input class="f-batch" type="number" min="0" step="any" value="${esc(d.batch_qty || "")}"></div>
+					<div class="f-prep-rec"><p class="rp-muted">${__("Loading recipe...")}</p></div></div>` : ""}
+				${d.shelf_life_days !== undefined || !d.name ? `<div class="rp-label" style="margin-top:10px">${__("Expiry and receiving check")}</div>
+				<div class="rp-grid2"><div class="rp-field"><label>${__("Shelf life (days)")}</label><input class="f-shelf" type="number" min="0" step="1" value="${esc(d.shelf_life_days || "")}">
+					<small class="rp-muted">${__("Sets the expiry of a delivery or batch when none is entered")}</small></div>
+				<div class="rp-field"><label>${__("Days of life required on arrival")}</label><input class="f-mind" type="number" min="0" step="1" value="${esc(d.min_days_on_receipt || "")}"></div></div>
+				<div class="rp-grid2"><div class="rp-field"><label class="rp-check" style="margin-top:22px"><input type="checkbox" class="f-tchk" ${d.qc_temp_check ? "checked" : ""}> ${__("Check the temperature on arrival")}</label></div>
+				<div class="rp-field f-tmax-w" ${d.qc_temp_check ? "" : 'style="display:none"'}><label>${__("Highest temperature allowed (°C)")}</label><input class="f-tmax" type="number" step="0.1" value="${esc(d.qc_temp_check ? d.qc_max_temp : "")}" placeholder="${__("5 chilled, -18 frozen")}"></div></div>` : ""}`,
 			footer: `<button class="rp-btn primary big" data-ok>${__("Save material")}</button>`,
 		});
+		// batch recipe of a prepared material: the raw materials of one batch (recipes.save_recipe with the batch size)
+		const prep = [];
+		const show_recipe = () => {
+			m.$.find(".f-prep-rec").html(this.recipe_section_html(prep, { title: __("Batch recipe: raw materials for one batch"), help: __("Quantities for the whole batch, in each material's own unit.") }));
+			this.bind_recipe(m, prep, 0, { no_price: true, cost_label: __("Ingredient cost per batch") });
+		};
+		if (d.name && d.yield_percent !== undefined) {
+			this.call("menu_rules.prepared_recipe", { material: d.name }, false).then((r) => (prep.push(...(r.rows || [])), show_recipe())).catch(() => show_recipe());
+		} else show_recipe();
+		m.$.on("change", ".f-prep", (e) => m.$.find(".f-prep-box").toggle(e.target.checked));
+		m.$.on("change", ".f-tchk", (e) => m.$.find(".f-tmax-w").toggle(e.target.checked));
 		this.call("purchasing.list_suppliers", {}, false).then((rows) => m.$.find(".f-sup").append(rows.map((r) => `<option value="${esc(r.name)}" ${d.default_supplier === r.name ? "selected" : ""}>${esc(r.supplier_name)}</option>`).join("")));
 		m.$.on("click", "[data-ok]", async () => {
-			await this.call("purchasing.save_material", { data: { name: d.name || null, item_name: m.$.find(".f-name").val(), item_name_ar: m.$.find(".f-ar").val(), category: m.$.find(".f-cat").val(), uom: m.$.find(".f-uom").val(), par_level: m.$.find(".f-par").val(), last_rate: m.$.find(".f-rate").val(), default_supplier: m.$.find(".f-sup").val() } });
+			const is_prep = m.$.find(".f-prep").is(":checked");
+			await this.call("purchasing.save_material", { data: { name: d.name || null, item_name: m.$.find(".f-name").val(), item_name_ar: m.$.find(".f-ar").val(), category: m.$.find(".f-cat").val(), uom: m.$.find(".f-uom").val(), par_level: m.$.find(".f-par").val(), last_rate: m.$.find(".f-rate").val(), default_supplier: m.$.find(".f-sup").val(),
+				...(m.$.find(".f-yield").length ? { yield_percent: m.$.find(".f-yield").val() || 100, is_prepared: is_prep ? 1 : 0, batch_qty: m.$.find(".f-batch").val(),
+					...(is_prep ? { recipe: prep.filter((r) => Number(r.qty) > 0).map((r) => ({ item: r.item, qty: r.qty })) } : {}) } : {}),
+				...(m.$.find(".f-shelf").length ? { shelf_life_days: m.$.find(".f-shelf").val() || 0, min_days_on_receipt: m.$.find(".f-mind").val() || 0,
+					qc_temp_check: m.$.find(".f-tchk").is(":checked") ? 1 : 0, qc_max_temp: m.$.find(".f-tmax").val() } : {}) } });
 			m.close(true);
 			this.toast(__("Material saved"));
 			this.back_to("materials", () => this.load_purchasing());
@@ -897,7 +1019,10 @@ window.RPOSBack = {
 			if (!supplier) return this.toast(__("Choose a supplier"));
 			const items = rows.filter((r) => Number(r.qty) > 0).map((r) => ({ item: r.item, qty: r.qty, rate: r.rate }));
 			if (!items.length) return this.toast(__("Add at least one item"));
-			const doc = await this.call("purchasing.create_purchase", { supplier, items, expected_date: m.$.find(".f-exp").val(), notes: m.$.find(".f-notes").val(), material_request: material_request || null, tax_rate: m.$.find(".f-vat").val() });
+			// approval rules, month budget, prices far above the recent average (rpos_proc.js, procurement.py)
+			const go = this.proc_preflight ? await this.proc_preflight(items, material_request) : {};
+			if (!go) return;
+			const doc = await this.call("purchasing.create_purchase", { supplier, items, expected_date: m.$.find(".f-exp").val(), notes: m.$.find(".f-notes").val(), material_request: material_request || null, tax_rate: m.$.find(".f-vat").val(), budget_override: go.budget_override || null });
 			m.close(true);
 			this.toast(__("Purchase order {0} placed", [doc.name]));
 			this.erp_warn(doc.erp_note);
@@ -917,6 +1042,7 @@ window.RPOSBack = {
 				<div><div class="rp-label">${__("Ordered / expected")}</div>${esc(this.d(d.order_date))} · ${d.expected_date ? esc(this.d(d.expected_date)) : "-"}</div>
 				<div><div class="rp-label">${__("From request")}</div>${esc(d.material_request || "-")}${d.purchase_order ? `<br><small class="rp-muted">${__("ERPNext Purchase Order")}: ${esc(d.purchase_order)}</small>` : ""}</div></div>
 				${d.notes ? `<p><b>${__("Notes")}:</b> ${esc(d.notes)}</p>` : ""}
+				${d.price_alerts ? `<p>${icon("alert")} <b>${__("Price alerts")}:</b> ${esc(d.price_alerts).replace(/\n/g, "<br>")}</p>` : ""}${d.budget_note ? `<p>${icon("alert")} <b>${__("Over budget")}:</b> ${esc(d.budget_note)}</p>` : ""}
 				<table class="rp-tbl"><thead><tr><th>${__("Material")}</th><th class="r">${__("Ordered")}</th><th class="r">${__("Received")}</th>${can_receive ? `<th class="r">${__("Receiving now")}</th>` : ""}<th class="r">${__("Rate")}</th><th class="r">${__("Amount")}</th></tr></thead><tbody>
 				${d.items.map((i) => `<tr><td><b>${esc(i.item_name)}</b> <small class="rp-muted">${esc(i.uom || "")}</small></td><td class="r">${this.num(i.qty, 2)}</td>
 					<td class="r">${this.num(i.received_qty || 0, 2)}</td>
@@ -924,20 +1050,26 @@ window.RPOSBack = {
 					<td class="r">${can_receive ? `<input type="number" min="0" step="any" data-rr="${esc(i.name)}" value="${esc(i.rate)}">` : this.fmt(i.rate)}</td><td class="r">${this.fmt(i.amount)}</td></tr>`).join("")}</tbody></table>
 				<div class="rp-sum" style="max-width:320px;margin-block-start:12px;margin-inline-start:auto"><div><span>${__("Net")}</span><span>${this.fmt(d.net_total)}</span></div><div><span>${__("VAT")} ${d.tax_rate || 0}%</span><span>${this.fmt(d.tax_amount)}</span></div><div class="gt"><span>${__("Total")}</span><span>${this.fmt(d.grand_total)}</span></div></div>
 				${(d.deliveries || []).length ? this.purchase_deliveries_html(d) : d.stock_note ? `<p style="margin-top:12px" class="${d.purchase_receipt ? "" : "rp-muted"}">${icon(d.purchase_receipt ? "check" : "alert")} ${esc(d.stock_note)}</p>` : ""}
+				${this.qc_html ? this.qc_html(d) : ""}
 				${can_receive ? `<label class="rp-check" style="margin-top:12px"><input type="checkbox" class="rp-rclose"> ${__("Close the order with this delivery (nothing more is coming)")}</label>` : ""}
-				${can_receive ? `<div class="rp-field" style="max-width:320px;margin-top:12px"><label>${__("Supplier invoice no. (for the purchase invoice and input VAT)")}</label><input class="rp-sinv" value="${esc(d.supplier_invoice_no || "")}"></div>` : d.purchase_invoice ? `<p class="rp-muted">${__("Purchase invoice")}: ${esc(d.purchase_invoice)}${d.supplier_invoice_no ? ` (${esc(d.supplier_invoice_no)})` : ""}</p>` : ""}`,
+				${can_receive ? `<div class="rp-field" style="max-width:320px;margin-top:12px"><label>${__("Supplier invoice no. (for the purchase invoice and input VAT)")}</label><input class="rp-sinv" value="${(d.deliveries || []).length ? "" : esc(d.supplier_invoice_no || "")}" placeholder="${(d.deliveries || []).length && d.supplier_invoice_no ? esc(__("Last delivery: {0}", [d.supplier_invoice_no])) : ""}"></div>` : d.purchase_invoice ? `<p class="rp-muted">${__("Purchase invoice")}: ${esc(d.purchase_invoice)}${d.supplier_invoice_no ? ` (${esc(d.supplier_invoice_no)})` : ""}</p>` : ""}`,
 			footer: `${open && this.is_admin() ? `<button class="rp-btn danger" data-cancel>${__("Cancel order")}</button>` : ""}<span class="grow"></span>
+				${this.template_from_purchase && "price_alerts" in d ? `<button class="rp-btn" data-tpl>${icon("clipboard")} ${__("Save as template")}</button>` : ""}
 				<button class="rp-btn" data-print>${icon("printer")} ${__("Print")}</button>
 				${can_receive ? `<button class="rp-btn green big" data-recv>${icon("package")} ${__("Receive goods")}</button>` : ""}`,
 		});
 		m.$.on("click", "[data-recv]", async () => {
-			const items = d.items.map((i) => ({ name: i.name, received_qty: Number(m.$.find(`[data-rq="${i.name}"]`).val()) || 0, rate: m.$.find(`[data-rr="${i.name}"]`).val() }));
+			// received_qty = what the driver brought; a quality check can reject part of it (rpos_inv.js, inventory.py)
+			const items = d.items.map((i) => Object.assign({ name: i.name, received_qty: Number(m.$.find(`[data-rq="${i.name}"]`).val()) || 0, rate: m.$.find(`[data-rr="${i.name}"]`).val() },
+				this.qc_values ? this.qc_values(m, i) : {}));
 			if (!items.some((i) => i.received_qty > 0)) return this.toast(__("Enter the received quantities"));
 			const res = await this.call("purchasing.receive_purchase", { name, items, supplier_invoice_no: m.$.find(".rp-sinv").val() || null, close: m.$.find(".rp-rclose").is(":checked") ? 1 : 0 });
 			m.close(true);
 			frappe.msgprint({ title: __("Goods received"), message: esc(res.stock_note || ""), indicator: res.purchase_receipt ? "green" : "orange" });
 			this.load_purchasing();
 		});
+		if (this.qc_bind) this.qc_bind(m);
+		m.$.on("click", "[data-tpl]", () => this.template_from_purchase(d));
 		m.$.on("click", "[data-cancel]", async () => {
 			const reason = await this.ask_reason(__("Why cancel {0}?", [name]), [__("Supplier cannot deliver"), __("Ordered by mistake"), __("Price changed")]);
 			if (!reason) return;
@@ -1687,13 +1819,22 @@ window.RPOSBack = {
 				${chk("s-qr", st.qr_ordering, __("QR menu: guests can order from the table (print the codes in Masters > Table QR codes)"))}
 				${chk("s-qracc", st.qr_orders_need_accept, __("Guest QR orders wait for staff to accept them"))}
 				${chk("s-loy", st.auto_enroll_loyalty, __("Named customers join the outlet's loyalty program automatically"))}
+				${chk("s-qc", st.qc_on_receipt, __("Quality check when receiving goods (temperature, days of life left, rejections)"))}
+				${chk("s-blind", st.blind_stock_count, __("Blind stock counts: counters do not see the system quantity"))}
+				<div class="rp-grid2">${inp("s-cal", st.count_approval_limit, __("Stock count variance a Manager can approve (0 = Admin only)"), "number", 'min="0" step="any"')}${inp("s-exw", st.expiry_warn_days ?? 3, __("Warn about expiry (days ahead)"), "number", 'min="0"')}</div>
+				${"invoice_match" in st ? `${chk("s-im", st.invoice_match, __("Match supplier invoices with the order and the delivery before posting them (3-way match)"))}
+				<div class="rp-grid3">${inp("s-mqt", st.match_qty_tolerance || 0, __("Invoice quantity tolerance %"), "number", 'min="0" step="any"')}${inp("s-mrt", st.match_rate_tolerance || 0, __("Invoice price tolerance %"), "number", 'min="0" step="any"')}${inp("s-pap", st.price_alert_percent ?? 10, __("Price alert above recent average %"), "number", 'min="0" step="any"')}</div>` : ""}
+				${chk("s-fb", st.feedback_on_receipt, __("Print a feedback QR on paid receipts (guests rate their visit; 2 stars or less opens a complaint)"))}
 			</div></div>
 			<div class="rp-card"><div class="rp-card-h"><h3>${icon("truck")} ${__("Purchasing")}</h3></div><div class="rp-card-b">
 				${inp("s-pvat", o.purchase_tax_rate, __("Default purchase VAT %"), "number", 'min="0" step="any"')}
 				${chk("s-pr", o.post_purchase_receipt, __("Update ERPNext stock when goods are received"))}
 				${chk("s-pi", o.post_purchase_invoice, __("Post the supplier's Purchase Invoice (payable and input VAT) with each receipt"))}
 				${chk("s-consume", st.consume_stock_on_sale, __("Take recipe ingredients out of stock on every sale"))}
+				${"auto_86_by_stock" in st ? `${chk("s-86", st.auto_86_by_stock, __("Show a dish as sold out when the store cannot make one more plate (from its recipe)"))}
+				${inp("s-86low", st.low_stock_plates, __("Warn on the POS when fewer plates are left than"), "number", 'min="0" step="1"')}` : ""}
 			</div></div>
+			${(window.RP_SETTINGS || []).filter((x) => x.key in st).map((x) => `<div class="rp-card"><div class="rp-card-h"><h3>${icon(x.icon || "sliders")} ${esc(x.title)}</h3></div><div class="rp-card-b">${x.html(st, inp, chk)}</div></div>`).join("")}
 			<div class="rp-card"><div class="rp-card-h"><h3>${icon("bag")} ${__("Delivery platforms")}</h3></div><div class="rp-card-b">
 				<p class="rp-muted" style="margin-top:0">${__("Commission and fees per delivery platform.")}</p>
 				<datalist id="rp-plat-list">${(s.platform_candidates || []).map((x) => `<option value="${esc(x)}">`).join("")}</datalist>
@@ -1759,10 +1900,12 @@ window.RPOSBack = {
 						promo_percent: $(tr).find(".p-pro").val(), cost_per_order: $(tr).find(".p-fee").val(),
 					})).filter((p) => (p.customer || "").trim()),
 				},
-				settings: { qr_ordering: c(".s-qr"), qr_orders_need_accept: c(".s-qracc"), auto_enroll_loyalty: c(".s-loy"), consume_stock_on_sale: c(".s-consume"), require_shift: c(".s-shift"), void_needs_manager_pin: c(".s-void"), reprint_needs_manager_pin: c(".s-reprint"), max_discount_without_pin: v(".s-maxd"), kot_delay_minutes: v(".s-late"),
+				settings: { qr_ordering: c(".s-qr"), qr_orders_need_accept: c(".s-qracc"), auto_enroll_loyalty: c(".s-loy"), feedback_on_receipt: c(".s-fb"), qc_on_receipt: c(".s-qc"), blind_stock_count: c(".s-blind"), count_approval_limit: v(".s-cal"), expiry_warn_days: v(".s-exw"), ...($c.find(".s-im").length ? { invoice_match: c(".s-im"), match_qty_tolerance: v(".s-mqt"), match_rate_tolerance: v(".s-mrt"), price_alert_percent: v(".s-pap") } : {}), consume_stock_on_sale: c(".s-consume"), ...($c.find(".s-86").length ? { auto_86_by_stock: c(".s-86"), low_stock_plates: v(".s-86low") } : {}), require_shift: c(".s-shift"), void_needs_manager_pin: c(".s-void"), reprint_needs_manager_pin: c(".s-reprint"), max_discount_without_pin: v(".s-maxd"), kot_delay_minutes: v(".s-late"),
 					gosi_saudi_percent: v(".s-gsa"), gosi_expat_percent: v(".s-gex"), expat_levy: v(".s-levy"),
 					prayer_automation: c(".s-pa"), pre_prayer_minutes: v(".s-ppre"), prayer_window_minutes: v(".s-pwin"), bounce_minutes: v(".s-pbn"),
-					hold_delivery_in_prayer: c(".s-phold"), fire_batch_size: v(".s-pbat"), fire_stagger_minutes: v(".s-pstg") },
+					hold_delivery_in_prayer: c(".s-phold"), fire_batch_size: v(".s-pbat"), fire_stagger_minutes: v(".s-pstg"),
+					// cards added by other files (window.RP_SETTINGS: { key, title, icon, html(st, inp, chk), read(c, v) })
+					...Object.assign({}, ...(window.RP_SETTINGS || []).filter((x) => x.key in st).map((x) => x.read(c, v))) },
 			});
 			await this.load_boot(true);
 			this.toast(__("Settings saved"));

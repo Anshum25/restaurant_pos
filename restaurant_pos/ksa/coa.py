@@ -78,10 +78,14 @@ ACCOUNTS = [
 	("sales", "Sales", "4100", ["Direct Income"], None, 0, ["Food & Beverage Sales"]),
 	("service_income", "Service Charge Income", "4120", ["Direct Income"], None, 0, []),
 	("packaging_income", "Packaging Charges Income", "4130", ["Direct Income"], None, 0, []),
+	("delivery_income", "Delivery Charges Income", "4140", ["Direct Income"], None, 0, []),
+	("forfeited_deposits", "Forfeited Deposits", "4150", ["Indirect Income", "Direct Income"], None, 0, []),
 	("discounts", "Sales Discounts", "4190", ["Direct Income"], None, 0, []),
 	# ---- expenses
 	("cogs", "Cost of Goods Sold", "5100", ["Stock Expenses", "Direct Expenses"], "Cost of Goods Sold", 0, []),
 	("wastage", "Food Wastage", "5110", ["Stock Expenses", "Direct Expenses"], None, 0, []),
+	("staff_meals", "Staff Meals", "5120", ["Indirect Expenses", "Direct Expenses"], None, 0, ["Staff Welfare"]),
+	("complimentary", "Complimentary Food", "5130", ["Indirect Expenses", "Direct Expenses"], None, 0, ["Marketing Food"]),
 	("commission", "Delivery Platform Commission", "5210", ["Indirect Expenses"], None, 0, []),
 	("bank_charges", "Bank Charges", "5220", ["Indirect Expenses"], None, 0, []),
 	("salary", "Salary", "5300", ["Indirect Expenses"], None, 0, ["Salaries and Wages"]),
@@ -90,6 +94,14 @@ ACCOUNTS = [
 	("gov_fees", "Government Fees and Expat Levy", "5330", ["Indirect Expenses"], None, 0, []),
 	("zakat_expense", "Zakat Expense", "5400", ["Indirect Expenses"], None, 0, []),
 	("depreciation", "Depreciation", "5500", ["Indirect Expenses"], "Depreciation", 0, []),
+	# ---- petty cash and cash control (finance.py, blueprint 6.2)
+	("petty_cash", "Petty Cash Expenses", "5600", ["Indirect Expenses"], None, 0, ["Miscellaneous Expenses"]),
+	("repairs", "Repairs and Maintenance", "5610", ["Indirect Expenses"], None, 0, []),
+	("cleaning", "Cleaning and Hygiene Supplies", "5620", ["Indirect Expenses"], None, 0, []),
+	("transport", "Transport and Fuel", "5630", ["Indirect Expenses"], None, 0, ["Travel Expenses"]),
+	("utilities", "Utilities", "5640", ["Indirect Expenses"], None, 0, ["Utility Expenses"]),
+	("cash_short", "Cash Over and Short", "5650", ["Indirect Expenses"], None, 0, []),
+	("delivery_cost", "Delivery Rider Costs", "5660", ["Indirect Expenses"], None, 0, []),
 ]
 SPEC = {a[0]: a for a in ACCOUNTS}
 
@@ -358,6 +370,7 @@ def _wire_outlets(company, log):
 CHARGE_ITEMS = {
 	"service": ("RPOS-SERVICE-CHARGE", "Service Charge", "رسوم الخدمة", "service_income"),
 	"packaging": ("RPOS-PACKAGING", "Packaging Charge", "رسوم التغليف", "packaging_income"),
+	"delivery": ("RPOS-DELIVERY-CHARGE", "Delivery Charge", "رسوم التوصيل", "delivery_income"),
 }
 
 

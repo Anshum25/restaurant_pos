@@ -1,0 +1,237 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-18 10:00:00.000000",
+ "custom": 0,
+ "doctype": "DocType",
+ "editable_grid": 0,
+ "engine": "InnoDB",
+ "field_order": [
+  "kind",
+  "from_outlet",
+  "to_outlet",
+  "status",
+  "required_by",
+  "material_request",
+  "cb1",
+  "requested_by",
+  "approved_by",
+  "dispatched_by",
+  "dispatched_on",
+  "received_by",
+  "received_on",
+  "sb1",
+  "items",
+  "sb2",
+  "transfer_value",
+  "variance_value",
+  "cb2",
+  "stock_entry_out",
+  "stock_entry_in",
+  "stock_entry_loss",
+  "sb3",
+  "notes",
+  "decision_note"
+ ],
+ "fields": [
+  {
+   "fieldname": "kind",
+   "fieldtype": "Select",
+   "label": "Kind",
+   "options": "Inter-outlet\nCentral kitchen supply",
+   "default": "Inter-outlet",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "from_outlet",
+   "fieldtype": "Link",
+   "label": "From outlet",
+   "options": "RPOS Outlet",
+   "reqd": 1,
+   "search_index": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "to_outlet",
+   "fieldtype": "Link",
+   "label": "To outlet",
+   "options": "RPOS Outlet",
+   "reqd": 1,
+   "search_index": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Requested\nApproved\nDispatched\nReceived\nReceived with Variance\nRejected\nCancelled",
+   "default": "Requested",
+   "in_list_view": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "required_by",
+   "fieldtype": "Date",
+   "label": "Needed by"
+  },
+  {
+   "fieldname": "material_request",
+   "fieldtype": "Link",
+   "label": "From material request",
+   "options": "RPOS Material Request"
+  },
+  {
+   "fieldname": "cb1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "requested_by",
+   "fieldtype": "Link",
+   "label": "Requested by",
+   "options": "RPOS Staff"
+  },
+  {
+   "fieldname": "approved_by",
+   "fieldtype": "Link",
+   "label": "Approved by",
+   "options": "RPOS Staff"
+  },
+  {
+   "fieldname": "dispatched_by",
+   "fieldtype": "Link",
+   "label": "Dispatched by",
+   "options": "RPOS Staff"
+  },
+  {
+   "fieldname": "dispatched_on",
+   "fieldtype": "Datetime",
+   "label": "Dispatched on"
+  },
+  {
+   "fieldname": "received_by",
+   "fieldtype": "Link",
+   "label": "Received by",
+   "options": "RPOS Staff"
+  },
+  {
+   "fieldname": "received_on",
+   "fieldtype": "Datetime",
+   "label": "Received on"
+  },
+  {
+   "fieldname": "sb1",
+   "fieldtype": "Section Break",
+   "label": "Items"
+  },
+  {
+   "fieldname": "items",
+   "fieldtype": "Table",
+   "label": "Items",
+   "options": "RPOS Stock Transfer Item"
+  },
+  {
+   "fieldname": "sb2",
+   "fieldtype": "Section Break",
+   "label": "Stock and value"
+  },
+  {
+   "fieldname": "transfer_value",
+   "fieldtype": "Currency",
+   "label": "Value sent"
+  },
+  {
+   "fieldname": "variance_value",
+   "fieldtype": "Currency",
+   "label": "Short / damaged value"
+  },
+  {
+   "fieldname": "cb2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "stock_entry_out",
+   "fieldtype": "Link",
+   "label": "Dispatch stock entry",
+   "options": "Stock Entry"
+  },
+  {
+   "fieldname": "stock_entry_in",
+   "fieldtype": "Link",
+   "label": "Receipt stock entry",
+   "options": "Stock Entry"
+  },
+  {
+   "fieldname": "stock_entry_loss",
+   "fieldtype": "Link",
+   "label": "Variance stock entry",
+   "options": "Stock Entry"
+  },
+  {
+   "fieldname": "sb3",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "notes",
+   "fieldtype": "Small Text",
+   "label": "Notes"
+  },
+  {
+   "fieldname": "decision_note",
+   "fieldtype": "Small Text",
+   "label": "Decision / variance note"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "issingle": 0,
+ "istable": 0,
+ "links": [],
+ "modified": "2026-12-18 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Restaurant POS",
+ "name": "RPOS Stock Transfer",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RPOS Admin",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RPOS Manager"
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "RPOS User"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "track_changes": 1,
+ "states": [],
+ "autoname": "TRF-.YY.-.#####",
+ "naming_rule": "Expression (old style)"
+}

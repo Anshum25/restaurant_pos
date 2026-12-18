@@ -12,7 +12,13 @@
   "category_name_ar",
   "color",
   "sort_order",
-  "default_station"
+  "default_station",
+  "parent_category",
+  "cat_sb_sched",
+  "available_days",
+  "cat_cb_sched",
+  "available_from",
+  "available_to"
  ],
  "fields": [
   {
@@ -44,13 +50,47 @@
    "fieldtype": "Link",
    "label": "Default Kitchen Station",
    "options": "RPOS Kitchen Station"
+  },
+  {
+   "fieldname": "parent_category",
+   "fieldtype": "Link",
+   "label": "Parent Category",
+   "options": "RPOS Menu Category",
+   "description": "Leave empty for a top-level category"
+  },
+  {
+   "fieldname": "cat_sb_sched",
+   "fieldtype": "Section Break",
+   "label": "Schedule",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "available_days",
+   "fieldtype": "Data",
+   "label": "Days (empty = every day)",
+   "description": "Comma separated: Mon,Tue,Wed,Thu,Fri,Sat,Sun"
+  },
+  {
+   "fieldname": "cat_cb_sched",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "available_from",
+   "fieldtype": "Time",
+   "label": "Served From"
+  },
+  {
+   "fieldname": "available_to",
+   "fieldtype": "Time",
+   "label": "Served Until",
+   "description": "Earlier than 'Served From' = runs past midnight"
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 0,
  "istable": 0,
  "links": [],
- "modified": "2026-11-29 12:30:00.000000",
+ "modified": "2026-12-17 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "Restaurant POS",
  "name": "RPOS Menu Category",

@@ -108,6 +108,12 @@ def _unit_costs(item_codes):
 			costs[r.item] = flt(r.cost)
 	rest = tuple(c for c in codes if c not in costs)
 	if rest:
+		# a combo / meal deal costs what its dishes cost (menu_rules)
+		from restaurant_pos import menu_rules
+
+		costs.update(menu_rules.combo_unit_costs(rest, _unit_costs))
+		rest = tuple(c for c in rest if c not in costs)
+	if rest:
 		for r in _sql("select name, valuation_rate from `tabItem` where name in %(codes)s and valuation_rate > 0", {"codes": rest}):
 			costs[r.name] = flt(r.valuation_rate)
 	return costs

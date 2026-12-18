@@ -35,8 +35,15 @@ before_uninstall = "restaurant_pos.install.before_uninstall"
 doc_events = {
 	"Sales Invoice": {
 		"on_cancel": "restaurant_pos.api.on_sales_invoice_cancel",
-	}
+	},
 }
+# Head office (blueprint 3.1): changes to master records go to RPOS Audit Log as "Master Data Change" (multioutlet.py)
+_AUDITED = ("RPOS Menu Item", "RPOS Menu Category", "RPOS Modifier Group", "RPOS Outlet", "RPOS Staff", "RPOS Settings", "RPOS Table",
+			"RPOS Floor", "RPOS Kitchen Station", "RPOS Discount Reason", "RPOS Coupon", "RPOS Delivery Zone", "RPOS Approval Rule",
+			"RPOS Raw Material", "RPOS Checklist Template", "RPOS Brand", "RPOS Region", "RPOS Area Zone", "Item Price", "Supplier",
+			"Mode of Payment")
+for _dt in _AUDITED:
+	doc_events.setdefault(_dt, {}).update({e: "restaurant_pos.multioutlet.audit_change" for e in ("on_update", "on_trash")})
 
 # Prayer-time automation: release held delivery tickets after each prayer; keep 30 days of prayer times cached
 # Online orders (Deliverect, Grubtech): retry queued status/availability calls
@@ -53,13 +60,15 @@ scheduler_events = {
 		"*/15 * * * *": ["restaurant_pos.moyasar.reconcile.run"],
 	},
 	# Stock: retry bills whose recipe ingredients could not be taken out of stock (consumption.py)
-	"hourly": ["restaurant_pos.consumption.retry_failed_all"],
+	# Head office: scheduled menu publications (multioutlet.py)
+	"hourly": ["restaurant_pos.consumption.retry_failed_all", "restaurant_pos.multioutlet.publish_due"],
 	"daily": ["restaurant_pos.prayer.refresh_schedule", "restaurant_pos.eatapp.inbound.purge_pii",
-			  "restaurant_pos.channels.queue.purge"],
+			  "restaurant_pos.channels.queue.purge", "restaurant_pos.crm.run_due_campaigns",
+			  "restaurant_pos.finance.send_consolidated", "restaurant_pos.staffops.daily"],
 }
 
 # Grubtech posts to <our base URL>/orders and /orders/{id}/cancelled, so /grubtech/... is served by our own handler
-page_renderer = ["restaurant_pos.channels.grubtech.GrubtechRenderer"]
+page_renderer = ["restaurant_pos.channels.grubtech.GrubtechRenderer", "restaurant_pos.offline.ServiceWorkerRenderer"]
 
 # version stamp for the POS asset URLs (see api.extend_bootinfo)
 extend_bootinfo = "restaurant_pos.api.extend_bootinfo"

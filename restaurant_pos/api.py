@@ -332,24 +332,48 @@ def get_boot():
 	o = _outlet(outlet_name)
 	currency = frappe.get_cached_value("Company", o.company, "default_currency")
 
+	from restaurant_pos import menu_rules
+
+	m1 = menu_rules.schema_ready()  # combos, channel prices, schedules, subcategories
+	sched = ["available_days", "available_from", "available_to"] if m1 else []
 	items = frappe.get_all(
 		"RPOS Menu Item",
 		filters={"disabled": 0},
 		fields=["name", "item", "item_name", "item_name_ar", "category", "food_type", "available", "rate", "image",
-				"station", "course", "calories", "is_signature", "description", "outlet"],
+				"station", "course", "calories", "is_signature", "description", "outlet", *(["is_combo"] if m1 else []), *sched],
 		order_by="is_signature desc, item_name asc",
 		limit=5000,
 	)
-	items = [i for i in items if not i.outlet or i.outlet == o.name]
+	from restaurant_pos import multioutlet
+
+	# this outlet's own dishes and the shared ones it sells (central menu and outlet overrides: multioutlet.py)
+	items = multioutlet.filter_items(o.name, items) if multioutlet.schema_ready() else [i for i in items if not i.outlet or i.outlet == o.name]
 	used_categories = {i.category for i in items}
+	if m1:  # a parent category shows when any category under it has dishes
+		cat_parents = menu_rules.parents()
+		used_categories |= {p for c in list(used_categories) for p in menu_rules.mc.ancestors(cat_parents, c)}
 	categories = [
 		c for c in frappe.get_all(
 			"RPOS Menu Category",
-			fields=["name", "category_name", "category_name_ar", "color", "sort_order"],
+			fields=["name", "category_name", "category_name_ar", "color", "sort_order", *(["parent_category"] if m1 else []), *sched],
 			order_by="sort_order asc, category_name asc",
 		)
 		if c.name in used_categories
 	]
+	for x in [*items, *categories]:
+		for k in ("available_from", "available_to"):
+			if x.get(k) is not None:
+				try:
+					mins = menu_rules.mc.minutes(x[k])
+				except ValueError:
+					mins = None  # typed wrongly in the desk: no limit, as on the server (menu_rules._on_sale)
+				x[k] = None if mins is None else f"{mins // 60:02d}:{mins % 60:02d}"
+	channel_prices, combo = defaultdict(list), menu_rules.combo_parts([i.name for i in items if i.get("is_combo")])
+	if m1:
+		for r in frappe.get_all("RPOS Menu Item Channel", filters={"parenttype": "RPOS Menu Item"},
+								fields=["parent", "channel", "rate", "markup_percent", "unavailable"], limit=20000):
+			channel_prices[r.parent].append({"channel": r.channel, "rate": flt(r.rate), "markup_percent": flt(r.markup_percent),
+											 "unavailable": cint(r.unavailable)})
 	codes = [i.item for i in items]
 	prices = {}
 	if codes:
@@ -377,8 +401,13 @@ def get_boot():
 			groups[m.parent]["options"].append({"id": m.name, "name": m.modifier_name, "price": m.price})
 	for i in items:
 		i.price = flt(i.rate) or flt(prices.get(i.item))
+		row = i.pop("_outlet_row", None)
+		if row:
+			i.price = multioutlet.core.price(i.price, row)
 		i.variants = variants.get(i.name, [])
 		i.modifier_groups = item_groups.get(i.name, [])
+		i.channel_prices = channel_prices.get(i.name, [])
+		i.combo = [{"menu_item": d, "qty": q} for d, q in combo.get(i.name, [])]
 
 	me = _me()
 	is_admin = me.role_type == "Admin"
@@ -420,6 +449,7 @@ def get_boot():
 			"max_discount_amount_without_pin": flt(settings.get("max_discount_amount_without_pin")),
 			"blind_shift_close": cint(settings.get("blind_shift_close")),
 			"cash_denominations": settings.get("cash_denominations") or "",
+			"auto_86_by_stock": cint(settings.get("auto_86_by_stock")),
 		},
 		"categories": categories,
 		"items": items,
@@ -433,7 +463,8 @@ def get_boot():
 			"user": frappe.session.user,
 		},
 		"pin_length": PIN_LENGTH,
-		"discount_reasons": frappe.get_all("RPOS Discount Reason", pluck="name"),
+		# "Coupon" is set by crm.py when a code is applied, never picked by hand
+		"discount_reasons": frappe.get_all("RPOS Discount Reason", filters={"name": ["!=", "Coupon"]}, pluck="name"),
 		"stations": frappe.get_all("RPOS Kitchen Station", fields=["name", "station_type", "color"]),
 		"shift": _open_shift(o.name),
 		"pending_requests": frappe.db.count("RPOS Material Request", {"outlet": o.name, "status": "Pending"})
@@ -1023,26 +1054,47 @@ def _recalc(order):
 	order.version = cint(order.version) + 1
 
 
-def _price_line(line, items_cache):
-	"""Server-side pricing; never trust prices sent by the browser."""
+def _price_line(line, items_cache, channel=None):
+	"""Server-side pricing; never trust prices sent by the browser.
+	`channel` (Dine-in / Takeaway / Delivery / QR) picks the dish's channel price and checks it is sold there, and
+	the dish's schedule and stock are checked too (menu_rules.apply)."""
 	mi = items_cache.get(line["menu_item"])
 	if not mi:
 		mi = frappe.get_cached_doc("RPOS Menu Item", line["menu_item"])
 		items_cache[line["menu_item"]] = mi
 	if mi.get("outlet") and mi.outlet != _outlet().name:
 		frappe.throw(_("{0} is not on this outlet's menu").format(mi.item_name))
-	if mi.disabled or not mi.available:
+	# a ticket sold while the till was offline (offline.py) is replayed later: the sale already happened, so the
+	# dish's on/off switch, schedule and stock at the time of the replay do not stop it; its price still comes from here
+	replay = frappe.flags.get("rpos_offline_replay")
+	if (mi.disabled or not mi.available) and not replay:
 		frappe.throw(_("{0} is not available right now").format(mi.item_name))
 	o = _outlet()
 	base = flt(mi.rate) or flt(
 		frappe.db.get_value("Item Price", {"item_code": mi.item, "price_list": o.price_list}, "price_list_rate")
 	)
+	if not mi.get("outlet"):
+		from restaurant_pos import multioutlet
+
+		if multioutlet.schema_ready():
+			if not replay:
+				multioutlet.check_sold(o.name, mi)
+			base = multioutlet.outlet_price(o.name, mi.name, base)
 	variant = line.get("variant")
 	if variant:
 		match = [v for v in mi.variants if v.variant_name == variant]
 		if not match:
 			frappe.throw(_("Portion {0} not found for {1}").format(variant, mi.item_name))
 		base = flt(match[0].rate)
+	from restaurant_pos import menu_rules
+
+	if replay:
+		try:
+			base = menu_rules.apply(mi, o, base, channel or "Dine-in", is_portion=bool(variant))
+		except frappe.ValidationError:
+			frappe.clear_last_message()  # off the menu now (schedule / stock), but sold while offline
+	else:
+		base = menu_rules.apply(mi, o, base, channel or "Dine-in", is_portion=bool(variant))
 	allowed_groups = {g.modifier_group for g in mi.modifier_groups}
 	mod_names, mod_amount = [], 0
 	for mid in line.get("modifiers") or []:
@@ -1228,8 +1280,10 @@ def save_order(token, order=None, version=None, lines=None, send_kot=0, guests=N
 	doc.set("items", [])
 	for r in keep:
 		doc.append("items", r)
+	from restaurant_pos.menu_rules import channel_of
+
 	for line in lines:
-		priced = _price_line(line, cache)
+		priced = _price_line(line, cache, channel_of(doc.order_type))
 		priced.pop("modifier_ids", None)
 		doc.append("items", priced)
 	if guests is not None:
@@ -1253,6 +1307,10 @@ def save_order(token, order=None, version=None, lines=None, send_kot=0, guests=N
 	if not created and not doc.items and _discardable(doc):
 		return _discard_order(doc, staff)
 	_recalc(doc)
+	# delivery zone and charge from the address (delivery.py); refuses an address outside every zone if set so
+	from restaurant_pos import delivery
+
+	delivery.apply_to_order(doc)
 	doc.save(ignore_permissions=True)  # a new order: save() inserts it
 	if created:
 		_order_created(doc, staff)
@@ -1282,9 +1340,21 @@ def _make_kots(order, staff, include_guest=False):
 	table_name = frappe.db.get_value("RPOS Table", order.table, "table_name") if order.table else order.order_type
 	if not order.table and order.get("channel_name"):
 		table_name = f"{order.channel_name} #{order.get('channel_display_id') or ''}".strip(" #")  # e.g. HungerStation #4821
+	from restaurant_pos.menu_rules import combo_kot_lines
+
+	# station -> [(order line, ticket line)]. A combo is one line on the bill but each of its dishes goes to the
+	# station that cooks it (menu_rules.combo_kot_lines); every ticket line keeps the order line it came from.
 	by_station = defaultdict(list)
 	for r in pending:
-		by_station[r.station or ""].append(r)
+		parts = combo_kot_lines(r)
+		if parts:
+			for station, ki in parts:
+				by_station[station].append((r, ki))
+			continue
+		by_station[r.station or ""].append((r, {
+			"order_item": r.name, "item_name": r.item_name, "variant": r.variant, "modifiers": r.modifiers,
+			"qty": r.qty, "notes": r.notes, "course": r.course,
+		}))
 	names = []
 	for station, rows in by_station.items():
 		kot = frappe.get_doc(
@@ -1298,21 +1368,10 @@ def _make_kots(order, staff, include_guest=False):
 				"round_no": order.kot_round,
 				"waiter_name": staff.staff_name,
 				"status": "New",
-				"items": [
-					{
-						"order_item": r.name,
-						"item_name": r.item_name,
-						"variant": r.variant,
-						"modifiers": r.modifiers,
-						"qty": r.qty,
-						"notes": r.notes,
-						"course": r.course,
-					}
-					for r in rows
-				],
+				"items": [ki for _r, ki in rows],
 			}
 		).insert(ignore_permissions=True)
-		for r in rows:
+		for r, _ki in rows:
 			r.kot_status = "Sent"
 			r.kot = kot.name
 		try:
@@ -1323,6 +1382,10 @@ def _make_kots(order, staff, include_guest=False):
 		except Exception:
 			frappe.log_error(title="Restaurant POS: prayer hold")
 		names.append(kot.name)
+	# rush flag and the customer token go on the new tickets (kds.py)
+	from restaurant_pos import kds
+
+	kds.on_kots_made(order, names)
 	return names
 
 
@@ -1349,6 +1412,7 @@ def void_item(token, order, version, row, qty, reason, manager_pin=None):
 	if not r or r.voided:
 		frappe.throw(_("Item not found"))
 	qty = flt(qty)
+	old_qty = flt(r.qty)
 	billed = _billed_qty(doc.name).get(r.name, 0)
 	if qty <= 0 or qty > flt(r.qty) - billed:
 		frappe.throw(_("You can void at most {0} (some may already be billed)").format(flt(r.qty) - billed))
@@ -1361,11 +1425,16 @@ def void_item(token, order, version, row, qty, reason, manager_pin=None):
 	if r.qty <= 0:
 		r.voided = 1
 		r.qty = 0
+	# every ticket with this line: a combo's dishes can be on the tickets of several stations, at
+	# (dish qty in the combo x combos) each, so each ticket line keeps its share of what is left
+	kot_names = set(frappe.get_all("RPOS KOT Item", filters={"order_item": r.name, "parenttype": "RPOS KOT"}, pluck="parent"))
 	if r.kot:
-		kot = frappe.get_doc("RPOS KOT", r.kot)
+		kot_names.add(r.kot)
+	for kot_name in sorted(kot_names):
+		kot = frappe.get_doc("RPOS KOT", kot_name)
 		for ki in kot.items:
 			if ki.order_item == r.name:
-				ki.qty = r.qty
+				ki.qty = flt(ki.qty) * flt(r.qty) / old_qty if old_qty else 0
 				ki.voided = 1 if r.voided else 0
 		if all(ki.voided for ki in kot.items):
 			kot.status = "Cancelled"
@@ -1613,7 +1682,7 @@ def get_kds(token, outlet=None, station=None):
 		"RPOS KOT",
 		filters=filters,
 		fields=["name", "order", "order_type", "table_name", "station", "round_no", "waiter_name", "status", "creation",
-				"fire_at", "held_for"],
+				"fire_at", "held_for", *(["priority", "priority_reason", "token_no"] if frappe.get_meta("RPOS KOT").has_field("token_no") else [])],
 		order_by="creation asc",
 		limit=200,
 	)
@@ -1622,7 +1691,8 @@ def get_kds(token, outlet=None, station=None):
 		for r in frappe.get_all(
 			"RPOS KOT Item",
 			filters={"parent": ["in", [k.name for k in kots]], "parenttype": "RPOS KOT"},
-			fields=["parent", "item_name", "variant", "modifiers", "qty", "notes", "voided"],
+			fields=["parent", "name", "item_name", "variant", "modifiers", "qty", "notes", "voided",
+					*(["item_status", "started_at", "ready_at"] if frappe.get_meta("RPOS KOT Item").has_field("item_status") else [])],
 			order_by="idx asc",
 		):
 			rows[r.parent].append(r)
@@ -1638,8 +1708,10 @@ def get_kds(token, outlet=None, station=None):
 			k["items"] = rows.get(k.name, [])
 			k["fire_at_ms"] = to_ms(k.fire_at) if k.status == "Held" else None
 			k["channel"] = channels.get(k.order)
+		kots.sort(key=lambda k: -cint(k.get("priority")))  # rush first, then oldest (stable sort keeps creation order)
 	# orders waiting to be accepted are deliberately not here: see get_online_waiting
-	return {"kots": kots, "server_time": now_datetime(), "delay": _settings().kot_delay_minutes or 15}
+	return {"kots": kots, "server_time": now_datetime(), "delay": _settings().kot_delay_minutes or 15,
+			"item_bump": cint(_settings().get("kds_item_bump")) if frappe.get_meta("RPOS KOT Item").has_field("item_status") else 0}
 
 
 @frappe.whitelist()
@@ -1654,6 +1726,9 @@ def set_kot_status(token, kot, status):
 	k.status = status
 	if status == "Ready":
 		k.ready_time = now_datetime()
+	from restaurant_pos import kds
+
+	kds.on_ticket_status(k, status)  # every dish moves with the ticket
 	k.save(ignore_permissions=True)
 	order = frappe.get_doc("RPOS Order", k.order, for_update=True)
 	ids = {i.order_item for i in k.items}
@@ -1797,6 +1872,12 @@ def _charge_lines(bill, o, food):
 		if not o.packaging_account:
 			frappe.throw(_("Please set a Packaging Charge Account on the outlet."))
 		out.append(("packaging", flt(o.packaging_charge, 2), o.packaging_account, _("Packaging Charge")))
+	# delivery charge of an own delivery order, from its zone (delivery.py)
+	from restaurant_pos import delivery
+
+	dl = delivery.charge_line(bill, o)
+	if dl:
+		out.append(dl)
 	if flt(bill.tip_amount) and not o.tip_account:
 		frappe.throw(_("Set a Tips Account on the outlet to accept tips."))
 	return [x for x in out if x[1] > 0]
@@ -1841,9 +1922,10 @@ def _apply_totals(bill, si):
 
 @frappe.whitelist()
 def make_bill(token, order, rows=None, bill=None, discount_type=None, discount_value=0, discount_reason=None,
-			  manager_pin=None, tip_amount=0, customer=None, apply_service_charge=1, loyalty_points=None):
+			  manager_pin=None, tip_amount=0, customer=None, apply_service_charge=1, loyalty_points=None, coupon=None):
 	"""Create or refresh the draft bill that is being paid. Only called from the Pay screen.
-	`rows` = [{row, qty}] for split-by-item; default = everything unbilled."""
+	`rows` = [{row, qty}] for split-by-item; default = everything unbilled.
+	`coupon` = a coupon / voucher code (crm.py): it replaces any manual discount. None keeps the bill's coupon, "" removes it."""
 	staff = _staff(token, CASHIER)
 	o = _outlet()
 	doc = _get_order_locked(order)
@@ -1895,6 +1977,18 @@ def make_bill(token, order, rows=None, bill=None, discount_type=None, discount_v
 	if not b.items:
 		frappe.throw(_("Nothing left to bill on this order"))
 
+	# a coupon is its own approval: it sets the discount (crm.coupon_for_bill checks dates, uses, guest, minimum)
+	from restaurant_pos import crm
+
+	coupon_code = None
+	use_coupon = (b.get("coupon_code") if coupon is None else coupon) if crm.schema_ready() else None
+	if use_coupon:
+		gross = sum(flt(i.amount) for i in b.items)
+		discount_type, discount_value, coupon_code, discount_reason = crm.coupon_for_bill(
+			use_coupon, customer or doc.customer or o.customer, o, gross)
+	elif discount_reason == crm.COUPON_REASON and discount_type and flt(discount_value):
+		frappe.throw(_("Enter the coupon code instead"))
+
 	# discount permission
 	discount_value = flt(discount_value)
 	approver = None
@@ -1913,8 +2007,10 @@ def make_bill(token, order, rows=None, bill=None, discount_type=None, discount_v
 		if same_as_before:
 			approver = b.discount_approved_by
 		cap = flt(_settings().get("max_discount_amount_without_pin"))
-		if not approver and (pct > flt(_settings().max_discount_without_pin) or (cap and flt(disc_amount, 2) > cap)):
-			approver = _verify_manager(manager_pin, staff)
+		if not approver and not coupon_code and (pct > flt(_settings().max_discount_without_pin) or (cap and flt(disc_amount, 2) > cap)):
+			# offline.py closes the gap between the till's and the server's prices with this discount: it is
+			# computed by the server, logged, and shown to a manager on the offline-ticket list
+			approver = staff.name if frappe.flags.get("rpos_offline_replay") else _verify_manager(manager_pin, staff)
 	else:
 		discount_type, discount_value, discount_reason = None, 0, None
 	discount_changed = not (bool(bill) and b.discount_type == discount_type and flt(b.discount_value) == discount_value)
@@ -1941,6 +2037,8 @@ def make_bill(token, order, rows=None, bill=None, discount_type=None, discount_v
 	)
 	if loyalty_points is not None:  # None = keep what the bill had; 0 = use no points
 		b.loyalty_points = max(cint(loyalty_points), 0)
+	if b.meta.has_field("coupon_code"):
+		b.coupon_code = coupon_code
 	si = build_invoice(b, o)
 	_apply_totals(b, si)
 	b.save(ignore_permissions=True)
@@ -1998,6 +2096,21 @@ def get_bill(bill):
 	from restaurant_pos import loyalty
 
 	d["loyalty"] = loyalty.receipt(b)
+	if b.status in ("Paid", "Refunded"):
+		from restaurant_pos import crm
+
+		url = crm.feedback_link(b.name)
+		if url:
+			from restaurant_pos.qr_order import _qr_svg
+
+			d["feedback"] = {"url": url, "qr": _qr_svg(url)}
+	elif b.status == "Draft":
+		# a reservation deposit the guest may pay with (reservations.py)
+		from restaurant_pos import reservations
+
+		dep = reservations.deposit_for_bill(b)
+		if dep and dep["available"] > 0:
+			d["deposit"] = {"mode": reservations.ensure_deposit_mode(), "available": dep["available"], "reservation": dep["reservation"]}
 	return d
 
 
@@ -2065,6 +2178,12 @@ def _settle(staff, bill, payments, idempotency_key=None, extra_modes=None, requi
 
 	modes = {p.mode_of_payment: p for p in o.payment_modes}
 	modes.update({k: frappe._dict(v) for k, v in (extra_modes or {}).items()})
+	# a reservation deposit held for this guest pays part of the bill as an advance (reservations.py)
+	from restaurant_pos import reservations
+
+	dep = reservations.deposit_for_bill(b)
+	if dep:
+		modes[reservations.DEPOSIT_MODE] = frappe._dict(mode_of_payment=reservations.ensure_deposit_mode(), is_cash=0, is_credit=0, is_deposit=1)
 	pays = []
 	for p in _json(payments, []):
 		amt = flt(p.get("amount"))
@@ -2074,7 +2193,7 @@ def _settle(staff, bill, payments, idempotency_key=None, extra_modes=None, requi
 		if not cfg:
 			frappe.throw(_("Mode of Payment {0} is not enabled for this outlet").format(p.get("mode_of_payment")))
 		row = {"mode_of_payment": cfg.mode_of_payment, "amount": amt, "reference": p.get("reference"),
-			   "is_cash": cfg.is_cash, "is_credit": cfg.is_credit}
+			   "is_cash": cfg.is_cash, "is_credit": cfg.is_credit, "is_deposit": cint(cfg.get("is_deposit"))}
 		# a method tied to a card terminal needs the approval code from the slip (restaurant_pos.terminals)
 		from restaurant_pos.terminals import payment_fields
 
@@ -2101,9 +2220,19 @@ def _settle(staff, bill, payments, idempotency_key=None, extra_modes=None, requi
 			left -= cut
 	if any(p["is_credit"] for p in pays) and b.customer == o.customer:
 		frappe.throw(_("Choose a named customer for credit / house-account bills."))
+	from restaurant_pos import crm
+
+	crm.check_credit(b.customer, o.company, sum(p["amount"] for p in pays if p["is_credit"]))
+	if crm.schema_ready():
+		crm.recheck_at_settle(b, o)
 
 	_split_tip(pays, flt(b.tip_amount))
 
+	used_deposit = flt(sum(p["amount"] for p in pays if p.get("is_deposit")), 2)
+	if used_deposit:
+		if used_deposit > flt(dep["available"], 2):
+			frappe.throw(_("Only {0} of the reservation deposit is left").format(dep["available"]))
+		reservations.allocate(si, dep, used_deposit)
 	si.remarks = _("Restaurant Bill {0} / Order {1}").format(b.name, b.order)
 	si.insert(ignore_permissions=True)
 	si.submit()
@@ -2113,7 +2242,7 @@ def _settle(staff, bill, payments, idempotency_key=None, extra_modes=None, requi
 		if p["amount"] <= 0:
 			continue
 		invoice_part = flt(p["amount"] - p.get("tip", 0), 2)
-		pe_name = None if p["is_credit"] or invoice_part <= 0 else _post_payment(si, dict(p, amount=invoice_part), b)
+		pe_name = None if p["is_credit"] or p.get("is_deposit") or invoice_part <= 0 else _post_payment(si, dict(p, amount=invoice_part), b)
 		b.append("payments", {"mode_of_payment": p["mode_of_payment"], "amount": p["amount"],
 							  "reference": p["reference"], "is_credit": p["is_credit"], "payment_entry": pe_name,
 							  "approval_code": p.get("approval_code"), "card_last4": p.get("card_last4"),
@@ -2127,6 +2256,8 @@ def _settle(staff, bill, payments, idempotency_key=None, extra_modes=None, requi
 	b.shift = shift
 	b.settled_by = staff.name
 	b.idempotency_key = idempotency_key
+	if used_deposit:
+		reservations.mark_applied(dep, b.name)
 	b.posting_date = si.posting_date
 	b.posting_time = nowtime()
 	b.save(ignore_permissions=True)
@@ -2176,7 +2307,7 @@ def _split_tip(pays, tip):
 	left = flt(tip, 2)
 	if left <= 0:
 		return
-	for p in sorted((p for p in pays if not p["is_credit"]), key=lambda p: p["is_cash"]):
+	for p in sorted((p for p in pays if not p["is_credit"] and not p.get("is_deposit")), key=lambda p: p["is_cash"]):
 		cut = min(left, flt(p["amount"]))
 		if cut > 0:
 			p["tip"] = cut
@@ -2491,6 +2622,15 @@ def get_waitlist():
 		fields=["name", "guest_name", "phone", "party_size", "preference", "creation"],
 		order_by="creation asc", limit=200,
 	)
+	# estimated minutes each party still waits (reservations.py)
+	try:
+		from restaurant_pos import reservations
+
+		est = reservations.estimates(o, rows)
+		for r in rows:
+			r.est_minutes = est.get(r.name)
+	except Exception:
+		frappe.log_error(title="Restaurant POS: wait estimate")
 	return {"rows": rows, "server_time": now_datetime()}
 
 
@@ -2506,6 +2646,14 @@ def add_waitlist(guest_name, party_size=2, phone=None, preference=None):
 		"phone": (phone or "").strip()[:40] or None, "preference": (preference or "").strip()[:140] or None,
 		"status": "Waiting", "added_by": staff.name,
 	}).insert(ignore_permissions=True)
+	if doc.meta.has_field("quoted_minutes"):
+		# the wait quoted to the guest now, kept to compare with the real wait (Reservations & waitlist report)
+		from restaurant_pos import reservations
+
+		queue = frappe.get_all("RPOS Waitlist", filters={"outlet": o.name, "status": "Waiting"}, fields=["name", "party_size"], order_by="creation asc")
+		est = reservations.estimates(o, queue).get(doc.name)
+		if est is not None:
+			frappe.db.set_value("RPOS Waitlist", doc.name, "quoted_minutes", est, update_modified=False)
 	_publish(o.name, "waitlist", by=staff.name)
 	return doc.name
 

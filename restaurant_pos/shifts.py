@@ -3,6 +3,7 @@
 Expected per payment method = payments on the shift's bills (Paid, and Refunded: the money was taken first)
 							 - refunds paid back by that method while the shift was open
 							 + opening cash (on the outlet's first cash method)
+							 + pay-ins - petty cash expenses, pay-outs and bank deposits of the shift (first cash method)
 
 A refund belongs to the shift that is open when it is made, found by time: the refund row's creation lies
 between the shift's opening and closing time (RPOS Bill Refund has no shift field, and a refund of yesterday's
@@ -62,18 +63,23 @@ def expected(s, o=None):
 
 	kinds = dict(_modes(o))
 	first_cash = next((m for m, k in _modes(o) if k == "cash"), None)
+	# petty cash, pay-ins and bank deposits from the drawer during this shift (finance.py)
+	from restaurant_pos.finance import shift_movements
+
+	moved = shift_movements(s.name)
 	order = [m for m, k in _modes(o) if k != "credit" or m in taken or m in refunds]
 	order += [m for m in list(taken) + list(refunds) if m not in order]
 	rows = []
 	for m in order:
 		kind = kinds.get(m, "gateway")
 		opening = flt(s.opening_cash) if m == first_cash else 0
-		exp = flt(taken.get(m, 0) - refunds.get(m, 0) + opening, 2)
+		cash_moves = moved if m == first_cash else 0
+		exp = flt(taken.get(m, 0) - refunds.get(m, 0) + opening + cash_moves, 2)
 		rows.append({"mode_of_payment": m, "kind": kind, "count": kind in ("cash", "card"), "taken": flt(taken.get(m, 0), 2),
-					 "refunded": flt(refunds.get(m, 0), 2), "opening": opening, "expected_amount": exp})
+					 "refunded": flt(refunds.get(m, 0), 2), "opening": opening, "cash_movements": cash_moves, "expected_amount": exp})
 	totals = {"bill_count": len(bills), "total_sales": flt(sum(flt(b.payable_amount) for b in bills), 2),
 			  "refunds": flt(sum(refunds.values()), 2),
-			  "cash_refunds": flt(sum(v for m, v in refunds.items() if kinds.get(m) == "cash"), 2)}
+			  "cash_refunds": flt(sum(v for m, v in refunds.items() if kinds.get(m) == "cash"), 2), "cash_movements": moved}
 	return rows, totals
 
 
@@ -97,6 +103,7 @@ def summary(shift, staff=None):
 		"bill_count": totals["bill_count"],
 		"total_sales": None if blind else totals["total_sales"],
 		"refunds": None if blind else totals["refunds"],
+		"cash_movements": None if blind else totals["cash_movements"],
 		"expected": rows,
 		"blind": bool(blind),
 		"denominations": denominations(),
@@ -175,6 +182,8 @@ def close(staff, shift, counts, cash_count=None, notes=None, manager_pin=None):
 	if _has_field("RPOS Shift", "variance_approved_by"):  # drawer-count columns: only once the site is migrated
 		s.update({"cash_count": json.dumps(breakdowns) if breakdowns else None, "cash_refunds": totals["cash_refunds"],
 				  "variance_approved_by": approver})
+	if _has_field("RPOS Shift", "cash_movements"):
+		s.cash_movements = totals["cash_movements"]
 	s.save(ignore_permissions=True)
 	if _log_type_ready("Shift Close"):
 		_log("Shift Close", o.name, staff.name, approver, amount=total_diff, reason=_("Shift closed"),

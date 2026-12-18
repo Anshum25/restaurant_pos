@@ -47,13 +47,10 @@
 @media (max-width: 1100px) { .rp-hubwrap { grid-template-columns: 1fr; } .rp-hubrecent { position: static; order: -1; } }
 
 /* ---------------------------------------------------------------- reports catalogue */
-.rp-rlist { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 18px; align-items: start; }
-.rp-rlcats { position: sticky; inset-block-start: 0; display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: var(--radius-md); border: 1px solid var(--border-cream); background: var(--surface); }
-.rp-rlcats button { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-2); text-align: start; font-weight: 500; }
-.rp-rlcats button .grow { flex: 1; }
-.rp-rlcats button small { color: var(--text-3); font-weight: 600; }
-.rp-rlcats button:hover { background: var(--state-hover); }
-.rp-rlcats button.on { background: var(--surface-red-soft); color: var(--text-red); font-weight: 600; }
+.rp-rlist { display: block; }
+.rp-rlsec { margin: 22px 0 10px; font-size: 15px; color: var(--text-1, var(--rp-ink)); }
+.rp-rlbody > .rp-rlsec:first-child { margin-top: 4px; }
+.rp-rlscan { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; }
 .rp-rlist .rp-toolbar { margin-block-end: 14px; }
 .rp-rlist .rp-searchbox { display: flex; align-items: center; gap: 8px; max-inline-size: 420px; flex: 1; }
 .rp-rlgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
@@ -67,11 +64,6 @@
 .rp-rlcard .star:hover { background: var(--surface-cream); }
 .rp-rlcard .star.on { color: #e0a100; }
 .rp-rlcard .star.on .rp-ic { fill: currentColor; }
-@media (max-width: 900px) {
-	.rp-rlist { grid-template-columns: 1fr; }
-	.rp-rlcats { position: static; flex-direction: row; overflow-x: auto; }
-	.rp-rlcats button { flex: none; white-space: nowrap; }
-}
 .rp-side .rp-nav { inline-size: 100%; min-inline-size: 0; }
 
 /* ---------------------------------------------------------------- tools page tiles (moved here from rpos_daily.js) */
@@ -82,3 +74,10 @@
 .rp-hubrow button:hover { background: var(--state-hover); border-color: var(--border-red); }
 .rp-hubrow .ic { display: grid; place-items: center; flex: 0 0 38px; block-size: 38px; border-radius: var(--radius-sm); background: var(--surface-cream); color: var(--icon-strong); }
 .rp-hubrow b { display: block; font-size: 14px; } .rp-hubrow small { color: var(--text-3); }
+
+/* ---------------------------------------------------------------- one report: back to its category, star it */
+.rp-rbar .rp-rback { font-weight: 600; }
+.rp-rbar .rp-rstar.on { color: #e0a100; }
+.rp-rbar .rp-rstar.on .rp-ic { fill: currentColor; }
+/* a Masters list, a Settings section: the page is the list itself, no inner menu */
+.rp-content > .rp-mpane-b { flex: 1; min-height: 0; display: flex; flex-direction: column; }

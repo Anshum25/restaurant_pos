@@ -889,15 +889,12 @@ window.RPOSBack = {
 		this._pur_tab = tab || this._pur_tab || "orders";
 		this._pur_status = this._pur_status === undefined ? "" : this._pur_status;
 		const admin = this.is_admin();
-		const $c = this.shell("purchasing", __("Purchasing"), __("Purchase orders, stock and suppliers"));
-		$c.html(`<div class="rp-scroll rp-pad" style="flex:1"><div class="rp-toolbar">${this.seg_html([["orders", __("Purchase orders")], ["stock", __("Materials & stock")], ["suppliers", __("Suppliers")]], this._pur_tab, "data-pt")}
-			<span class="grow"></span><span class="rp-putools"></span>
+		// one page per sidebar entry (Purchases, Raw materials, Suppliers): no tabs on the page itself
+		const head = { orders: [__("Purchases"), __("Purchase orders to suppliers")], stock: [__("Raw materials"), __("Materials, stock levels and prices")], suppliers: [__("Suppliers"), __("Who you buy from")] }[this._pur_tab];
+		const $c = this.shell("purchasing", head[0], head[1]);
+		$c.html(`<div class="rp-scroll rp-pad" style="flex:1"><div class="rp-toolbar"><span class="rp-putools"></span><span class="grow"></span>
 			${admin || this.is_manager() ? `<button class="rp-btn primary" data-pu="new">${icon("plus")} ${__("New purchase order")}</button>` : ""}</div><div class="rp-pubody"></div></div>`);
 		this.$root.find("[data-pu=new]").on("click", () => this.purchase_form([]));
-		$c.on("click", "[data-pt]", (e) => {
-			this._flow = null; // another tab: the step bar no longer describes it
-			this.go_purchasing(e.currentTarget.dataset.pt);
-		});
 		await this.load_purchasing();
 	},
 	async load_purchasing(more) {
@@ -1140,27 +1137,22 @@ window.RPOSBack = {
 	// ================================================================== reports
 	// Server-driven (reports.get_report). Insights go behind the header bell (report_drawer).
 	// Blocks, in the order drawn: finding, kpis, scatter, heatmaps, columns, lines, charts, tables,
-	// actions ("What to do"), note. Chart styles follow the Sufra RMS report screen. The list on the left
-	// carries both the POS reports and ERPNext's own (reports.report_list + erpnext_reports).
+	// actions ("What to do"), note. Chart styles follow the Sufra RMS report screen. Reports are picked on the
+	// catalogue page (go_reportlist), one sidebar entry per category; this screen shows one report, with a way back.
 	async go_reports() {
 		const $c = this.shell("reports", __("Reports"), this.outlet_sub(),
 			`<button class="rp-btn icon rp-rbell" data-rp="insights" title="${__("Insights")}" aria-label="${__("Insights")}">${icon("bell")}<span class="rp-belln"></span></button>
 			<button class="rp-btn" data-rp="csv">${icon("download")} ${__("Export CSV")}</button><button class="rp-btn" data-rp="print">${icon("printer")} ${__("Print")}</button>`);
 		this._rp = this._rp || { key: null, period: "7", from: null, to: null };
 		this._rp.fv = this._rp.fv || {}; // chosen filter values per report key
-		this._rp.open = this._rp.open || {}; // which departments are unfolded in the list
-		this._rp.q = this._rp.q || "";
-		this._rp.all_erp = this._rp.all_erp || 0;
-		this.apply_report_list(await this.call("reports.report_list", { all_erp: this._rp.all_erp }, false), true);
-		$c.html(`<div class="rp-reports" style="--rp-rail:${this.rail_width()}px">
-			<aside class="rp-rail" role="navigation" aria-label="${__("Reports")}">
-				<div class="rp-rsearch">${icon("search")}<input class="rp-rq" type="search" autocomplete="off" placeholder="${__("Search reports")}" aria-label="${__("Search reports")}" value="${esc(this._rp.q)}"><button class="rp-x" data-rp="clearq" style="display:${this._rp.q ? "grid" : "none"}" aria-label="${__("Clear")}">${icon("x")}</button></div>
-				<div class="rp-rtree rp-scroll"></div>
-				<div class="rp-rscan"></div>
-				<div class="rp-railgrip" role="separator" aria-orientation="vertical" aria-label="${__("Resize the report list")}" tabindex="0" title="${__("Drag to resize. Double-click to reset.")}"></div></aside>
-			<div class="rp-rail-bg" data-rp="rail"></div>
+		// the same list the catalogue showed, so a report picked there is found here ("Show all" standard reports included)
+		const list = await this.call("reports.report_list", { all_erp: this._rp_all_erp || 0 }, false);
+		if (this.screen !== "reports") return; // the user went elsewhere while it loaded
+		this.apply_report_list(list);
+		$c.html(`<div class="rp-reports">
 			<section class="rp-rmain">
-				<div class="rp-rbar"><button class="rp-btn sm ghost icon rp-railopen" data-rp="rail" aria-label="${__("All reports")}">${icon("list")}</button>
+				<div class="rp-rbar"><button class="rp-btn sm ghost rp-rback" data-rp="back">${icon("back")} <span></span></button>
+					<button class="rp-btn sm ghost icon rp-rstar" data-rp="star" title="${__("Favourite")}" aria-label="${__("Favourite")}" aria-pressed="false">${icon("star")}</button>
 					<div class="rp-hs"><button class="rp-hs-btn prev" data-hs="-1" aria-label="${__("Scroll left")}">${icon("chevron")}</button><span class="rp-perseg">${this.report_periods()}</span><button class="rp-hs-btn next" data-hs="1" aria-label="${__("Scroll right")}">${icon("chevron")}</button></div>
 					<span class="rp-custom" style="display:${this._rp.period === "custom" ? "inline-flex" : "none"};gap:6px;align-items:center">${this.date_in("rp-from", this._rp.from || frappe.datetime.add_days(this.today(), -7))}<span>-</span>${this.date_in("rp-to", this._rp.to || this.today())}<button class="rp-btn sm" data-rp="go">${__("Show")}</button></span>
 					<span class="rp-rfilters"></span></div>
@@ -1168,63 +1160,17 @@ window.RPOSBack = {
 		this.report_nav();
 		this.report_filters();
 		this.render_side(); // the asked-for report may not be open to this role: mark the one shown
-		// pick a report
-		$c.on("click", "[data-rk]", (e) => {
-			const key = e.currentTarget.dataset.rk;
-			this.$root.find(".rp-reports").removeClass("rail-open");
-			if (key === this._rp.key) return;
-			if (this.flow_end) this.flow_end();
-			this._rp.key = key;
-			const r = (this._rp_list || []).find((x) => x.key === key);
-			if (r) this._rp.dept = r.group;
-			this._rp.recent = [key, ...this._rp.recent.filter((k) => k !== key)].slice(0, 8);
-			this.rp_pref("rpos_rrecent", this._rp.recent, true);
-			this.render_side();
-			this.report_nav();
-			this.report_filters();
-			this.load_report();
+		// back to the report's category, which is where it was picked
+		$c.on("click", "[data-rp=back]", () => {
+			this.a_nav({ s: "reportlist", k: this.report_home() });
 		});
-		// star a report so it sits at the top of the list
-		$c.on("click", "[data-rfav]", (e) => {
-			e.stopPropagation();
-			const key = e.currentTarget.dataset.rfav;
+		// star the report so it sits under Favourites
+		$c.on("click", "[data-rp=star]", () => {
+			const key = this._rp.key;
+			if (!key) return;
 			this._rp.fav = this._rp.fav.includes(key) ? this._rp.fav.filter((k) => k !== key) : [key, ...this._rp.fav];
 			this.rp_pref("rpos_rfav", this._rp.fav, true);
 			this.report_nav();
-		});
-		$c.on("click", "[data-rg]", (e) => {
-			const g = e.currentTarget.dataset.rg;
-			this._rp.open[g] = !this.report_group_open(g);
-			this.report_nav();
-		});
-		const search = () => {
-			this._rp.q = $c.find(".rp-rq").val() || "";
-			$c.find("[data-rp=clearq]").css("display", this._rp.q ? "grid" : "none");
-			this.report_nav();
-		};
-		$c.on("input", ".rp-rq", search);
-		$c.on("click", "[data-rp=clearq]", () => {
-			$c.find(".rp-rq").val("").focus();
-			search();
-		});
-		// on a phone the list slides in over the report
-		this.$root.off("click.rprail").on("click.rprail", "[data-rp=rail]", () => this.$root.find(".rp-reports").toggleClass("rail-open"));
-		// show every ERPNext report, including the ones with nothing to show, and back again
-		$c.on("click", "[data-rp=allerp]", async (e) => {
-			this._rp.all_erp = Number(e.currentTarget.dataset.v);
-			this.apply_report_list(await this.call("reports.report_list", { all_erp: this._rp.all_erp }, false));
-		});
-		$c.on("click", "[data-rp=rescan]", async () => {
-			await this.call("erpnext_reports.rescan", {}, false);
-			this.apply_report_list(await this.call("reports.report_list", { all_erp: this._rp.all_erp }, false));
-		});
-		this.rail_drag($c);
-		this.report_scan_tick();
-		$c.on("keydown", "[data-rk]", (e) => {
-			if (e.key === "Enter" || e.key === " ") {
-				e.preventDefault();
-				$(e.currentTarget).trigger("click");
-			}
 		});
 		$c.on("click", "[data-hs]", (e) => {
 			const el = $(e.currentTarget).siblings().not(".rp-hs-btn")[0];
@@ -1286,95 +1232,13 @@ window.RPOSBack = {
 		}
 		if (this._rp.key) this.load_report();
 	},
-	// Build the screen's state from a reports.report_list answer. Called on open, after a rescan, and
-	// after every scan poll, so the list may grow while the screen is up.
-	apply_report_list(res, first) {
+	// Build the screen's state from a reports.report_list answer.
+	apply_report_list(res) {
 		const list = (res && res.reports) || [];
 		this._rp_list = list;
-		this._rp_scan = (res && res.scan) || null;
 		this._rp.fav = this.rp_pref("rpos_rfav", []).filter((k) => list.some((r) => r.key === k));
 		this._rp.recent = this.rp_pref("rpos_rrecent", []).filter((k) => list.some((r) => r.key === k));
 		if (!list.some((r) => r.key === this._rp.key)) this._rp.key = this._rp.recent[0] || (list[0] && list[0].key);
-		const groups = [];
-		list.forEach((r) => {
-			let g = groups.find((x) => x.key === r.group);
-			if (!g) groups.push((g = { key: r.group, title: r.group_title, items: [] }));
-			g.items.push(r);
-		});
-		this._rp_groups = groups;
-		const cur = list.find((r) => r.key === this._rp.key);
-		if (cur) this._rp.dept = cur.group;
-		else if (!this._rp.dept) this._rp.dept = groups[0] && groups[0].key;
-		if (first) return;
-		this.report_nav();
-		this.report_filters();
-		this.report_scan_tick();
-	},
-	// ERPNext ships far more reports than a restaurant can use, and most of them want a filter the POS
-	// cannot guess. The server tries them a couple of seconds at a time; keep asking until it is through.
-	report_scan_tick() {
-		const s = this._rp_scan;
-		this.$root.find(".rp-rscan").html(!s || !s.total ? ""
-			: s.pending ? `<span class="rp-spin"></span>${__("Checking standard reports... {0} of {1}", [s.total - s.pending, s.total])}`
-			: s.all ? `${__("Showing all {0} standard reports.", [s.total])} <button data-rp="allerp" data-v="0">${__("Only those with data")}</button>`
-			: `${__("{0} of {1} standard reports have data here.", [s.shown, s.total])} <button data-rp="allerp" data-v="1">${__("Show all")}</button> · <button data-rp="rescan">${__("Check again")}</button>`);
-		clearTimeout(this._rp_scan_t);
-		if (!s || !s.pending) return;
-		this._rp_scan_t = setTimeout(async () => {
-			if (this.screen !== "reports") return;
-			try {
-				this.apply_report_list(await this.call("reports.report_list", { all_erp: this._rp.all_erp }, false));
-			} catch (e) {
-				this.$root.find(".rp-rscan").html("");
-			}
-		}, 300);
-	},
-	// How wide the report list is, in pixels: the user drags its right edge and the browser remembers.
-	rail_width() {
-		const v = Number(this.rp_pref("rpos_railw", [272])[0]);
-		return Math.min(560, Math.max(200, v || 272));
-	},
-	rail_drag($c) {
-		const $wrap = $c.find(".rp-reports");
-		const set = (px) => {
-			const w = Math.min(560, Math.max(200, Math.round(px)));
-			$wrap[0].style.setProperty("--rp-rail", `${w}px`);
-			return w;
-		};
-		let w = this.rail_width();
-		const start = (ev) => {
-			// the list sits at the start edge: the left in English, the right in Arabic
-			const box = $wrap[0].getBoundingClientRect();
-			const rtl = getComputedStyle($wrap[0]).direction === "rtl";
-			const move = (e2) => {
-				const q = e2.touches ? e2.touches[0] : e2;
-				w = set(rtl ? box.right - q.clientX : q.clientX - box.left);
-				e2.preventDefault();
-			};
-			const stop = () => {
-				$(document).off(".rprailw");
-				$("body").removeClass("rp-resizing");
-				this.rp_pref("rpos_railw", [w], true);
-				this.report_hs();
-				if (this._report && this._report.report === this._rp.key) this.render_report(this._report);
-			};
-			$("body").addClass("rp-resizing");
-			$(document).on("mousemove.rprailw touchmove.rprailw", move).on("mouseup.rprailw touchend.rprailw", stop);
-			ev.preventDefault();
-		};
-		$c.on("mousedown touchstart", ".rp-railgrip", start);
-		$c.on("dblclick", ".rp-railgrip", () => {
-			w = set(272);
-			this.rp_pref("rpos_railw", [w], true);
-		});
-		// keyboard: the grip is focusable, arrows nudge it
-		$c.on("keydown", ".rp-railgrip", (e) => {
-			const step = e.key === "ArrowLeft" ? -16 : e.key === "ArrowRight" ? 16 : 0;
-			if (!step) return;
-			e.preventDefault();
-			w = set(w + step);
-			this.rp_pref("rpos_railw", [w], true);
-		});
 	},
 	// a small list kept in the browser (favourites, recently opened). Private mode just loses it.
 	rp_pref(key, value, write) {
@@ -1389,39 +1253,20 @@ window.RPOSBack = {
 			return value;
 		}
 	},
-	report_group_open(key) {
-		const v = this._rp.open[key];
-		return v === undefined ? key === this._rp.dept || key === "__fav" : v;
+	// the catalogue page a report belongs to: the one it was opened from, else its category ("erp" for ERPNext's own)
+	report_home() {
+		if (this._rp_from != null && this._rp_from_key === this._rp.key) return this._rp_from;
+		const r = (this._rp_list || []).find((x) => x.key === this._rp.key);
+		return r ? (r.source === "erpnext" || String(r.group).startsWith("erp_") ? "erp" : r.group) : "";
 	},
-	// the report list: search hits, or favourites, recent and every department, each one foldable
+	// the report on screen: its name is the page title, the back button names where it goes, the star shows if it is a favourite
 	report_nav() {
-		const all = this._rp_list || [];
-		const q = (this._rp.q || "").trim().toLowerCase();
-		const fav = this._rp.fav || [];
-		const item = (r, sub) => `<div class="rp-ritem ${r.key === this._rp.key ? "on" : ""}" data-rk="${esc(r.key)}" role="button" tabindex="0" title="${esc(r.desc || "")}">
-			<span class="t"><b>${esc(r.title)}</b>${r.is_new ? `<i class="nw">${__("New")}</i>` : ""}${sub ? `<small>${esc(sub)}</small>` : ""}</span>
-			<span class="st ${fav.includes(r.key) ? "on" : ""}" data-rfav="${esc(r.key)}" role="button" tabindex="-1" aria-label="${__("Favourite")}">${icon("star")}</span></div>`;
-		const sect = (key, title, items) => {
-			if (!items.length) return "";
-			const open = this.report_group_open(key);
-			return `<section class="rp-rgrp ${open ? "open" : ""}"><button class="h" data-rg="${esc(key)}" aria-expanded="${open}">${icon("chevron")}<span>${esc(title)}</span><i class="n">${items.length}</i></button>
-				<div class="b">${items.map((r) => item(r)).join("")}</div></section>`;
-		};
-		let html;
-		if (q) {
-			const hits = all.filter((r) => `${r.title} ${r.group_title || ""} ${r.desc || ""}`.toLowerCase().includes(q));
-			html = hits.length
-				? `<section class="rp-rgrp open"><div class="h static">${__("{0} matching reports", [hits.length])}</div><div class="b">${hits.map((r) => item(r, r.group_title)).join("")}</div></section>`
-				: `<p class="rp-rnone">${__("No report matches your search.")}</p>`;
-		} else {
-			const by = (k) => all.find((r) => r.key === k);
-			html = sect("__fav", __("Favourites"), fav.map(by).filter(Boolean))
-				+ sect("__recent", __("Recently opened"), (this._rp.recent || []).map(by).filter(Boolean).slice(0, 6))
-				+ (this._rp_groups || []).map((g) => sect(g.key, g.title, g.items)).join("");
-		}
-		this.$root.find(".rp-rtree").html(html);
-		const $on = this.$root.find(".rp-ritem.on").first();
-		if ($on.length) $on[0].scrollIntoView({ block: "nearest" });
+		const r = (this._rp_list || []).find((x) => x.key === this._rp.key);
+		const fav = (this._rp.fav || []).includes(this._rp.key);
+		const home = this.report_home();
+		this.$root.find(".rp-rback span").text(home === "fav" ? __("Favourite reports") : home === "erp" ? __("ERPNext reports") : home && r && home === r.group ? r.group_title : __("All reports"));
+		this.$root.find(".rp-rstar").toggleClass("on", fav).attr("aria-pressed", String(fav));
+		if (r) this.$root.find(".rp-head h1").text(r.title);
 		this.report_hs();
 	},
 	// the period row scrolls sideways when it does not fit (mostly on phones): arrows show only when there
@@ -1840,12 +1685,13 @@ window.RPOSBack = {
 	async go_settings() {
 		const $c = this.shell("settings", __("Settings"), this.outlet_sub());
 		const s = await this.call("backoffice.get_settings_admin", {}, false);
+		if (this.screen !== "settings") return; // the user went elsewhere while it loaded
 		const o = s.outlet;
 		const st = s.settings;
 		const chk = (cls, v, label) => `<label class="rp-check"><input type="checkbox" class="${cls}" ${v ? "checked" : ""}> ${label}</label>`;
 		const inp = (cls, v, label, type = "text", extra = "") => `<div class="rp-field"><label>${label}</label><input class="rp-input ${cls}" type="${type}" value="${esc(v == null ? "" : v)}" ${extra}></div>`;
 		$c.html(`<div class="rp-scroll rp-pad" style="flex:1"><div class="rp-setgrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:16px;align-items:start">
-			<div class="rp-card"><div class="rp-card-h"><h3>${icon("home")} ${__("Outlet")}</h3></div><div class="rp-card-b">
+			<div class="rp-card" data-skey="outlet"><div class="rp-card-h"><h3>${icon("home")} ${__("Outlet")}</h3></div><div class="rp-card-b">
 				${s.outlets.length > 1 ? `<div class="rp-field"><label>${__("Working in outlet")}</label><select class="rp-input s-outlet">${s.outlets.map((x) => `<option value="${esc(x.name)}" ${x.name === o.name ? "selected" : ""}>${esc(x.outlet_name)} (${esc(x.company)})</option>`).join("")}</select></div>` : ""}
 				<p class="rp-muted">${esc(o.outlet_name)} · ${esc(o.company)} · ${esc(o.currency)}</p>
 				${inp("s-ar ar", o.outlet_name_ar, __("Outlet name (Arabic)"))}
@@ -1856,18 +1702,18 @@ window.RPOSBack = {
 				<p class="rp-muted" style="margin-top:-6px;font-size:12px">${__("Used for prayer times in the reports. Leave empty for Riyadh.")}</p>
 				<div class="rp-field"><label>${__("Bill footer")}</label><textarea class="rp-input s-foot" rows="2">${esc(o.bill_footer || "")}</textarea></div>
 			</div></div>
-			<div class="rp-card"><div class="rp-card-h"><h3>${icon("receipt")} ${__("Billing and printing")}</h3></div><div class="rp-card-b">
+			<div class="rp-card" data-skey="billing"><div class="rp-card-h"><h3>${icon("receipt")} ${__("Billing and printing")}</h3></div><div class="rp-card-b">
 				<div class="rp-field"><label>${__("Receipt printer width")}</label><select class="rp-input s-pw"><option ${o.print_width === "80mm" ? "selected" : ""}>80mm</option><option ${o.print_width === "58mm" ? "selected" : ""}>58mm</option></select></div>
 				${chk("s-apk", o.auto_print_kot, __("Print kitchen tickets automatically"))}
 				${chk("s-clean", o.table_cleaning_after_payment, __("Mark table as Cleaning after payment"))}
 				${chk("s-round", o.disable_rounding, __("No rounding on bills (show halalas)"))}
 			</div></div>
-			<div class="rp-card"><div class="rp-card-h"><h3>${icon("lock")} ${__("POS rules")}</h3></div><div class="rp-card-b">
+			<div class="rp-card" data-skey="rules"><div class="rp-card-h"><h3>${icon("lock")} ${__("POS rules")}</h3></div><div class="rp-card-b">
 				${chk("s-shift", st.require_shift, __("Cashiers must open a shift before taking payments"))}
 				${chk("s-void", st.void_needs_manager_pin, __("Voiding a sent item needs manager approval"))}
 				${chk("s-reprint", st.reprint_needs_manager_pin, __("Reprinting a paid bill needs manager approval"))}
 				<div class="rp-grid2">${inp("s-maxd", st.max_discount_without_pin, __("Max discount % without approval"), "number", 'min="0" max="100"')}${inp("s-late", st.kot_delay_minutes, __("Kitchen ticket late after (min)"), "number", 'min="1"')}</div>
-				${chk("s-qr", st.qr_ordering, __("QR menu: guests can order from the table (print the codes in Masters > Table QR codes)"))}
+				${chk("s-qr", st.qr_ordering, __("QR menu: guests can order from the table (print the codes in Menu > Table QR codes)"))}
 				${chk("s-qracc", st.qr_orders_need_accept, __("Guest QR orders wait for staff to accept them"))}
 				${chk("s-loy", st.auto_enroll_loyalty, __("Named customers join the outlet's loyalty program automatically"))}
 				${chk("s-qc", st.qc_on_receipt, __("Quality check when receiving goods (temperature, days of life left, rejections)"))}
@@ -1877,7 +1723,7 @@ window.RPOSBack = {
 				<div class="rp-grid3">${inp("s-mqt", st.match_qty_tolerance || 0, __("Invoice quantity tolerance %"), "number", 'min="0" step="any"')}${inp("s-mrt", st.match_rate_tolerance || 0, __("Invoice price tolerance %"), "number", 'min="0" step="any"')}${inp("s-pap", st.price_alert_percent ?? 10, __("Price alert above recent average %"), "number", 'min="0" step="any"')}</div>` : ""}
 				${chk("s-fb", st.feedback_on_receipt, __("Print a feedback QR on paid receipts (guests rate their visit; 2 stars or less opens a complaint)"))}
 			</div></div>
-			<div class="rp-card"><div class="rp-card-h"><h3>${icon("truck")} ${__("Purchasing")}</h3></div><div class="rp-card-b">
+			<div class="rp-card" data-skey="purchasing"><div class="rp-card-h"><h3>${icon("truck")} ${__("Purchasing")}</h3></div><div class="rp-card-b">
 				${inp("s-pvat", o.purchase_tax_rate, __("Default purchase VAT %"), "number", 'min="0" step="any"')}
 				${chk("s-pr", o.post_purchase_receipt, __("Update stock when goods are received"))}
 				${chk("s-pi", o.post_purchase_invoice, __("Post the supplier's Purchase Invoice (payable and input VAT) with each receipt"))}
@@ -1885,32 +1731,32 @@ window.RPOSBack = {
 				${"auto_86_by_stock" in st ? `${chk("s-86", st.auto_86_by_stock, __("Show a dish as sold out when the store cannot make one more plate (from its recipe)"))}
 				${inp("s-86low", st.low_stock_plates, __("Warn on the POS when fewer plates are left than"), "number", 'min="0" step="1"')}` : ""}
 			</div></div>
-			${(window.RP_SETTINGS || []).filter((x) => x.key in st).map((x) => `<div class="rp-card"><div class="rp-card-h"><h3>${icon(x.icon || "sliders")} ${esc(x.title)}</h3></div><div class="rp-card-b">${x.html(st, inp, chk)}</div></div>`).join("")}
-			<div class="rp-card"><div class="rp-card-h"><h3>${icon("bag")} ${__("Delivery platforms")}</h3></div><div class="rp-card-b">
+			${(window.RP_SETTINGS || []).filter((x) => x.key in st).map((x) => `<div class="rp-card" data-skey="${esc(x.key)}"><div class="rp-card-h"><h3>${icon(x.icon || "sliders")} ${esc(x.title)}</h3></div><div class="rp-card-b">${x.html(st, inp, chk)}</div></div>`).join("")}
+			<div class="rp-card" data-skey="platforms"><div class="rp-card-h"><h3>${icon("bag")} ${__("Delivery platforms")}</h3></div><div class="rp-card-b">
 				<p class="rp-muted" style="margin-top:0">${__("Commission and fees per delivery platform.")}</p>
 				<datalist id="rp-plat-list">${(s.platform_candidates || []).map((x) => `<option value="${esc(x)}">`).join("")}</datalist>
 				<table class="rp-tbl s-plats"><thead><tr><th>${__("Platform (customer)")}</th><th class="r">${__("Commission %")}</th><th class="r">${__("Promo %")}</th><th class="r">${__("Fees / order")}</th><th></th></tr></thead><tbody></tbody></table>
 				<button class="rp-btn sm" data-st="addplat" style="margin-top:10px">${icon("plus")} ${__("Add platform")}</button>
 			</div></div>
-			<div class="rp-card"><div class="rp-card-h"><h3>${icon("users")} ${__("Workforce cost")}</h3></div><div class="rp-card-b">
+			<div class="rp-card" data-skey="workforce"><div class="rp-card-h"><h3>${icon("users")} ${__("Workforce cost")}</h3></div><div class="rp-card-b">
 				<p class="rp-muted" style="margin-top:0">${__("Employer rates used in labor cost reports.")}</p>
 				<div class="rp-grid2">${inp("s-gsa", st.gosi_saudi_percent, __("GOSI employer % (Saudi)"), "number", 'min="0" max="100" step="any"')}${inp("s-gex", st.gosi_expat_percent, __("GOSI employer % (expat)"), "number", 'min="0" max="100" step="any"')}</div>
 				${inp("s-levy", st.expat_levy, __("Expat levy per worker per month"), "number", 'min="0" step="any"')}
 			</div></div>
-			<div class="rp-card"><div class="rp-card-h"><h3>${icon("star")} ${__("Saudi restaurant setup")}</h3></div><div class="rp-card-b">
+			<div class="rp-card" data-skey="saudi"><div class="rp-card-h"><h3>${icon("star")} ${__("Saudi restaurant setup")}</h3></div><div class="rp-card-b">
 				<p class="rp-muted">${__("Creates the company, VAT, payment methods, menu, floors, suppliers and raw materials. Safe to run again.")}</p>
 				<p>${s.demo_setup_done ? `<span class="rp-badge ok">${__("Done")}</span>` : `<span class="rp-badge warn">${__("Not run yet")}</span>`}</p>
 				<button class="rp-btn" data-st="saudi">${icon("refresh")} ${__("Run Saudi setup")}</button><pre class="rp-log s-log" style="display:none;margin-top:12px"></pre>
 			</div></div>
-			<div class="rp-card"><div class="rp-card-h"><h3>${icon("chart")} ${__("Demo data")}</h3></div><div class="rp-card-b">
+			<div class="rp-card" data-skey="demo"><div class="rp-card-h"><h3>${icon("chart")} ${__("Demo data")}</h3></div><div class="rp-card-b">
 				<p class="rp-muted">${__("Adds 30 days of sample sales, tickets and purchases to this outlet. No invoices or accounting entries are created.")}</p>
 				<p class="s-demo-st rp-muted"></p>
 				<div class="rp-toolbar"><button class="rp-btn primary" data-st="demo-load">${icon("download")} ${__("Load demo data")}</button>
 				<button class="rp-btn danger" data-st="demo-clear">${icon("trash")} ${__("Remove demo data")}</button></div>
 			</div></div>
-			<div class="rp-card"><div class="rp-card-h"><h3>${icon("truck")} ${__("Online orders")}</h3></div><div class="rp-card-b rp-online-set"><p class="rp-muted">${__("Loading...")}</p></div></div>
-			<div class="rp-card"><div class="rp-card-h"><h3>${icon("clock")} ${__("Reservations (Eat App)")}</h3></div><div class="rp-card-b rp-eatapp-set"><p class="rp-muted">${__("Loading...")}</p></div></div>
-			<div class="rp-card"><div class="rp-card-h"><h3>${icon("moon")} ${__("Prayer times: dip and bounce")}</h3></div><div class="rp-card-b">
+			<div class="rp-card" data-skey="online"><div class="rp-card-h"><h3>${icon("truck")} ${__("Online orders")}</h3></div><div class="rp-card-b rp-online-set"><p class="rp-muted">${__("Loading...")}</p></div></div>
+			<div class="rp-card" data-skey="eatapp"><div class="rp-card-h"><h3>${icon("clock")} ${__("Reservations (Eat App)")}</h3></div><div class="rp-card-b rp-eatapp-set"><p class="rp-muted">${__("Loading...")}</p></div></div>
+			<div class="rp-card" data-skey="prayer"><div class="rp-card-h"><h3>${icon("moon")} ${__("Prayer times: dip and bounce")}</h3></div><div class="rp-card-b">
 				<p class="rp-muted">${__("Umm al-Qura times for this outlet's location, cached for offline use.")}</p>
 				${chk("s-pa", st.prayer_automation == null ? 1 : st.prayer_automation, __("Prayer-time automation"))}
 				<div class="rp-grid3">${inp("s-ppre", st.pre_prayer_minutes || 15, __("Prep mode before adhan (min)"), "number", 'min="0"')}${inp("s-pwin", st.prayer_window_minutes || 20, __("Prayer window after adhan (min)"), "number", 'min="5"')}${inp("s-pbn", st.bounce_minutes || 25, __("Rush after prayer (min)"), "number", 'min="0"')}</div>

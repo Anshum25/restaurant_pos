@@ -14,7 +14,6 @@ window.RPOSImport = {
 	},
 	a_import_open(d) {
 		this._imp_open = d.m;
-		this._flow = null;
 		this.go_masters("import");
 	},
 	import_download(method, args) {
@@ -244,7 +243,6 @@ window.RPOSImport = {
 			<div class="imp-foot">${failed ? `<button class="rp-btn" data-imp="problems">${icon("download")} ${__("Lines to correct")}</button>` : ""}<span class="grow"></span>
 				<button class="rp-btn primary" data-imp="home">${__("Back to Import data")}</button></div>`);
 		await this.load_boot(true);
-		this.masters_counts();
 	},
 };
 })();

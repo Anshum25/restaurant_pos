@@ -211,7 +211,7 @@ window.RPOSOffline = {
 			this.offline_store(this.offline_tickets().filter((t) => !done.has(t.client_id)));
 			const look = res.filter((r) => r.status !== "Synced");
 			LS.set("last_sync", { at: Date.now(), sent: res.length, look: look.length });
-			this.toast(look.length ? __("{0} offline ticket(s) sent; {1} need a manager's look (Masters > Offline tickets)", [res.length, look.length])
+			this.toast(look.length ? __("{0} offline ticket(s) sent; {1} need a manager's look (Management > Offline tickets)", [res.length, look.length])
 				: __("{0} offline ticket(s) sent to the server", [res.length]));
 			if (this._ot && done.has(this._ot.client_id)) this.ot_new();
 			if (this._ot_open) this.ot_render();

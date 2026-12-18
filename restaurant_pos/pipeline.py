@@ -4,8 +4,8 @@
     Selling (daily) Open shift > Take order > Kitchen ticket > Bill & payment > Close the day
     Buying & stock  Material request > Purchase order > Receive goods > Supplier invoice > Stock count
 
-The steps, their texts and the screens they open live in public/js/rpos_flow.js. This file only answers "how far is
-it": one row per step key, read with cheap counts. A step without a row here (the reports) is a plain link.
+The Workflow screen that showed these steps was removed from the POS (every screen is in the sidebar); the API is
+kept for the tests and other callers. It answers "how far is it": one row per step key, read with cheap counts. A step without a row here (the reports) is a plain link.
 Everything left out of the flow (coupons, delivery zones, recipes, campaigns, bank ...) is still in the sidebar.
 
 state  done       set up, or nothing left to do

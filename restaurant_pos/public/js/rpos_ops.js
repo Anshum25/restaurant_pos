@@ -343,13 +343,11 @@ window.RPOSOps = {
 					`<div class="acts"><button class="rp-btn sm" data-a="nav" data-s="floor">${icon("layout")} ${__("Open")}</button></div>`)}
 				${card(__("Decisions for today"), __("What needs attention now"), d.decisions.length ? d.decisions.map((x) => `<div class="rp-dec"><span class="ic ${x.tone}">${icon(x.icon)}</span><div class="grow"><b>${esc(x.title)}</b><small>${esc(x.detail)}</small></div>
 					<button class="rp-btn sm" data-a="nav" data-s="${esc(x.action)}">${esc(x.label)} ${icon("chevron")}</button></div>`).join("") : `<div class="rp-empty">${icon("check")}${__("All good. Nothing needs your attention right now.")}</div>`)}
-				<div class="rp-dcol">
-					${card(__("Sales by channel"), __("Today so far"), `<div class="rp-card-b">${d.channels.map((c) => `<div class="rp-hbar"><span class="l">${esc(__(c.label))}</span><span class="t"><i style="width:${(c.net / ch_max) * 100}%;background:${ch_col[c.label] || "var(--data-1, var(--rp-brand))"}"></i></span><b class="rp-num">${this.fmt0(c.net)}</b></div>`).join("") || empty(__("No sales yet today"))}</div>`)}
-					${card(__("Payment mix"), __("Today so far"), `<div class="rp-card-b">${m.payments.length ? `<div class="rp-stack">${m.payments.map((x, i) => `<i style="width:${(x.amount / pay_total) * 100}%;background:${pay_cols[i % pay_cols.length]}" title="${esc(x.label)}"></i>`).join("")}</div>
-						${m.payments.map((x, i) => `<div class="rp-kvrow"><span><i class="rp-sw" style="background:${pay_cols[i % pay_cols.length]}"></i>${esc(x.label)}</span><b>${this.fmt0(x.amount)} <small class="rp-muted">${format_number((x.amount / pay_total) * 100, null, 0)}%</small></b></div>`).join("")}` : empty(__("No payments yet today"))}</div>`)}
-				</div>
+				${card(__("Sales by channel"), __("Today so far"), `<div class="rp-card-b">${d.channels.map((c) => `<div class="rp-hbar"><span class="l">${esc(__(c.label))}</span><span class="t"><i style="width:${(c.net / ch_max) * 100}%;background:${ch_col[c.label] || "var(--data-1, var(--rp-brand))"}"></i></span><b class="rp-num">${this.fmt0(c.net)}</b></div>`).join("") || empty(__("No sales yet today"))}</div>`)}
 			</div>
 			<div class="rp-dgrid4">
+				${card(__("Payment mix"), __("Today so far"), `<div class="rp-card-b">${m.payments.length ? `<div class="rp-stack">${m.payments.map((x, i) => `<i style="width:${(x.amount / pay_total) * 100}%;background:${pay_cols[i % pay_cols.length]}" title="${esc(x.label)}"></i>`).join("")}</div>
+						${m.payments.map((x, i) => `<div class="rp-kvrow"><span><i class="rp-sw" style="background:${pay_cols[i % pay_cols.length]}"></i>${esc(x.label)}</span><b>${this.fmt0(x.amount)} <small class="rp-muted">${format_number((x.amount / pay_total) * 100, null, 0)}%</small></b></div>`).join("")}` : empty(__("No payments yet today"))}</div>`)}
 				${card(__("Top dishes today"), "", `<div class="rp-card-b">${d.top.map((t, i) => `<div class="rp-kvrow"><span><span class="rp-rank">${i + 1}</span>${esc(t.name)}</span><b>${format_number(t.qty, null, 0)}</b></div>`).join("") || empty(__("No sales yet today"))}</div>`)}
 				${card(__("Staff today"), __("Sales by waiter"), `<div class="rp-card-b">${m.staff.map((x, i) => `<div class="rp-kvrow"><span><span class="rp-rank">${i + 1}</span>${esc(x.name)}</span><b>${this.fmt0(x.net)} <small class="rp-muted">${x.bills}</small></b></div>`).join("") || empty(__("No sales yet today"))}</div>`)}
 				${card(__("Kitchen speed"), __("Average minutes to ready, today"), `<div class="rp-card-b">${m.kitchen.map((x) => `<div class="rp-kvrow"><span>${esc(x.station)}</span><b class="${x.mins > (this.boot.settings.kot_delay_minutes || 15) ? "rp-bad" : ""}">${format_number(x.mins || 0, null, 0)} ${__("min")} <small class="rp-muted">${x.n}</small></b></div>`).join("") || empty(__("No tickets ready yet today"))}</div>`)}
@@ -705,67 +703,54 @@ window.RPOSOps = {
 		});
 	},
 
-	// ================================================================== settings: section list + one form at a time
+	// ================================================================== settings: one section at a time, picked in the sidebar
+	// Each card carries data-skey (go_settings), the key of its "settings:<key>" sidebar entry in rpos.js; cards from
+	// window.RP_SETTINGS use their own key. Titles are translated, so they are never matched.
+	// The form is still one form: Save stores every section.
 	enhance_settings($c) {
 		const $grid = $c.find(".rp-setgrid");
 		if (!$grid.length) return;
-		const meta = [ // [title starts with, group, description]
-			["Outlet", __("Restaurant"), __("Name, address, VAT number, location")],
-			["Billing", __("Restaurant"), __("Receipt printer and bill rules")],
-			["POS rules", __("Restaurant"), __("Shifts, approvals, kitchen timing")],
-			["Prayer", __("Operations"), __("Prep mode, held delivery, rush")],
-			["Purchasing", __("Operations"), __("Purchase VAT and stock updates")],
-			["Delivery", __("Operations"), __("Platform commission and promo terms")],
-			["Workforce", __("Operations"), __("GOSI and expat levy rates")],
-			["Saudi", __("Setup"), __("Company, VAT, menu, floors")],
-			["Demo", __("Setup"), __("Sample data for client demos")],
-			["Online orders", __("Operations"), __("HungerStation, Jahez, Keeta via Deliverect or Grubtech")],
-			["Reservations", __("Operations"), __("Eat App and Wddk bookings, table sync")],
-		];
-		const cards = $grid.children(".rp-card").toArray().map((el, i) => {
-			const $h = $(el).find(".rp-card-h h3").first();
-			const title = $h.text().trim();
-			const m = meta.find(([k]) => title.startsWith(k)) || ["", __("Other"), ""];
-			return { el, i, title, ic: $h.find("svg").prop("outerHTML") || icon("sliders"), group: m[1], desc: m[2] };
+		const desc = {
+			outlet: __("Name, address, VAT number, location"), billing: __("Receipt printer and bill rules"), rules: __("Shifts, approvals, kitchen timing"),
+			prayer: __("Prep mode, held delivery, rush"), purchasing: __("Purchase VAT and stock updates"), platforms: __("Platform commission and promo terms"),
+			workforce: __("GOSI and expat levy rates"), saudi: __("Company, VAT, menu, floors"), demo: __("Sample data for client demos"),
+			online: __("HungerStation, Jahez, Keeta via Deliverect or Grubtech"), eatapp: __("Eat App and Wddk bookings, table sync"),
+		};
+		const cards = $grid.children(".rp-card").toArray().map((el) => {
+			const key = el.dataset.skey || $(el).find(".rp-card-h h3").first().text().trim();
+			return { el, key, title: $(el).find(".rp-card-h h3").first().text().trim(), desc: desc[key] || "" };
 		});
-		const groups = [...new Set(cards.map((c) => c.group))];
 		const $scroll = $grid.parent();
 		const $save = $scroll.children().last();
-		const $wrap = $(`<div class="rp-msplit rp-setwrap"><aside class="rp-msub">
-			<div class="rp-msub-h"><span class="ic">${icon("sliders")}</span><span><b>${__("Settings")}</b><small>${esc(this.boot.outlet.outlet_name)}</small></span></div>
-			${groups.map((g) => `<div class="rp-msub-g">${esc(g)}</div>${cards.filter((c) => c.group === g).map((c) => `<button class="rp-msub-i" data-sec="${c.i}"><span class="ic">${c.ic}</span>
-				<span class="grow"><b>${esc(c.title)}</b><small>${esc(c.desc)}</small></span>${icon("chevron", "chev")}</button>`).join("")}`).join("")}
-			</aside><section class="rp-setpane"><div class="rp-setbody"></div><div class="rp-setsave"><span class="rp-muted">${__("Changes apply to this outlet after you save.")}</span></div></section></div>`);
+		const $wrap = $(`<section class="rp-setpane" style="flex:1"><div class="rp-setbody"></div><div class="rp-setsave"><span class="rp-muted">${__("Changes apply to this outlet after you save.")}</span></div></section>`);
 		cards.forEach((c) => {
-			$(c.el).attr("data-sec", c.i).find(".rp-card-h").append(c.desc ? `<small class="rp-muted rp-sec-desc">${esc(c.desc)}</small>` : "");
+			$(c.el).attr("data-skey", c.key);
 			$wrap.find(".rp-setbody").append(c.el);
 		});
 		$wrap.find(".rp-setsave").append($save.find("[data-st=save]"));
 		$scroll.replaceWith($wrap);
-		const show = (i) => {
-			this._set_sec = i;
-			$wrap.find(".rp-msub-i").each((n, el) => { el.classList.toggle("on", Number(el.dataset.sec) === i); });
-			$wrap.find(".rp-setbody > .rp-card").each((n, el) => $(el).toggle(Number(el.dataset.sec) === i));
-			$wrap.find(".rp-setbody").scrollTop(0);
-		};
-		$wrap.on("click", ".rp-msub-i", (e) => show(Number(e.currentTarget.dataset.sec)));
-		show(cards.some((c) => c.i === this._set_sec) ? this._set_sec : 0);
+		const c = cards.find((x) => x.key === this._set_key) || cards[0];
+		if (!c) return;
+		this._set_key = c.key;
+		$wrap.find(".rp-setbody > .rp-card").each((n, el) => $(el).toggle(el.dataset.skey === c.key));
+		this.$root.find(".rp-head h1").text(c.title);
+		this.$root.find(".rp-head .sub").text(c.desc || this.boot.outlet.outlet_name);
+		this.render_side();
 	},
 
-	// ================================================================== masters (main menus on the left, their sub-menus as tabs)
+	// ================================================================== masters (one list per sidebar entry)
 	// Only what the main sidebar does not already open: dishes (Menu), floors & tables, suppliers and raw materials
 	// (Purchasing) are not listed here. Menus follow ERPNext's modules; the tabs of a menu are in the order of work.
-	// "@..." in a chain is a sidebar screen: not a tab here, but a step of Previous / Next (see master_stages, rpos_flow.js).
 	master_groups() {
 		return [
 			["company", "home", __("Company"), __("Branches, staff logins, printers"), ["branches", "users", "printers", "import", "mdchanges"]],
-			["menu", "book", __("Menu"), __("What dishes are built from"), ["stations", "categories", "modifiers", "@dishes"]],
-			["selling", "bag", __("Selling"), __("Payment, discounts, delivery areas"), ["@floors", "qr", "payments", "reasons", "dzones", "offline"]],
+			["menu", "book", __("Menu"), __("What dishes are built from"), ["stations", "categories", "modifiers"]],
+			["selling", "bag", __("Selling"), __("Payment, discounts, delivery areas"), ["qr", "payments", "reasons", "dzones", "offline"]],
 			["customers", "star", __("Customers"), __("Loyalty, offers, feedback"), ["customers", "coupons", "campaigns", "feedback"]],
-			["buying", "truck", __("Buying"), __("Approvals, quotations, invoices"), ["proccontrols", "@suppliers", "templates", "@requests", "quotes", "@orders", "supinvoices"]],
-			["stock", "package", __("Stock"), __("Expiry, wastage, staff meals"), ["@materials", "stockuse", "lots", "wastage", "issues", "@stockcount"]],
+			["buying", "truck", __("Buying"), __("Approvals, quotations, invoices"), ["proccontrols", "templates", "quotes", "supinvoices"]],
+			["stock", "package", __("Stock"), __("Expiry, wastage, staff meals"), ["stockuse", "lots", "wastage", "issues"]],
 			["staff", "users", __("Staff & equipment"), __("Roster, attendance, maintenance"), ["cktemplates", "roster", "attendance", "leave", "equipment", "maintenance", "incidents"]],
-			["accounts", "receipt", __("Accounts"), __("Opening balance to month-end"), ["opening", "obudgets", "cardpay", "platforms", "bank", "@dayend", "monthend"]],
+			["accounts", "receipt", __("Accounts"), __("Opening balance to month-end"), ["opening", "obudgets", "cardpay", "platforms", "bank", "monthend"]],
 			["outlets", "layers", __("Head office"), __("Only for several branches"), ["hierarchy", "publications", "omenu", "centralbuy", "transfers"]],
 		];
 	},
@@ -812,30 +797,18 @@ window.RPOSOps = {
 		return groups.map(([key, ic, title, desc, chain]) => [title, chain.map((k) => items.find((x) => x[0] === k)).filter(Boolean), key, ic, desc])
 			.filter(([, list]) => list.length);
 	},
+	// every Masters list has its own sidebar entry: the page shows that one list, with no menu or tabs of its own
 	async go_masters(key) {
-		const nav = this.masters_nav();
-		const keys = nav.flatMap(([, items]) => items).map((x) => x[0]);
-		const open = [key, this._mkey].find((k) => keys.includes(k)) || keys[0];
-		if (!this._flow) this.flow_master(open); // before shell(), which draws the step bar
-		const $c = this.shell("masters", __("Masters"), __("Master data for {0}", [this.boot.outlet.outlet_name]));
-		$c.html(`<div class="rp-msplit"><aside class="rp-msub">
-			<div class="rp-msub-h"><span class="ic">${icon("grid")}</span><span><b>${__("Master data")}</b><small>${__("Configuration & staff")}</small></span></div>
-			${nav.map(([g, , gk, gic, gd]) => `<button class="rp-msub-i" data-mg="${gk}"><span class="ic">${icon(gic)}</span>
-				<span class="grow"><b>${esc(g)}</b><small>${esc(gd)}</small></span>${icon("chevron", "chev")}</button>`).join("")}
-			</aside><section class="rp-mpane"></section></div>`);
-		const go = (k) => {
-			this.flow_master(k);
-			this.open_master(k);
-		};
-		// a menu opens on the tab used last in it
-		$c.on("click", "[data-mg]", (e) => {
-			const menu = nav.find((x) => x[2] === e.currentTarget.dataset.mg);
-			const last = (this._mtab || {})[menu[2]];
-			go(menu[1].some((x) => x[0] === last) ? last : menu[1][0][0]);
-		});
-		$c.on("click", "[data-mk]", (e) => go(e.currentTarget.dataset.mk));
-		this.open_master(open);
-		this.masters_counts();
+		const items = this.masters_nav().flatMap(([, list]) => list);
+		const open = [key, this._mkey].find((k) => items.some((x) => x[0] === k)) || (items[0] && items[0][0]);
+		const item = items.find((x) => x[0] === open);
+		this.shell("masters", item ? this.master_title(item) : __("Masters"), item ? esc(item[3]) : "", item ? this.import_button(open) : "");
+		if (item) this.open_master(open);
+	},
+	// the page is called what its sidebar entry is called
+	master_title(item) {
+		const leaf = (window.RP_SCREENS ? window.RP_SCREENS() : []).find((x) => x[0] === `masters:${item[0]}` || x[0] === item[0]);
+		return leaf ? leaf[1] : item[2];
 	},
 	masters_counts() {
 		this.call("backoffice.get_masters_summary", {}, false).then((r) => {
@@ -849,22 +822,15 @@ window.RPOSOps = {
 		else fallback();
 	},
 	open_master(key) {
-		const menu = this.masters_nav().find(([, items]) => items.some((x) => x[0] === key));
-		if (!menu) return;
-		const [title, tabs, mk] = menu;
+		const item = this.masters_nav().flatMap(([, list]) => list).find((x) => x[0] === key);
+		if (!item) return;
+		this.$root.find(".rp-head h1").text(this.master_title(item));
+		this.$root.find(".rp-head .sub").text(item[3]);
 		this._mkey = key;
-		this._mtab = { ...this._mtab, [mk]: key };
 		this.render_side(); // the sidebar marks the list that is open
-		const item = tabs.find((x) => x[0] === key);
-		const cnt = this._mcnt || {};
-		this.$root.find(".rp-msub-i").each((i, el) => { el.classList.toggle("on", el.dataset.mg === mk); });
 		// a fresh element every time, so handlers from the previous list never stack up
-		const $pane = this.$root.find(".rp-mpane");
-		$pane.html(`<div class="rp-mpane-h"><b>${esc(title)}</b><small>${esc(item[3])}</small><span class="grow"></span>${this.import_button(key)}</div>
-			<div class="rp-mtabs" role="tablist">${tabs.map(([k, , t, d]) => `<button role="tab" aria-selected="${k === key}" data-mk="${k}" title="${esc(d)}">${t}<span class="cnt" data-cnt="${k}">${cnt[k] ?? ""}</span></button>`).join("")}</div>`);
-		const tab = $pane.find('[aria-selected="true"]')[0];
-		if (tab) tab.parentNode.scrollLeft = tab.offsetLeft - tab.parentNode.offsetLeft - 40; // a phone shows only some of the tabs
-		const $body = $(`<div class="rp-mpane-b"></div>`).appendTo($pane);
+		const $body = $(`<div class="rp-mpane-b"></div>`);
+		this.$root.find(".rp-content").empty().append($body);
 		const fn = {
 			users: () => this.go_users($body),
 			categories: () => this.master_categories($body),

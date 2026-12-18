@@ -211,7 +211,7 @@ window.RPOSKsa = {
 			<div class="rp-card"><div class="rp-card-h"><h3>${__("GOSI and end-of-service accrual")}</h3><div class="acts"><input type="month" class="rp-input me-month" value="${ym}" style="width:auto"></div></div>
 				<table class="rp-tbl"><thead><tr><th>${__("Staff")}</th><th class="r">${__("Monthly wage")}</th><th class="r">${__("Years")}</th><th class="r">${__("GOSI (employer)")}</th><th class="r">${__("End of service")}</th></tr></thead><tbody>
 				${pr.lines.map((l) => `<tr><td>${esc(l.name)}</td><td class="r">${this.fmt(l.wage)}</td><td class="r">${l.years}</td><td class="r">${this.fmt(l.gosi)}</td><td class="r">${this.fmt(l.eosb)}</td></tr>`).join("")
-					|| `<tr><td colspan="5" class="rp-empty">${__("No staff with a monthly wage. Set wages on Masters > Users.")}</td></tr>`}
+					|| `<tr><td colspan="5" class="rp-empty">${__("No staff with a monthly wage. Set wages on Management > Users & staff.")}</td></tr>`}
 				<tr class="pl-t"><td colspan="3">${__("Total")}</td><td class="r">${this.fmt(pr.gosi)}</td><td class="r">${this.fmt(pr.eosb)}</td></tr></tbody></table>
 				<div class="rp-card-b">${pr.posted ? `<span class="rp-badge ok">${icon("check")} ${__("Posted")} ${esc(pr.posted)}</span>`
 					: `<button class="rp-btn primary" data-me="payroll" ${pr.lines.length ? "" : "disabled"}>${__("Post accrual for {0}", [ym])}</button>`}

@@ -676,7 +676,7 @@ def _previous_open(o, day):
 # Checks for the Day end screen: check name -> where its "Look" button goes ("m:" = a Masters screen). Checks that the
 # screen already has (open orders, shifts, cash variance, recipe stock) are left out.
 DAY_END_GO = {
-	"Discount share": "reports", "Petty cash posted": "cashbook", "Terminal batch matched": "m:cardpay", "Online payments settled": "m:cardpay",
+	"Discount share": "reports:discounts", "Petty cash posted": "cashbook", "Terminal batch matched": "m:cardpay", "Online payments settled": "m:cardpay",
 	"Messages to platforms": "m:platforms", "Stock counts approved": "stockcount", "No negative stock": "m:stockuse",
 	"Expired stock written off": "m:lots", "Deliveries on time": "purchasing", "Received goods invoiced": "purchasing",
 	"Supplier invoices decided": "m:supinvoices", "Bills posted to accounts": "bills", "Bank lines matched": "m:bank",

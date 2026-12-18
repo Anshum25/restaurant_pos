@@ -207,7 +207,7 @@ window.RP_SETTINGS.push({
 		${inp("s-wf", (st.web_open_from || "").slice(0, 5), __("Website orders from"), "time")}${inp("s-wu", (st.web_open_to || "").slice(0, 5), __("Website orders until"), "time")}</div>
 		${chk("s-ko", st.kiosk_ordering, __("Self-order kiosk (/kiosk): guests order on a screen and pay at the counter"))}
 		<div class="rp-grid2">${inp("s-ki", st.kiosk_idle_seconds ?? 90, __("Kiosk back to start after (seconds idle)"), "number", 'min="20"')}</div>
-		<p class="rp-muted">${__("Links: Masters > Company > Printers & display > Website & kiosk links.")}</p>`,
+		<p class="rp-muted">${__("Links: Management > Printers & display > Website & kiosk links.")}</p>`,
 	read: (c, v) => ({ web_ordering: c(".s-wo"), web_order_types: v(".s-wt"), web_payment: v(".s-wp"), web_needs_accept: c(".s-wa"), web_lead_minutes: v(".s-wl"),
 		web_max_orders_15min: v(".s-wm"), web_open_from: v(".s-wf") || null, web_open_to: v(".s-wu") || null, kiosk_ordering: c(".s-ko"), kiosk_idle_seconds: v(".s-ki") }),
 });

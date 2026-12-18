@@ -637,7 +637,7 @@ window.RPOSOffice = {
 			<div><div class="of-k">${__("Stock worth")}</div><div class="of-big">${this.fmt(r.worth)}</div></div>
 			<div class="of-kv" style="margin:0"><div><span>${__("Items in stock")}</span><b class="of-num">${int(r.items_in_stock)}</b></div></div>
 			<div class="btns"><button type="button" class="rp-btn sm" data-a="nav" data-s="stockcount">${icon("layers")} ${__("Count stock")}</button>
-			<button type="button" class="rp-btn sm" data-a="nav" data-s="reports">${icon("chart")} ${__("Stock reports")}</button></div></div>`);
+			<button type="button" class="rp-btn sm" data-a="nav" data-s="reportlist" data-k="inventory">${icon("chart")} ${__("Stock reports")}</button></div></div>`);
 		const low = arr(r.low).filter(Boolean);
 		const q = (v) => this.num(v, num(v) % 1 ? 2 : 0);
 		const low_card = card("alert", __("Low stock alert"), low.length

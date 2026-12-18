@@ -16,9 +16,12 @@ const ST_CLS = { Draft: "", "Pending Approval": "warn", Approved: "ok", Rejected
 
 window.RPOSInv = {
 	// ================================================================== stock count
-	// every material or one category, blind if wanted, with its own approval limit: opened from the Stock count screen
+	// every material or one category, blind if wanted, with its own approval limit: its own sidebar entry under Inventory
 	a_full_counts() {
-		const $h = this.daily_shell("stockcount", __("Full stock counts"), `<button class="rp-btn" data-a="nav" data-s="stockcount">${icon("back")} ${__("Daily count")}</button>`).parent();
+		this.a_nav({ s: "fullcounts" });
+	},
+	go_fullcounts() {
+		const $h = this.daily_shell("fullcounts", __("Full stock counts")).parent();
 		const $b = $(`<div style="display:flex;flex-direction:column;flex:1;min-height:0"></div>`);
 		$h.empty().append($b);
 		this.draw_full_counts($b);

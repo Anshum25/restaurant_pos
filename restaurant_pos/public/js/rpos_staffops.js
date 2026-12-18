@@ -23,7 +23,6 @@ function style_once() {
 	const st = document.createElement("style");
 	st.id = "rp-ops9-css";
 	st.textContent = `
-		.rp-o9-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-block-end: 12px; }
 		.rp-o9-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
 		.rp-o9-card { border: 1px solid var(--rp-line); border-radius: var(--radius-md); padding: 12px; background: var(--rp-card); cursor: pointer; }
 		.rp-o9-card.over { box-shadow: inset 3px 0 0 var(--rp-red); }
@@ -84,11 +83,10 @@ window.RPOSStaffOps = {
 		style_once();
 		this.order = null;
 		this._o9_tab = tab || this._o9_tab || "checklists";
-		const $c = this.shell("tasks", __("Tasks & time clock"), this.boot.outlet.outlet_name);
-		const tabs = [["checklists", "clipboard", __("Checklists")], ["clock", "clock", __("Time clock")], ["problem", "alert", __("Report a problem")],
-			["incident", "flame", __("Incident")], ["mine", "user", __("My shifts & leave")]];
-		$c.html(`<div class="rp-scroll rp-pad" style="flex:1"><div class="rp-o9-tabs">${tabs.map(([k, ic, l]) => `<button class="rp-btn ${k === this._o9_tab ? "primary" : ""}" data-t="${k}">${icon(ic)} ${l}</button>`).join("")}</div><div class="rp-o9"></div></div>`);
-		$c.on("click", "[data-t]", (e) => this.go_tasks(e.currentTarget.dataset.t));
+		// one page per sidebar entry under Staff: no tabs on the page itself
+		const title = { checklists: __("Checklists"), clock: __("Time clock"), problem: __("Report a problem"), incident: __("Report an incident"), mine: __("My shifts & leave") }[this._o9_tab] || __("Tasks");
+		const $c = this.shell("tasks", title, this.boot.outlet.outlet_name);
+		$c.html(`<div class="rp-scroll rp-pad" style="flex:1"><div class="rp-o9"></div></div>`);
 		await this.load_tasks();
 	},
 
@@ -112,7 +110,7 @@ window.RPOSStaffOps = {
 			<small class="rp-muted">${esc(__(r.kind || ""))}${r.due_at ? ` · ${__("due {0}", [hm(r.due_at)])}` : ""}${r.overdue ? ` · <b>${__("overdue")}</b>` : ""}</small>
 			${r.completed_at ? `<div><small>${esc(r.completed_by_name || "")} ${hm(r.completed_at)}${r.late ? ` · ${__("late")}` : ""} · ${Number(r.score) || 0}%${r.issues ? ` · ${__("{0} issue(s)", [r.issues])}` : ""}</small></div>` : ""}
 			${r.needs_verification && r.completed_at ? `<div><small>${r.verified_by ? `${icon("check")} ${__("verified")}` : __("waiting for manager check")}</small></div>` : ""}</div>`).join("")}</div>`
-			: `<p class="rp-muted">${__("No checklists due today.")} ${d.is_manager ? __("Set them up in Masters > Staff & equipment > Checklists.") : ""}</p>`);
+			: `<p class="rp-muted">${__("No checklists due today.")} ${d.is_manager ? __("Set them up in Staff & equipment > Checklist templates.") : ""}</p>`);
 		$w.on("click", "[data-run]", (e) => this.o9_run(e.currentTarget.dataset.run, d.is_manager));
 	},
 
@@ -187,7 +185,7 @@ window.RPOSStaffOps = {
 			<div class="rp-field"><label>${__("Photo")}</label><input type="file" class="f-ph" accept="image/*" capture="environment"></div>
 			<label class="rp-check"><input type="checkbox" class="f-oos"> ${__("Out of use: do not use it")}</label>
 			<div style="margin-top:10px"><button class="rp-btn primary" data-go>${icon("send")} ${__("Report")}</button></div>`
-			: `<p class="rp-muted">${__("No equipment registered yet. A manager adds it in Masters > Staff & equipment > Equipment.")}</p>`}</div>
+			: `<p class="rp-muted">${__("No equipment registered yet. A manager adds it in Staff & equipment > Equipment.")}</p>`}</div>
 			<h4>${__("Open jobs")}</h4>${open.length ? `<table class="rp-tbl"><tbody>${open.map((j) => `<tr><td><b>${esc(j.equipment_name || j.equipment)}</b><br><small>${esc(j.issue)}</small></td><td>${badge(j.priority)}</td><td>${badge(j.status)}</td><td><small>${esc(j.reported_by_name || "")} ${this.d_dt ? this.d_dt(j.reported_on) : esc(j.reported_on)}</small></td></tr>`).join("")}</tbody></table>` : `<p class="rp-muted">${__("Nothing open.")}</p>`}`);
 		$w.on("click", "[data-go]", async () => {
 			await this.call("staffops.report_issue", { equipment: $w.find(".f-e").val(), issue: $w.find(".f-i").val(), priority: $w.find(".f-pr").val(),

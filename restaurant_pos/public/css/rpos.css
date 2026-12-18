@@ -743,7 +743,8 @@ body.rp-resizing * { cursor: col-resize !important; }
 .rp-kstrip span { font-size: 12px; color: var(--rp-muted); }
 .rp-kstrip span.up { color: var(--rp-free); }
 .rp-kstrip span.down { color: var(--rp-red); }
-.rp-dgrid { display: grid; grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+/* rows of two: a wide card and a narrow one, the same height so no gap opens under the shorter one */
+.rp-dgrid { display: grid; grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr); gap: 16px; align-items: stretch; }
 .rp-dcol { display: flex; flex-direction: column; gap: 16px; }
 .rp-card-h small { display: block; }
 .rp-chart { width: 100%; height: auto; max-height: 280px; display: block; }
@@ -868,7 +869,8 @@ body.rp-resizing * { cursor: col-resize !important; }
 .rp-minis b { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .rp-minis > div > span:last-child { min-width: 0; }
 .rp-dgrid { margin-bottom: 16px; }
-.rp-dgrid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; align-items: start; }
+.rp-dgrid4 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; align-items: stretch; }
+.rp-dgrid > .rp-card, .rp-dgrid4 > .rp-card { min-width: 0; }
 .rp-trend { display: flex; align-items: flex-end; gap: 6px; height: 190px; padding-top: 18px; }
 .rp-trend .c { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; min-width: 0; }
 .rp-trend .c i { width: 100%; max-width: 38px; border-radius: 5px 5px 0 0; background: color-mix(in srgb, var(--rp-brand) 55%, white); min-height: 2px; }
@@ -887,8 +889,10 @@ body.rp-resizing * { cursor: col-resize !important; }
 .rp-lowrow i { display: block; height: 6px; border-radius: 3px; background: var(--rp-sunk); overflow: hidden; }
 .rp-lowrow em { display: block; height: 100%; background: var(--rp-red); }
 .rp-events { display: grid; grid-template-columns: repeat(2, 1fr); }
-@media (max-width: 1300px) { .rp-minis { grid-template-columns: repeat(3, 1fr); } .rp-dgrid4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 900px) { .rp-dgrid4, .rp-events { grid-template-columns: 1fr; } .rp-dash-top { flex-direction: column; } }
+/* five cards: 3 + 2 (the two wider) on laptops, 2 + 2 + 1 (the last full width) on small screens: never an empty slot */
+@media (max-width: 1600px) { .rp-dgrid4 { grid-template-columns: repeat(6, minmax(0, 1fr)); } .rp-dgrid4 > .rp-card { grid-column: span 2; } .rp-dgrid4 > .rp-card:nth-child(n + 4) { grid-column: span 3; } }
+@media (max-width: 1300px) { .rp-minis { grid-template-columns: repeat(3, 1fr); } .rp-dgrid4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rp-dgrid4 > .rp-card, .rp-dgrid4 > .rp-card:nth-child(n + 4) { grid-column: auto; } .rp-dgrid4 > .rp-card:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+@media (max-width: 900px) { .rp-dgrid4, .rp-events { grid-template-columns: 1fr; } .rp-dgrid4 > .rp-card, .rp-dgrid4 > .rp-card:nth-child(n + 4) { grid-column: auto; } .rp-dash-top { flex-direction: column; } }
 
 /* ================================================================== settings: section list + single form */
 .rp-setpane { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--rp-bg); }
@@ -1154,6 +1158,7 @@ body.rp-resizing * { cursor: col-resize !important; }
 .rpos.rp-phone .rp-kpi { padding: 12px; }
 .rpos.rp-phone .rp-kpi b { font-size: 18px; }
 .rpos.rp-phone .rp-dgrid, .rpos.rp-phone .rp-dgrid4, .rpos.rp-phone .rp-grid-2, .rpos.rp-phone .rp-events { grid-template-columns: minmax(0, 1fr); }
+.rpos.rp-phone .rp-dgrid4 > .rp-card { grid-column: auto !important; }
 .rpos.rp-phone .rp-rhead { margin-top: 0; }
 .rpos.rp-phone .rp-rbar > .rp-hs { flex: 1 1 100%; }
 .rpos.rp-phone .rp-rhead h2 { font-size: 18px; }

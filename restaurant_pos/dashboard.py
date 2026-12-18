@@ -299,11 +299,11 @@ def _decisions(o, me, now, open_orders, late, waiting, food_pct, p):
 	if cint(voids[0]) >= 3:
 		out.append({"icon": "slash", "tone": "warn", "title": _("{0} voids and cancels today").format(cint(voids[0])),
 					"detail": _("{0} written off. See who and why in Voids & discounts.").format(frappe.format_value(voids[1], {"fieldtype": "Currency"})),
-					"action": "reports", "label": _("Open report")})
+					"action": "reports:control", "label": _("Open report")})
 	if food_pct is not None and food_pct > FOOD_COST_TARGET:
 		out.append({"icon": "chart", "tone": "warn", "title": _("Food cost {0}% vs target {1}%").format(round(food_pct, 1), FOOD_COST_TARGET),
 					"detail": _("Over the last 28 days. Menu engineering shows which dishes to reprice."),
-					"action": "reports", "label": _("Menu engineering")})
+					"action": "reports:menu_eng", "label": _("Menu engineering")})
 	return out
 
 

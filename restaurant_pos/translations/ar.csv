@@ -3477,3 +3477,33 @@ No customers yet,لا يوجد عملاء بعد
 No account with that name,لا يوجد حساب بهذا الاسم
 More than one account fits: pick one from the list,أكثر من حساب مطابق: اختر واحدًا من القائمة
 Account name,اسم الحساب
+Accounting & tax,المحاسبة والضرائب
+Audit & control,التدقيق والرقابة
+Bills & payments,الفواتير والمدفوعات
+Checklist templates,قوالب قوائم المهام
+Clock in and out,تسجيل الحضور والانصراف
+Customers & outlets,العملاء والفروع
+ERPNext reports,تقارير ERPNext
+Favourite reports,التقارير المفضلة
+Inventory & purchasing,المخزون والمشتريات
+Kitchen & staff,المطبخ والموظفون
+"Materials, stock levels and prices",المواد ومستويات المخزون والأسعار
+My shifts & leave,ورديّاتي وإجازاتي
+Online & delivery,الطلبات الإلكترونية والتوصيل
+Opening and closing checklists,قوائم مهام الافتتاح والإغلاق
+Prayer times,أوقات الصلاة
+Purchase orders to suppliers,أوامر الشراء للموردين
+Report an incident,الإبلاغ عن حادث
+Report a problem,الإبلاغ عن مشكلة
+Tasks,المهام
+Time clock,ساعة الحضور
+{0} offline ticket(s) sent; {1} need a manager's look (Management > Offline tickets),تم إرسال {0} تذكرة دون اتصال؛ {1} تحتاج مراجعة المدير (الإدارة > التذاكر دون اتصال)
+An Admin must approve or reject it (Inventory > Supplier invoices).,يجب أن يعتمدها المسؤول أو يرفضها (المخزون > فواتير الموردين).
+Does not match,غير مطابق
+Links: Management > Printers & display > Website & kiosk links.,الروابط: الإدارة > الطابعات والشاشات > روابط الموقع والكشك.
+No checklists due today.,لا توجد قوائم مهام مستحقة اليوم.
+No equipment registered yet. A manager adds it in Staff & equipment > Equipment.,لا توجد معدات مسجلة بعد. يضيفها المدير من الموظفون والمعدات > المعدات.
+No staff with a monthly wage. Set wages on Management > Users & staff.,لا يوجد موظفون بأجر شهري. حدد الأجور من الإدارة > المستخدمون والموظفون.
+QR menu: guests can order from the table (print the codes in Menu > Table QR codes),قائمة QR: يمكن للضيوف الطلب من الطاولة (اطبع الرموز من القائمة > رموز QR للطاولات)
+Set them up in Staff & equipment > Checklist templates.,أعدّها من الموظفون والمعدات > قوالب قوائم المهام.
+Template saved: Inventory > Order templates,تم حفظ القالب: المخزون > قوالب الطلب

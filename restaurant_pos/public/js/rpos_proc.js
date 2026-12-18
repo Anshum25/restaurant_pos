@@ -315,7 +315,7 @@ window.RPOSProc = {
 		const name = await this.text_prompt(__("Name the template"), d.supplier_name || d.supplier);
 		if (!name) return;
 		await this.call("procurement.save_template", { template_name: name, from_purchase: d.name, items: "[]" });
-		this.toast(__("Template saved: Masters > Order templates"));
+		this.toast(__("Template saved: Inventory > Order templates"));
 	},
 
 	// ================================================================== supplier invoices (3-way match)
@@ -398,7 +398,7 @@ window.RPOSProc = {
 					net_amount: val(".f-net"), tax_amount: val(".f-tax") || m.$.find(".f-tax").attr("placeholder"), grand_amount: val(".f-gt"), not_duplicate: m.$.find(".f-nd").is(":checked") ? 1 : 0 });
 				m.close(true);
 				if (res.status === "Posted") this.toast(__("Matched: Purchase Invoice {0} posted", [res.purchase_invoice]));
-				else frappe.msgprint({ title: __("Does not match"), message: `${esc(res.problems || "").replace(/\n/g, "<br>")}<br><br>${__("An Admin must approve or reject it (Masters > Supplier invoices).")}`, indicator: "orange" });
+				else frappe.msgprint({ title: __("Does not match"), message: `${esc(res.problems || "").replace(/\n/g, "<br>")}<br><br>${__("An Admin must approve or reject it (Inventory > Supplier invoices).")}`, indicator: "orange" });
 				done && done();
 			} catch (e) {
 				this.toast(err_text(e));

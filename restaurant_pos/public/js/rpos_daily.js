@@ -134,18 +134,17 @@ window.RPOSDaily = {
 				T("feedback", "star", __("Feedback & complaints"), __("Ratings and complaints to resolve"), "manage"),
 			]],
 			[__("Staff & equipment"), [
-				T("tasks", "check", __("Tasks & time clock"), __("Clock in, checklists, my tasks"), "any"),
+				T("tasks", "check", __("Checklists"), __("Opening and closing checklists"), "any", "checklists"),
+				T("tasks", "clock", __("Time clock"), __("Clock in and out"), "any", "clock"),
 				T("masters", "clock", __("Roster"), __("Who works when"), "manage", "roster"),
 				T("masters", "user", __("Attendance"), __("Hours worked, late and absent"), "manage", "attendance"),
 				T("masters", "package", __("Equipment"), __("Assets and their maintenance"), "manage", "equipment"),
 			]],
 			[__("Reports & management"), [
 				T("home", "home", __("Dashboard"), __("Sales, items, leakage, today"), "manage"),
-				T("pipeline", "flow", __("Workflow"), __("Every step from setup to reports"), "manage"),
 				T("reportlist", "chart", __("All reports"), __("Sales, stock, tax and audit"), "manage"),
-				T("masters", "layers", __("Masters"), __("Configuration & staff"), "manage"),
 				T("masters", "users", __("Users & staff"), __("Admin, Manager, Staff"), "manage", "users"),
-				T("settings", "sliders", __("Settings"), __("Outlet, printing, taxes"), "admin"),
+				T("settings", "sliders", __("Settings"), __("Outlet, printing, taxes"), "admin", "outlet"),
 			]],
 		];
 		const all = groups.flatMap(([, l]) => l);
@@ -161,42 +160,90 @@ window.RPOSDaily = {
 	},
 
 	// ================================================================== reports catalogue
-	// every report as a card, grouped on the left; the star keeps it under Favourites (same list as the report screen)
-	async go_reportlist() {
+	// Every report as a card. Each category is its own sidebar entry ("reportlist:<group>", "fav" for the starred ones,
+	// "erp" for ERPNext's standard reports, none for all of them): the page has no category list of its own.
+	async go_reportlist(cat) {
+		this._rl = this._rl || { cat: "", q: "" };
+		if (cat !== undefined) {
+			// a sidebar entry: that category, a fresh search
+			this._rl.cat = cat || "";
+			this._rl.q = "";
+		}
 		const $b = this.daily_shell("reportlist", __("Reports"));
-		this._rl = this._rl || { cat: "fav", q: "" };
-		const res = await this.call("reports.report_list", {}, false);
+		let res = await this.call("reports.report_list", { all_erp: this._rp_all_erp || 0 }, false);
 		if (this.screen !== "reportlist") return;
-		const list = (res && res.reports) || [];
+		let list = (res && res.reports) || [];
 		const fav = () => this.nav_pref("rpos_rfav", []);
-		const cats = [];
-		list.forEach((r) => cats.some((c) => c.key === r.group) || cats.push({ key: r.group, title: r.group_title }));
-		if (this._rl.cat === "fav" && !fav().some((k) => list.some((r) => r.key === k))) this._rl.cat = "all";
+		const erp = (r) => r.source === "erpnext" || String(r.group).startsWith("erp_");
+		let groups = [];
+		const regroup = () => {
+			groups = [];
+			list.forEach((r) => groups.some((g) => g.key === r.group) || groups.push({ key: r.group, title: r.group_title }));
+		};
+		regroup();
+		const c = this._rl.cat;
+		const title = c === "fav" ? __("Favourite reports") : c === "erp" ? __("ERPNext reports") : (groups.find((g) => g.key === c) || {}).title || __("All reports");
+		this.$root.find(".rp-head h1").text(title);
+		this.render_side();
+		const card = (r, f) => `<div class="rp-rlcard" data-open="${esc(r.key)}" tabindex="0" role="button">
+			<div class="h"><b>${esc(r.title)}</b>${r.is_new ? `<span class="rp-ntag">${__("New")}</span>` : ""}
+				<button class="star ${f.includes(r.key) ? "on" : ""}" data-star="${esc(r.key)}" title="${__("Favourite")}" aria-pressed="${f.includes(r.key)}">${icon("star")}</button></div>
+			<p>${esc(r.desc || r.hint || "")}</p><small>${esc(r.group_title)}${erp(r) ? " · ERPNext" : ""}</small></div>`;
 		const draw = () => {
 			const f = fav();
 			const q = this._rl.q.toLowerCase().trim();
-			const n = (c) => (c === "fav" ? list.filter((r) => f.includes(r.key)).length : c === "all" ? list.length : list.filter((r) => r.group === c).length);
-			// a search looks through every report, whatever category is picked
-			const rows = q ? list.filter((r) => `${r.title} ${r.desc || ""} ${r.group_title}`.toLowerCase().includes(q))
-				: list.filter((r) => (this._rl.cat === "fav" ? f.includes(r.key) : this._rl.cat === "all" || r.group === this._rl.cat));
-			$b.find(".rp-rlcats").html([["fav", __("Favourite"), "star"], ["all", __("All restaurant"), "grid"], ...cats.map((c) => [c.key, c.title, "chart"])]
-				.map(([k, t, ic]) => `<button class="${this._rl.cat === k && !q ? "on" : ""}" data-rc="${esc(k)}">${icon(ic)}<span class="grow">${esc(t)}</span><small>${n(k)}</small></button>`).join(""));
-			$b.find(".rp-rlgrid").html(rows.length ? rows.map((r) => `<div class="rp-rlcard" data-open="${esc(r.key)}" tabindex="0" role="button">
-				<div class="h"><b>${esc(r.title)}</b>${r.is_new ? `<span class="rp-ntag">${__("New")}</span>` : ""}
-					<button class="star ${f.includes(r.key) ? "on" : ""}" data-star="${esc(r.key)}" title="${__("Favourite")}" aria-pressed="${f.includes(r.key)}">${icon("star")}</button></div>
-				<p>${esc(r.desc || r.hint || "")}</p><small>${esc(r.group_title)}${r.source === "erpnext" ? " · ERPNext" : ""}</small></div>`).join("")
-				: empty("star", this._rl.cat === "fav" ? __("Star a report to keep it here") : __("No report matches")));
+			let html;
+			if (q) {
+				// a search looks through every report, whatever category is open
+				const rows = list.filter((r) => `${r.title} ${r.desc || ""} ${r.group_title}`.toLowerCase().includes(q));
+				html = rows.length ? `<div class="rp-rlgrid">${rows.map((r) => card(r, f)).join("")}</div>` : empty("search", __("No report matches"));
+			} else if (c === "fav") {
+				const rows = f.map((k) => list.find((r) => r.key === k)).filter(Boolean);
+				html = rows.length ? `<div class="rp-rlgrid">${rows.map((r) => card(r, f)).join("")}</div>` : empty("star", __("Star a report to keep it here"));
+			} else {
+				const shown = groups.filter((g) => (c === "erp" ? list.some((r) => r.group === g.key && erp(r)) : !c || g.key === c));
+				html = shown.map((g) => `${shown.length > 1 ? `<h3 class="rp-rlsec">${esc(g.title)}</h3>` : ""}<div class="rp-rlgrid">${list.filter((r) => r.group === g.key).map((r) => card(r, f)).join("")}</div>`).join("")
+					|| empty("chart", __("No report matches"));
+			}
+			$b.find(".rp-rlbody").html(html);
 		};
-		$b.html(`<div class="rp-rlist"><aside class="rp-rlcats"></aside><section>
-			<div class="rp-toolbar"><label class="rp-searchbox">${icon("search")}<input class="rp-input rl-q" type="search" placeholder="${__("Search reports")}" value="${esc(this._rl.q)}"></label></div>
-			<div class="rp-rlgrid"></div></section></div>`);
+		// ERPNext's own reports are checked a few at a time on the server: say how far it got, and let the user see all of them
+		const scan_html = (s) => (!s || !s.total || (c && c !== "erp") ? ""
+			: s.pending ? `<span class="rp-spin"></span>${__("Checking standard reports... {0} of {1}", [s.total - s.pending, s.total])}`
+			: s.all ? `${__("Showing all {0} standard reports.", [s.total])} <button class="rp-btn sm ghost" data-allerp="0">${__("Only those with data")}</button>`
+			: `${__("{0} of {1} standard reports have data here.", [s.shown, s.total])} <button class="rp-btn sm ghost" data-allerp="1">${__("Show all")}</button> <button class="rp-btn sm ghost" data-rescan>${__("Check again")}</button>`);
+		const scan = scan_html(res && res.scan);
+		$b.html(`<div class="rp-rlist"><section>
+			<div class="rp-toolbar"><label class="rp-searchbox">${icon("search")}<input class="rp-input rl-q" type="search" placeholder="${__("Search reports")}" value="${esc(this._rl.q)}"></label>
+				<span class="grow"></span><span class="rp-muted rp-rlscan">${scan}</span></div>
+			<div class="rp-rlbody"></div></section></div>`);
 		draw();
+		// while the scan runs, ask again and redraw only the cards and the progress line (not the page, the search box keeps focus)
+		const poll = () => {
+			clearTimeout(this._rl_scan_t);
+			const s = res && res.scan;
+			if (!s || !s.pending || (c && c !== "erp")) return;
+			this._rl_scan_t = setTimeout(async () => {
+				if (this.screen !== "reportlist" || this._rl.cat !== c) return;
+				const r = await this.call("reports.report_list", { all_erp: this._rp_all_erp || 0 }, false).catch(() => null);
+				if (!r || this.screen !== "reportlist" || this._rl.cat !== c || !$b.closest("body").length) return;
+				res = r;
+				list = r.reports || [];
+				regroup();
+				$b.find(".rp-rlscan").html(scan_html(r.scan));
+				draw();
+				poll();
+			}, 1500);
+		};
+		poll();
 		$b.on("input", ".rl-q", (e) => ((this._rl.q = e.target.value), draw()));
-		$b.on("click", "[data-rc]", (e) => {
-			this._rl.cat = e.currentTarget.dataset.rc;
-			this._rl.q = "";
-			$b.find(".rl-q").val("");
-			draw();
+		$b.on("click", "[data-allerp]", (e) => {
+			this._rp_all_erp = Number(e.currentTarget.dataset.allerp);
+			this.go_reportlist();
+		});
+		$b.on("click", "[data-rescan]", async () => {
+			await this.call("erpnext_reports.rescan", {}, false);
+			this.go_reportlist();
 		});
 		$b.on("click", "[data-star]", (e) => {
 			e.stopPropagation();
@@ -208,7 +255,7 @@ window.RPOSDaily = {
 		$b.on("click keydown", "[data-open]", (e) => {
 			if (e.type === "keydown" && (e.key !== "Enter" || e.target !== e.currentTarget)) return;
 			if ($(e.target).closest("[data-star]").length) return;
-			this.a_nav({ s: "reports", k: e.currentTarget.dataset.open });
+			this.a_nav({ s: "reports", k: e.currentTarget.dataset.open, from: this._rl.cat });
 		});
 	},
 
@@ -665,7 +712,7 @@ window.RPOSDaily = {
 			const go = e.currentTarget.dataset.fix;
 			if (go === "shift") return this.a_shift();
 			if (go === "stockuse") return this.go_masters("stockuse");
-			if (go === "shifts") return this.a_nav({ s: "reports" });
+			if (go === "shifts") return this.a_nav({ s: "reports", k: "shifts" });
 			if (go === "dayend") return this.go_dayend(frappe.datetime.add_days(this.de_day, -1));
 			if (go.startsWith("m:")) {
 				const key = go.slice(2);

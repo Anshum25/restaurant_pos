@@ -27,9 +27,9 @@ frappe.pages["rpos"].on_page_load = function (wrapper) {
 	const rp_build = window._version_number;
 	window._version_number = `${rp_build}-${frappe.boot.rpos_asset_v || moment().format("YYYYMMDDHH")}`;
 	frappe.require(
-		["/assets/restaurant_pos/css/rpos.css", ...RP_THEME_CSS, "/assets/restaurant_pos/js/rpos_menu_rules.js", "/assets/restaurant_pos/js/rpos_back.js", "/assets/restaurant_pos/js/rpos_ops.js", "/assets/restaurant_pos/js/rpos_import.js", "/assets/restaurant_pos/js/rpos_opening.js", "/assets/restaurant_pos/js/rpos_eatapp.js", "/assets/restaurant_pos/js/rpos_moyasar.js", "/assets/restaurant_pos/js/rpos_ksa.js", "/assets/restaurant_pos/js/rpos_stock.js", "/assets/restaurant_pos/js/rpos_cash.js", "/assets/restaurant_pos/js/rpos_guest.js", "/assets/restaurant_pos/js/rpos_crm.js", "/assets/restaurant_pos/js/rpos_daily.js", "/assets/restaurant_pos/js/rpos_inv.js", "/assets/restaurant_pos/js/rpos_proc.js", "/assets/restaurant_pos/js/rpos_fin.js", "/assets/restaurant_pos/js/rpos_dlv.js", "/assets/restaurant_pos/js/rpos_staffops.js", "/assets/restaurant_pos/js/rpos_ho.js", "/assets/restaurant_pos/js/rpos_kds.js", "/assets/restaurant_pos/js/rpos_flow.js", "/assets/restaurant_pos/js/rpos_offline.js", "/assets/restaurant_pos/js/rpos_office.js", "/assets/restaurant_pos/js/rpos-fx.js"],
+		["/assets/restaurant_pos/css/rpos.css", ...RP_THEME_CSS, "/assets/restaurant_pos/js/rpos_menu_rules.js", "/assets/restaurant_pos/js/rpos_back.js", "/assets/restaurant_pos/js/rpos_ops.js", "/assets/restaurant_pos/js/rpos_import.js", "/assets/restaurant_pos/js/rpos_opening.js", "/assets/restaurant_pos/js/rpos_eatapp.js", "/assets/restaurant_pos/js/rpos_moyasar.js", "/assets/restaurant_pos/js/rpos_ksa.js", "/assets/restaurant_pos/js/rpos_stock.js", "/assets/restaurant_pos/js/rpos_cash.js", "/assets/restaurant_pos/js/rpos_guest.js", "/assets/restaurant_pos/js/rpos_crm.js", "/assets/restaurant_pos/js/rpos_daily.js", "/assets/restaurant_pos/js/rpos_inv.js", "/assets/restaurant_pos/js/rpos_proc.js", "/assets/restaurant_pos/js/rpos_fin.js", "/assets/restaurant_pos/js/rpos_dlv.js", "/assets/restaurant_pos/js/rpos_staffops.js", "/assets/restaurant_pos/js/rpos_ho.js", "/assets/restaurant_pos/js/rpos_kds.js", "/assets/restaurant_pos/js/rpos_offline.js", "/assets/restaurant_pos/js/rpos_office.js", "/assets/restaurant_pos/js/rpos-fx.js"],
 		() => {
-			Object.assign(RPOS.prototype, window.RPOSBack || {}, window.RPOSOps || {}, window.RPOSImport || {}, window.RPOSOpening || {}, window.RPOSEatApp || {}, window.RPOSMoyasar || {}, window.RPOSKsa || {}, window.RPOSStock || {}, window.RPOSCash || {}, window.RPOSGuest || {}, window.RPOSCrm || {}, window.RPOSDaily || {}, window.RPOSInv || {}, window.RPOSProc || {}, window.RPOSFin || {}, window.RPOSDlv || {}, window.RPOSStaffOps || {}, window.RPOSHO || {}, window.RPOSKds || {}, window.RPOSFlow || {}, window.RPOSOffline || {}, window.RPOSOffice || {});
+			Object.assign(RPOS.prototype, window.RPOSBack || {}, window.RPOSOps || {}, window.RPOSImport || {}, window.RPOSOpening || {}, window.RPOSEatApp || {}, window.RPOSMoyasar || {}, window.RPOSKsa || {}, window.RPOSStock || {}, window.RPOSCash || {}, window.RPOSGuest || {}, window.RPOSCrm || {}, window.RPOSDaily || {}, window.RPOSInv || {}, window.RPOSProc || {}, window.RPOSFin || {}, window.RPOSDlv || {}, window.RPOSStaffOps || {}, window.RPOSHO || {}, window.RPOSKds || {}, window.RPOSOffline || {}, window.RPOSOffice || {});
 			wrapper.rpos = new RPOS(wrapper);
 		}
 	);
@@ -162,7 +162,6 @@ const RP_L = (s, l, ic, p, extra) => Object.assign({ s, l, ic, p }, extra || {})
 const RP_NAV = [
 	RP_L("home", __("Dashboard"), "home", "manage"),
 	RP_L("dashboard", __("Command center"), "grid", "manage", { tag: __("Live") }),
-	RP_L("pipeline", __("Workflow"), "flow", "manage"),
 	{ g: "ops", l: __("Daily operations"), ic: "flame", items: [
 		RP_L("live", __("Live orders"), "flame", "order"),
 		RP_L("orders", __("All orders"), "list", "pay"),
@@ -185,6 +184,7 @@ const RP_NAV = [
 	{ g: "inv", l: __("Inventory"), ic: "package", items: [
 		RP_L("invhome", __("Inventory dashboard"), "chart", "manage"),
 		RP_L("stockcount", __("Available stock (closing)"), "layers", "manage"),
+		RP_L("fullcounts", __("Full stock counts"), "clipboard", "manage"),
 		RP_L("reorder", __("Smart purchase orders"), "refresh", "manage"),
 		RP_L("purchasing", __("Purchases"), "bag", "manage"),
 		RP_L("requests", __("Requests"), "clipboard", "manage", { b: "requests" }),
@@ -220,23 +220,32 @@ const RP_NAV = [
 	{ g: "rep", l: __("Reports"), ic: "chart", items: [
 		RP_L("dayend", __("Day end summary"), "lock", "manage", { alias: 1 }),
 		RP_L("reportlist", __("All reports"), "chart", "manage"),
-		RP_L("reports", __("Sales summary"), "chart", "manage", { k: "sales" }),
-		RP_L("reports", __("Item-wise sales"), "list", "manage", { k: "items" }),
-		RP_L("reports", __("Cancelled & modified"), "x", "manage", { k: "cancels" }),
-		RP_L("reports", __("Staff performance"), "users", "manage", { k: "staff" }),
+		RP_L("reportlist", __("Favourite reports"), "star", "manage", { k: "fav" }),
+		RP_L("reportlist", __("Sales"), "chart", "manage", { k: "sales" }),
+		RP_L("reportlist", __("Bills & payments"), "receipt", "manage", { k: "billing" }),
+		RP_L("reportlist", __("Online & delivery"), "truck", "manage", { k: "online" }),
+		RP_L("reportlist", __("Kitchen & staff"), "users", "manage", { k: "kitchen" }),
+		RP_L("reportlist", __("Inventory & purchasing"), "package", "manage", { k: "inventory" }),
+		RP_L("reportlist", __("Accounting & tax"), "percent", "manage", { k: "accounting" }),
+		RP_L("reportlist", __("Audit & control"), "alert", "manage", { k: "audit" }),
+		RP_L("reportlist", __("Customers & outlets"), "user", "manage", { k: "customers" }),
+		RP_L("reportlist", __("ERPNext reports"), "layers", "admin", { k: "erp" }), // reports.report_list adds them for Admins only
 	] },
 	{ g: "staff", l: __("Staff & equipment"), ic: "users", items: [
-		RP_L("tasks", __("Tasks & time clock"), "check", "any"),
+		RP_L("tasks", __("Checklists"), "check", "any", { k: "checklists" }),
+		RP_L("tasks", __("Time clock"), "clock", "any", { k: "clock" }),
+		RP_L("tasks", __("My shifts & leave"), "user", "any", { k: "mine" }),
+		RP_L("tasks", __("Report a problem"), "alert", "any", { k: "problem" }),
+		RP_L("tasks", __("Report an incident"), "flame", "any", { k: "incident" }),
 		RP_L("masters", __("Roster"), "clock", "manage", { k: "roster" }),
 		RP_L("masters", __("Attendance"), "user", "manage", { k: "attendance" }),
 		RP_L("masters", __("Leave"), "moon", "manage", { k: "leave" }),
-		RP_L("masters", __("Checklists"), "clipboard", "manage", { k: "cktemplates" }),
+		RP_L("masters", __("Checklist templates"), "clipboard", "manage", { k: "cktemplates" }),
 		RP_L("masters", __("Equipment"), "package", "manage", { k: "equipment" }),
 		RP_L("masters", __("Maintenance"), "alert", "manage", { k: "maintenance" }),
 		RP_L("masters", __("Incidents"), "flame", "manage", { k: "incidents" }),
 	] },
 	{ g: "mgmt", l: __("Management"), ic: "sliders", items: [
-		RP_L("masters", __("Masters"), "layers", "manage"),
 		RP_L("masters", __("Users & staff"), "users", "manage", { k: "users" }),
 		RP_L("flooredit", __("Floor plan editor"), "layout", "manage"),
 		RP_L("masters", __("Discount reasons"), "percent", "manage", { k: "reasons" }),
@@ -246,7 +255,20 @@ const RP_NAV = [
 		RP_L("masters", __("Branches"), "home", "admin", { k: "branches" }),
 		RP_L("masters", __("Change history"), "clock", "manage", { k: "mdchanges" }),
 		RP_L("masters", __("Import data"), "upload", "admin", { k: "import" }),
-		RP_L("settings", __("Settings"), "sliders", "admin"),
+	] },
+	// one entry per section of the settings form (enhance_settings, rpos_ops.js); sections from other files are added below
+	{ g: "set", l: __("Settings"), ic: "sliders", items: [
+		RP_L("settings", __("Outlet"), "home", "admin", { k: "outlet" }),
+		RP_L("settings", __("Billing and printing"), "receipt", "admin", { k: "billing" }),
+		RP_L("settings", __("POS rules"), "lock", "admin", { k: "rules" }),
+		RP_L("settings", __("Purchasing"), "truck", "admin", { k: "purchasing" }),
+		RP_L("settings", __("Delivery platforms"), "bag", "admin", { k: "platforms" }),
+		RP_L("settings", __("Online orders"), "truck", "admin", { k: "online" }),
+		RP_L("settings", __("Reservations (Eat App)"), "clock", "admin", { k: "eatapp" }),
+		RP_L("settings", __("Workforce cost"), "users", "admin", { k: "workforce" }),
+		RP_L("settings", __("Prayer times"), "moon", "admin", { k: "prayer" }),
+		RP_L("settings", __("Saudi restaurant setup"), "star", "admin", { k: "saudi" }),
+		RP_L("settings", __("Demo data"), "chart", "admin", { k: "demo" }),
 	] },
 	{ g: "ho", l: __("Head office"), ic: "layers", items: [
 		RP_L("masters", __("Brands, regions & zones"), "layers", "manage", { k: "hierarchy" }),
@@ -275,10 +297,12 @@ const RP_EXTRA_GROUP = { home: "ops", tables: "ops", orders: "ops", kitchen: "op
 const rp_nav_tree = () => {
 	const tree = RP_NAV.map((x) => (x.items ? Object.assign({}, x, { items: x.items.slice() }) : x));
 	(window.RP_NAV_EXTRA || []).forEach(({ main, item }) => {
-		if (tree.some((x) => (x.items || [x]).some((i) => i.s === item[0] && !i.k))) return;
+		if (tree.some((x) => (x.items || [x]).some((i) => i.s === item[0]))) return;
 		const g = tree.find((x) => x.g === (RP_EXTRA_GROUP[main] || main)) || tree.find((x) => x.g === "mgmt");
 		g.items.push(RP_L(item[0], item[1], item[2], item[3], item[4] ? { b: item[4] } : {}));
 	});
+	const set = tree.find((x) => x.g === "set");
+	(window.RP_SETTINGS || []).forEach((x) => set.items.some((i) => i.k === x.key) || set.items.push(RP_L("settings", x.title, x.icon || "sliders", "admin", { k: x.key })));
 	return tree;
 };
 const RP_LEAVES = () => rp_nav_tree().flatMap((x) => (x.items ? x.items : [x]));
@@ -581,11 +605,6 @@ class RPOS {
 		return (rules[what] || []).includes(this.role());
 	}
 	home() {
-		if (this._after_setup && this.can("manage")) {
-			// the outlet was just created: the guided flow shows what to set up next
-			this._after_setup = false;
-			return this.go_pipeline();
-		}
 		if (this.can("manage")) return this.go_home ? this.go_home() : this.go_dashboard();
 		return this.can("order") ? this.go_tables() : this.go_kitchen();
 	}
@@ -731,7 +750,6 @@ class RPOS {
 			item_group: $("#rs-group").val(),
 		});
 		this.toast(__("Setup complete"));
-		this._after_setup = true;
 		this.$root.css("grid-template-columns", "");
 		this.load_boot();
 	}
@@ -749,15 +767,14 @@ class RPOS {
 		const page_icon = { dashboard: "grid", floor: "layout", order: "bag", kitchen: "monitor", bills: "receipt", menu: "book", requests: "clipboard",
 			purchasing: "truck", reports: "chart", masters: "layers", users: "users", settings: "sliders", reservations: "clock",
 			hub: "more", live: "flame", deliveries: "truck", itemswitch: "slash", orders: "list", cashbook: "package", dues: "user", dayend: "lock",
-			stockcount: "layers", reorder: "refresh", home: "home", invhome: "package", reportlist: "chart", pipeline: "flow", tasks: "check" }[screen] || "grid";
+			stockcount: "layers", reorder: "refresh", home: "home", invhome: "package", reportlist: "chart", fullcounts: "clipboard", tasks: "check" }[screen] || "grid";
 		this.$root.html(`<nav class="rp-side"></nav><div class="rp-side-bg" data-a="close_nav"></div><div class="rp-main">
 			${counter ? this.counter_head(title, acts) : this.office_head(page_icon, title, sub, acts)}
-			<div class="rp-prayerbar"></div><div class="rp-flowbar"></div><section class="rp-content"></section></div>`);
+			<div class="rp-prayerbar"></div><section class="rp-content"></section></div>`);
 		this.render_side();
 		this.render_head_status();
 		this.render_head_prayer();
 		this.render_prayer_bar && this.render_prayer_bar();
-		this.render_flow_bar && this.render_flow_bar();
 		if (!this._prayer_timer && this.render_prayer_bar) this._prayer_timer = setInterval(() => this.render_prayer_bar(), 30000);
 		return this.$root.find(".rp-content");
 	}
@@ -809,7 +826,7 @@ class RPOS {
 				<div class="rp-hstat"></div>
 				${this.can("order") ? `<button class="rp-btn primary rp-billbtn" data-a="nav" data-s="pos" title="${__("Billing screen")}">${icon("receipt")}<span>${__("Billing")}</span></button>` : ""}
 				<button class="rp-btn ghost icon rp-bell" data-a="alerts" title="${__("Notifications")}">${icon("bell")}<span class="n"></span></button>
-				${this.can("manage") ? `<button class="rp-btn ghost icon" data-a="nav" data-s="${this.can("admin") ? "settings" : "masters"}" title="${__("Settings")}">${icon("sliders")}</button>` : ""}
+				${this.can("admin") ? `<button class="rp-btn ghost icon" data-a="nav" data-s="settings" title="${__("Settings")}">${icon("sliders")}</button>` : ""}
 				<span class="rp-today"><b class="rp-clock">${esc(this.clock_text(true))}</b><small class="rp-hijri">${esc(t.hijri || "")}</small></span>
 				<span class="rp-today rp-prayer"></span>
 			</div>
@@ -821,10 +838,16 @@ class RPOS {
 		let sc = { order: order_tab, users: "masters" }[this.screen] || this.screen;
 		// the CRM lists open inside Masters but have their own menu entries
 		if (sc === "masters" && ["customers", "coupons", "campaigns", "feedback"].includes(this._mkey)) sc = this._mkey;
-		const key = { masters: this._mkey, reports: this._rp && this._rp.key, purchasing: this._pur_tab }[sc] || null;
+		const key = { masters: this._mkey, reports: this._rp && this._rp.key, purchasing: this._pur_tab, tasks: this._o9_tab,
+			settings: this._set_key, reportlist: this._rl && this._rl.cat }[sc] || null;
 		const leaves = RP_LEAVES().filter((x) => x.s === sc && !x.alias && this.nav_ok(x));
-		// a report with no entry of its own belongs to "All reports"
-		const hit = leaves.find((x) => key && x.k === key) || leaves.find((x) => !x.k) || (sc === "reports" ? RP_LEAVES().find((x) => x.s === "reportlist") : leaves[0]);
+		let hit = leaves.find((x) => key && x.k === key) || leaves.find((x) => !x.k);
+		if (!hit && sc === "reports") {
+			// a report with no entry of its own is marked under the catalogue page it was opened from, else its category
+			const g = this.report_home ? this.report_home() : "";
+			hit = RP_LEAVES().find((x) => x.s === "reportlist" && (x.k || "") === g && this.nav_ok(x)) || RP_LEAVES().find((x) => x.s === "reportlist" && !x.k);
+		}
+		hit = hit || leaves[0];
 		return hit ? RP_LEAF_ID(hit) : null;
 	}
 	// a menu entry this user may open: its permission, and a Masters list only if that list is there for them
@@ -1005,7 +1028,6 @@ class RPOS {
 		}
 	}
 	async a_nav(d) {
-		if (!d.flow) this._flow = null; // left the guided flow: no step bar on the next screen
 		this.$root.removeClass("rp-navopen");
 		if (d.s && d.s.includes(":")) d = { s: d.s.split(":")[0], k: d.s.split(":")[1] }; // quick search sends "screen:key"
 		if (d.s !== "hub") this.nav_recent(d);
@@ -1021,16 +1043,23 @@ class RPOS {
 				if (d.k) {
 					this._rp = this._rp || { key: null, period: "7", from: null, to: null };
 					this._rp.key = d.k;
+					// the catalogue page it was opened from (Favourites, a category, all): Back and the sidebar mark go there
+					this._rp_from = d.from !== undefined ? d.from : null;
+					this._rp_from_key = d.k;
 					this.rp_pref && this.rp_pref("rpos_rrecent", [d.k, ...this.rp_pref("rpos_rrecent", []).filter((k) => k !== d.k)].slice(0, 8), true);
 				}
 				return this.go_reports();
 			},
-			reportlist: () => this.go_reportlist(),
+			reportlist: () => this.go_reportlist(d.k || ""),
 			home: () => (this.go_home ? this.go_home() : this.go_dashboard()),
 			invhome: () => (this.go_invhome ? this.go_invhome() : this.go_stockcount()),
 			online: () => this.online_panel(),
 			users: () => this.go_users(),
-			settings: () => this.go_settings(),
+			settings: () => {
+				if (d.k) this._set_key = d.k;
+				return this.go_settings();
+			},
+			tasks: () => this.go_tasks(d.k),
 			masters: () => this.go_masters(d.k),
 			customers: () => this.go_masters("customers"),
 			coupons: () => this.go_masters("coupons"),
